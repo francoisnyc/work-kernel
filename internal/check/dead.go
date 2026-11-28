@@ -264,10 +264,11 @@ func (c *typeCheck) drafts() {
 		n := c.nodes[best]
 		facts := c.facts(n)
 		colleague := mover{kind: mColleague}.who(world{})
-		var fields []string
+		var fields, written []string
 		for _, f := range c.ty.Fields {
 			if c.mayWrite(n, f, colleague, facts) {
 				fields = append(fields, "`"+f.ID+"`")
+				written = append(written, f.ID)
 			}
 		}
 		if len(fields) == 0 {
@@ -277,6 +278,7 @@ func (c *typeCheck) drafts() {
 		list := joinAnd(fields)
 		cd.steps = append(slices.Clone(cd.steps), Step{Who: "a colleague", Kind: StepWrite, From: st.ID, To: st.ID,
 			Words: "A colleague changes " + list + "."})
+		cd.acts = append(slices.Clone(cd.acts), act{kind: StepWrite, m: mover{kind: mColleague}, ti: -1, before: n, after: n, fields: written})
 		cd.deps = addDeps(slices.Clone(cd.deps), scopeReaders)
 		cd.message = "While it is in " + st.ID + ", the requester's draft, a colleague may change " + list + "."
 		c.found[fkey{CodeColleagueEditsDraft, fmt.Sprintf("states[%d]", i)}] = cd

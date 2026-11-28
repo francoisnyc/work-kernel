@@ -114,7 +114,7 @@ type Finding struct {
 	Witness []Step `json:"witness"`
 	// Story is the witness as a witness run, a story in internal/story's
 	// grammar (PR 3); only CheckStories writes it, and a finding with no
-	// witness has none.
+	// witness (a dead rule) has none.
 	Story string `json:"story,omitempty"`
 }
 
@@ -126,6 +126,8 @@ type Report struct {
 	NotChecked []string `json:"not_checked"`
 	// Assumed says what the checker takes as given.
 	Assumed []string `json:"assumed"`
+	// stories: CheckStories made it, so its text prints witness runs.
+	stories bool
 }
 
 // Check reads the Types together (a reaction of one may move another's
@@ -133,12 +135,28 @@ type Report struct {
 // errors before warnings, then path, then code. cat holds the action
 // contracts the Types' hooks name (what a hook's answer may leave empty).
 func Check(types []*typedef.Type, cat *contracts.Catalog) Report {
-	r := Report{Findings: []Finding{}, NotChecked: slices.Clone(notChecked), Assumed: slices.Clone(assumed)}
+	return check(types, cat, false)
+}
+
+// CheckStories is Check, with each finding's witness also written as a
+// witness run (Finding.Story): a story in internal/story's grammar that
+// does what the witness says, to be run against the real kernel. A
+// witness run is generated, not written or approved by a person, so it
+// expects no timeline: running one checks only that each step is
+// accepted.
+func CheckStories(types []*typedef.Type, cat *contracts.Catalog) Report {
+	return check(types, cat, true)
+}
+
+func check(types []*typedef.Type, cat *contracts.Catalog, stories bool) Report {
+	r := Report{Findings: []Finding{}, NotChecked: slices.Clone(notChecked), Assumed: slices.Clone(assumed), stories: stories}
 	for _, ty := range types {
 		if noLifecycle(ty) {
 			continue
 		}
-		r.Findings = append(r.Findings, newTypeCheck(ty, types, cat).run()...)
+		c := newTypeCheck(ty, types, cat)
+		c.stories = stories
+		r.Findings = append(r.Findings, c.run()...)
 	}
 	slices.SortStableFunc(r.Findings, func(a, b Finding) int {
 		return cmp.Or(
@@ -149,14 +167,6 @@ func Check(types []*typedef.Type, cat *contracts.Catalog) Report {
 			strings.Compare(string(a.Code), string(b.Code)))
 	})
 	return r
-}
-
-// CheckStories is Check, with each finding's witness also written as a
-// witness run (Finding.Story).
-//
-// Stub for PR 3's failing tests: it writes no story yet.
-func CheckStories(types []*typedef.Type, cat *contracts.Catalog) Report {
-	return Check(types, cat)
 }
 
 // What the checker does not look at, and what it takes as given: printed
@@ -229,6 +239,18 @@ func (r Report) Text() string {
 		}
 		for i, s := range f.Witness {
 			fmt.Fprintf(&b, "    %d. %s\n", i+1, s.Words)
+		}
+		if r.stories {
+			switch {
+			case f.Story != "":
+				b.WriteString("    Witness run:\n")
+				for _, line := range strings.SplitAfter(strings.TrimSuffix(f.Story, "\n"), "\n") {
+					b.WriteString("      " + line)
+				}
+				b.WriteString("\n")
+			case len(f.Witness) == 0:
+				b.WriteString("    No witness run: it can never happen.\n")
+			}
 		}
 	}
 	fmt.Fprintf(&b, "Not checked: %s.\n", strings.Join(r.NotChecked, "; "))
