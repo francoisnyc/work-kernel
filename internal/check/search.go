@@ -437,6 +437,12 @@ func (c *typeCheck) try(n node, w world, ed map[string]bool, ti int, m mover) tr
 		policy.IsRequester(who.Actor, who.OnBehalfOf, facts.CreatedBy, facts.CreatedOnBehalfOf)
 
 	next := node{state: tr.To, inside: n.inside, made: n.made, vals: slices.Clone(n.vals)}
+	// A field the move needed naming someone names them from now on.
+	if named != "" {
+		if _, i, ok := c.field(named); ok {
+			next.vals[i] = valOf(name)
+		}
+	}
 	gives := func(id string) bool {
 		if m.kind == mKernel {
 			return true
