@@ -65,7 +65,7 @@ type storyWriter struct {
 	// names is whom each principal field the story wrote names.
 	names map[string]string
 	at    time.Duration // since day 1 00:00
-	steps       []string
+	steps []string
 }
 
 func (s *storyWriter) add(name string, agent bool, roles ...string) string {
