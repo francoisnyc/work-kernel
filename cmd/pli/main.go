@@ -132,6 +132,9 @@ const usage = `usage: pli [--server URL] [--tokens FILE] --as NAME [--session ID
   rank rebalance --in CONTAINER    (rewrite the container's rank keys, short and even; run it when nobody is dragging)
   type get TYPE
   type list
+  type migrate TYPE@VERSION [--from V,V] [--dry-run] [--limit N] [--request-id ID]
+                                  (every open Item you see on an older version, one migrate each; a report)
+  type status TYPE                (its versions: the latest, which are creatable, open Items you see on each)
   type validate [--json] PATH...  (draft Types, files or folders, checked against the registered ones; nothing registered)
   type explain [--json] TYPE@VERSION | --draft TYPE@VERSION PATH...
                                   (a Type version in plain language: what a person approves)
@@ -245,6 +248,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		"agent approve":   c.agentApprove,
 		"type get":        c.typeGet,
 		"type list":       c.typeList,
+		"type migrate":    c.typeMigrate,
+		"type status":     c.typeStatus,
 		"type validate":   c.typeValidate,
 		"type explain":    c.typeExplain,
 		"action list":     c.actionList,
