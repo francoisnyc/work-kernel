@@ -45,7 +45,7 @@ import (
 var Keys = map[string][]string{
 	"": {"id", "version", "label", "help", "initial_state", "fields", "states", "transitions", "hooks", "links", "incoming",
 		"rollups", "reactions", "invariants", "accepts_reactions", "readable_by_reactions", "offers",
-		"customer_fields", "own", "shared", "placement_writable_by", "start", "migrate", "summary"},
+		"customer_fields", "own", "shared", "placement_writable_by", "start", "migrate", "mirror", "summary"},
 	".fields[]":             {"id", "type", "options", "multiple", "max", "writable_by", "unique_among_siblings", "label", "help"},
 	".states[]":             {"id", "category", "frozen", "claim", "requester_only", "waits_on", "timer", "at", "acting", "label", "help", "due"},
 	".states[].timer":       {"after", "to"},
@@ -63,6 +63,7 @@ var Keys = map[string][]string{
 	".accepts_reactions{}":  {"fields", "moves", "creates", "sets"},
 	".start":                {"in", "allowed", "older_versions"},
 	".migrate":              {"allowed"},
+	".mirror":               {"by", "state", "owns"},
 }
 
 // ErrChanged is returned when the formatted file would hold other data than

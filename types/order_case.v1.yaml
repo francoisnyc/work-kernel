@@ -1,0 +1,40 @@
+# An order, kept by the owner's assistant (Items mirrored from a workflow,
+# Phase B). A workflow on another system owns the whole record: the
+# assistant, acting for the person it works for, sends it with MirrorItem,
+# and the kernel holds exactly that. No one else changes it: there are no
+# transitions, and no field anyone else writes. Other Types may link to an
+# order, contain it and react to it.
+#
+# No presentation hints yet: a state's label is a hint, and the tests that
+# list the Types with hints are not this step's.
+id: order_case
+version: 1
+# initial_state is the format's; the first MirrorItem sets the state it
+# sends, whichever it is.
+initial_state: received
+
+# The source's own reference first: a page shows an Item by its first
+# string field.
+fields:
+  - id: f_reference
+    type: string
+  - id: f_lines
+    type: int
+  - id: f_carrier
+    type: enum
+    options: [post, courier, pickup]
+
+states:
+  - id: received
+    category: waiting
+  - id: picking
+    category: active
+  - id: shipped
+    category: done
+  - id: canceled
+    category: canceled
+
+mirror:
+  by: agent:assistant
+  state: true
+  owns: all

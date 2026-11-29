@@ -376,6 +376,10 @@ type Type struct {
 	// an older version to this one, while it is the latest. nil: nobody.
 	// The latest version's block decides (see migrate.go).
 	Migrate *Migrate `yaml:"migrate" json:"migrate,omitempty"`
+	// Mirror (Items mirrored from a workflow, Phase B; see mirror.go): a
+	// workflow on another system owns the Items, and only MirrorItem writes
+	// them. nil for every other Type.
+	Mirror *Mirror `yaml:"mirror" json:"mirror,omitempty"`
 	// Summary (a presentation hint) names the fields that summarise an
 	// Item under its title (a list row, a card): at most 3. Empty: none.
 	Summary []string `yaml:"summary" json:"summary,omitempty"`

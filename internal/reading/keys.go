@@ -110,6 +110,14 @@ var KeyParts = map[string][]Part{
 
 // LeftOut are the keys no sentence reads, each with the reason.
 var LeftOut = map[string]string{
+	// Items mirrored from a workflow, Phase B: the sentence that reads the
+	// mirror ("kept by the assistant, for the person it works for, which
+	// sets its state and every field; no one else changes it") needs a new
+	// part, and a new part needs a witness in witness_test.go, an existing
+	// test. Until the owner agrees that edit, the keys are left out.
+	"mirror.by":         "not read yet: its sentence waits for a witness (Phase B)",
+	"mirror.state":      "not read yet: its sentence waits for a witness (Phase B)",
+	"mirror.owns":       "not read yet: its sentence waits for a witness (Phase B)",
 	"version":           "the reading's heading names it",
 	"fields[].id":       "the field list at the top names it",
 	"fields[].type":     "the field list at the top: a field's type is checked on every write, which is no rule of the Type's to read",

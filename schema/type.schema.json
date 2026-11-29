@@ -41,6 +41,16 @@
         "allowed": {"description": "role:<name> or principal:user:<id>.", "$ref": "#/$defs/texts"}
       }
     },
+    "mirror": {
+      "description": "Items mirrored from a workflow on another system: only MirrorItem, called by `by`, writes them. Absent: an ordinary Type.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "Who keeps the Items: agent:<id>, acting for the user each Item is bound to, or service:<id>.", "$ref": "#/$defs/text"},
+        "state": {"description": "true: the source sets the state; the Type has no transitions, timers or hooks.", "$ref": "#/$defs/flag"},
+        "owns": {"description": "What every write replaces: all, every field (a list of field IDs comes later).", "$ref": "#/$defs/text"}
+      }
+    },
     "summary": {"description": "A presentation hint: the fields that summarise an Item under its title (a list row, a card), at most 3. It enforces nothing.", "$ref": "#/$defs/texts"}
   },
   "$defs": {
