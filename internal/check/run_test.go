@@ -22,6 +22,7 @@ import (
 	"github.com/francoisnyc/work-kernel/internal/check"
 	"github.com/francoisnyc/work-kernel/internal/story"
 	"github.com/francoisnyc/work-kernel/internal/testdb"
+	"github.com/francoisnyc/work-kernel/internal/typedef"
 )
 
 // guardValues are the values, written by hand, that make a witness's
@@ -81,6 +82,23 @@ func runWitness(ctx context.Context, env *story.Env, text string) []string {
 	return out
 }
 
+// madeByAReaction: the witness starts with a reaction making the Item.
+func madeByAReaction(f check.Finding) bool {
+	return f.Witness[0].Kind == check.StepCreate && f.Witness[0].Who == "a reaction"
+}
+
+// latestOf is the latest version of a Type in a folder.
+func latestOf(t *testing.T, dir, id string) *typedef.Type {
+	t.Helper()
+	var out *typedef.Type
+	for _, ty := range loadDir(t, dir) {
+		if ty.ID == id && (out == nil || ty.Version > out.Version) {
+			out = ty
+		}
+	}
+	return out
+}
+
 // storyEnv starts a database with a folder's Types registered.
 func storyEnv(t *testing.T, ctx context.Context, dir string) *story.Env {
 	t.Helper()
@@ -112,6 +130,12 @@ func TestWitnessRuns(t *testing.T) {
 				name := findingName(f)
 				text := f.Story
 				if text == "" {
+					// The owner's decision after Phase B: an Item only a
+					// reaction makes has no witness run.
+					if madeByAReaction(f) {
+						t.Logf("%s: no witness run: only a reaction makes it", name)
+						continue
+					}
 					t.Errorf("%s: no witness run", name)
 					continue
 				}
@@ -125,6 +149,14 @@ func TestWitnessRuns(t *testing.T) {
 					text = strings.Replace(text, v[0], v[1], 1)
 				} else if guarded {
 					t.Errorf("%s depends on a guard and has no hand-written values", name)
+					continue
+				}
+				// The owner's decision after Phase B: a version the latest
+				// version's start block closes cannot be created, so its
+				// witness run cannot start; its findings hold for the Items
+				// of it that already exist.
+				if latest := latestOf(t, dir, f.Type); !latest.Start.Creatable(f.Version, latest.Version) {
+					t.Logf("%s: not run: %s@%d keeps version %d closed to new Items", name, latest.ID, latest.Version, f.Version)
 					continue
 				}
 				runs++

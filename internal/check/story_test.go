@@ -180,6 +180,11 @@ func TestEveryWitnessIsAStory(t *testing.T) {
 			}
 			n++
 			if f.Story == "" {
+				// The owner's decision after Phase B: an Item only a
+				// reaction makes has no witness run.
+				if madeByAReaction(f) {
+					continue
+				}
 				t.Errorf("%s@%d %s %s: no witness run", f.Type, f.Version, f.Code, f.Path)
 				continue
 			}
