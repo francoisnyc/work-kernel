@@ -5423,9 +5423,9 @@ migration and version status, as built"; roadmap (step 4 built, step 5 parked).
 `creatable` as an additive field (option b). In this session: the 15 updates to existing tests and
 `equipment_request@4` keeping versions 1 to 3 open. The tests as pushed (5160909).
 
-**Tests:** new at Phase B as in the PR; none changed since 5160909. One protected web journey,
-`web/e2e/smoke.spec.ts:29`, fails on the stack since ticket@10: its buttons read "Accept" and "Start", not "Move to
-open" and "Move to in_progress". It is with the owner.
+**Tests:** new at Phase B as in the PR. Changed after 5160909, each with the owner's OK typed in this session:
+`web/e2e/smoke.spec.ts` (two button names: ticket@10's moves read "Accept" and "Start", not "Move to open" and "Move to
+in_progress"), and `apps/poc/src/model/devusers.test.ts` (lea's expected roles gain `desk_admin`).
 
 **The real case on the stack:** 31 open Items migrated (ticket 8, vacation_request 5, incident 16,
 equipment_request 2); 11 tickets refused (9 `ACTION_UNFINISHED` in triage, 2 ticket@1 `PATH_NOT_DECLARED`). Each
@@ -5438,7 +5438,8 @@ real run matched its dry run. Screenshots in the PR's private Artifact.
   hook that will never write.
 - `TestEveryExportedReadCallsProject` refused a new exported `LatestType` on the item service; `GetType` reads the
   latest version through `ListTypes` instead, already exempt, and the test is unchanged.
-- I missed at Phase A that the web's smoke journey creates the latest ticket and names its buttons.
+- I missed at Phase A that the web's smoke journey creates the latest ticket and names its buttons, and that a PoC
+  unit test pins lea's roles from the dev-token file; CI's web job found the second.
 - The Docker daemon stopped three times; restarted detached. Docker Hub rate-limited the nginx image; pulled
   through mirror.gcr.io.
 
@@ -5446,5 +5447,5 @@ real run matched its dry run. Screenshots in the PR's private Artifact.
 and the web and PoC builds made on the host and copied into scratch images by a compose override; Playwright
 through a scratch config pointing at the preinstalled Chromium.
 
-**Open:** the smoke journey's two button names (with the owner). **Next session:** what the owner chooses: track 2's
+**Open:** none. **Next session:** what the owner chooses: track 2's
 authoring test, or a Later item above.
