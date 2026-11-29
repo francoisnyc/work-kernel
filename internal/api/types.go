@@ -185,7 +185,22 @@ func (s *server) GetType(ctx context.Context, req *connect.Request[kernelv1.GetT
 	if err != nil {
 		return nil, errorFor(err, "")
 	}
-	return connect.NewResponse(&kernelv1.GetTypeResponse{Type: typeOut(ns, t)}), nil
+	// The latest version judges which versions are creatable: it is the
+	// last of this Type's versions in ListTypes (ordered by ID, then
+	// version), a read of definitions only.
+	all, err := s.k.ListTypes(ctx)
+	if err != nil {
+		return nil, errorFor(err, "")
+	}
+	latest := t
+	for _, other := range all {
+		if other.ID == t.ID && other.Version > latest.Version {
+			latest = other
+		}
+	}
+	out := typeOut(ns, t)
+	out.Creatable = latest.Start.Creatable(t.Version, latest.Version)
+	return connect.NewResponse(&kernelv1.GetTypeResponse{Type: out}), nil
 }
 
 func (s *server) ListTypes(ctx context.Context, req *connect.Request[kernelv1.ListTypesRequest]) (*connect.Response[kernelv1.ListTypesResponse], error) {
@@ -197,9 +212,18 @@ func (s *server) ListTypes(ctx context.Context, req *connect.Request[kernelv1.Li
 	if err != nil {
 		return nil, errorFor(err, "")
 	}
+	// Each Type's latest version judges which of its versions are
+	// creatable (start.older_versions); the list is ordered by ID, then
+	// version, so the last of each ID is its latest.
+	latest := map[string]*typedef.Type{}
+	for _, t := range types {
+		latest[t.ID] = t
+	}
 	out := &kernelv1.ListTypesResponse{Types: make([]*kernelv1.Type, 0, len(types))}
 	for _, t := range types {
-		out.Types = append(out.Types, typeOut(p.Namespace, t))
+		ty := typeOut(p.Namespace, t)
+		ty.Creatable = latest[t.ID].Start.Creatable(t.Version, latest[t.ID].Version)
+		out.Types = append(out.Types, ty)
 	}
 	return connect.NewResponse(out), nil
 }
