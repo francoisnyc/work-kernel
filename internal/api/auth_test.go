@@ -91,6 +91,18 @@ func calls(c kernelv1connect.ItemServiceClient, item string) map[string]func(con
 			}))
 			return err
 		},
+		// Items mirrored from a workflow, Phase B.
+		"MirrorItem": func(ctx context.Context) error {
+			_, err := c.MirrorItem(ctx, connect.NewRequest(&kernelv1.MirrorItemRequest{
+				Parent: "namespaces/acme", RequestId: newID(), Type: "namespaces/acme/types/order_case/versions/1",
+				ExternalId: "x", SourceSeq: 1, State: "received",
+			}))
+			return err
+		},
+		"ListChanges": func(ctx context.Context) error {
+			_, err := c.ListChanges(ctx, connect.NewRequest(&kernelv1.ListChangesRequest{Parent: "namespaces/acme"}))
+			return err
+		},
 	}
 }
 
