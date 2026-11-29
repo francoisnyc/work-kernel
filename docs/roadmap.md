@@ -542,8 +542,11 @@ decision goes.
 The owner is trying the kernel with another system whose Temporal
 workflows are its clients. Target: mixed (the workflow owns its stage and
 fields; people and agents own the human part under the Type's rules).
-First: a mirror, where the workflow owns the whole Item: a `service:`
-principal; a Type that declares its mirror (checked at load); one new
+First: a mirror, where the workflow owns the whole Item: the writer an
+agent acting for the Item's user, its session started with the user's own
+credential (the first client, an assistant, runs as the user on the user's
+machine; amended 2026-11-29), a `service:` principal later for server-side
+clients; `ListChanges` for polling; a Type that declares its mirror (checked at load); one new
 write, `MirrorItem` (upsert by external ID, full replace of owned fields,
 the source's sequence number keeping order, `SUPERSEDED` for a late
 write); the lifecycle still in one pure function. Then mixed: owned fields
@@ -758,6 +761,32 @@ candidate: ask a person").
 builder and developer tools (except what track 2 needs), the security
 operations domain, cards in chat, context packs, hosting. Provenance (theme
 2) goes ahead only as far as track 1 needs it.
+
+### Later: a local Ori per user, a central Ori (noted 2026-11-29)
+
+Prompted by the owner's assistant, which runs as the user on the user's
+Linux machine and orchestrates with Temporal. A kernel on the user's
+machine, running as that user, could keep the assistant's private working
+state (drafts, intermediate steps, its notes) where it never leaves the
+machine, and mirror only what is shared (the request, its stage, what
+waits on whom) to a central kernel. It also keeps working offline.
+
+- **Local to central:** the mirror (`docs/plans/mirror-from-a-workflow.md`),
+  with the local Item's name as `external_id` and its `item_seq` as
+  `source_seq`: order for free.
+- **Central to local:** a decision made on the central screen goes back to
+  the owning kernel as that person's own write, judged there; the central
+  copy follows when the mirror catches up; a click on a stale copy is
+  refused by the local `etag`. One judge per Item still.
+- **Two pieces beyond the mirror:** who may act (the "waiting on" list)
+  travels with the mirrored Item, so the central Inbox needs no call to
+  each machine; and one identity everywhere (the same `user:sam` through
+  one sign-on).
+- **Failure:** the central kernel down, work goes on locally; a local one
+  down, its rows show as unavailable centrally.
+
+Not needed for scale (the item service scales out). Waits until privacy at
+the edge or offline work is a real need.
 
 ## What exists already
 

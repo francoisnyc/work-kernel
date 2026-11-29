@@ -32,13 +32,35 @@ not reached by a transition, so the Type's transitions do not apply to it.
 
 ## Phase B: the mirror (this brief builds it)
 
-### 1. A service principal
+### 1. Who writes a mirror (amended 2026-11-29)
 
-`service:<id>`, a program outside the kernel (an orchestrator, a mirror):
-a new principal kind beside `user:`, `agent:`, `customer:` and `system:`.
-Authenticated as people are today (a dev token; sign-on later). Closed by
-default: it reads and writes only what a Type names it for, is never in a
-namespace's general audience, holds no role unless granted one.
+The owner's first client is a natural-language assistant that orchestrates
+with Temporal and **runs as the user on the user's own Linux machine**, for
+security. A single shared identity (a `service:` principal, as first
+written) would put that service's credential on every user's machine: any
+user could then write as the service, for everyone's Items. So the writer
+comes in two kinds, and the Type says which:
+
+- **An agent acting for the user who created the Item** (the first case):
+  `mirror.by: agent:assistant`. The Item binds to the user its first
+  `MirrorItem` came from (`on_behalf_of`); afterwards only that agent,
+  acting for that same user, may write it. History reads "assistant, for
+  Sam"; fields closed to agents, "an agent never approves its own
+  request", scopes and powers all apply as to any agent session.
+  **The session is started with the user's own credential**, not with a
+  shared agent secret: the user's sign-in proves the user is there, and the
+  kernel issues a session for (agent, that user) within the user's grant
+  to the agent (a token exchange). Nothing on the machine can act for
+  another user. This is the one change to `StartAgentSession` the mirror
+  needs (`docs/design.md`, "Who is calling": today a session starts from
+  the agent's own token); the agent's own token stays for agents that run
+  as a server.
+- **A service** (`service:<id>`), for a program that runs as a server and
+  owns records for everyone: a new principal kind beside `user:`, `agent:`,
+  `customer:` and `system:`; closed by default (it reads and writes only
+  what a Type names it for, is never in a namespace's general audience,
+  holds no role unless granted one). Built when such a client comes;
+  the load check and `MirrorItem` treat both kinds the same way.
 
 ### 2. A mirrored Type
 
@@ -48,7 +70,7 @@ A Type declares its mirror:
 id: order_case
 version: 1
 mirror:
-  by: service:orders        # the one principal that writes it
+  by: agent:assistant       # acting for the Item's user; or service:<id>
   state: true               # the state comes from the source
   owns: all                 # or a list of field IDs (the mixed case, later)
 states:
@@ -59,7 +81,8 @@ states:
 
 Checked at load, failing closed:
 
-- `by` is a `service:` principal;
+- `by` is an `agent:` principal (bound per Item to its user) or a
+  `service:` principal;
 - with `state: true`, the Type has no transitions, no timers and no hooks of
   its own (nothing moves it but its source); with `owns: all`, no field is
   `writable_by` anyone else;
@@ -71,8 +94,9 @@ Checked at load, failing closed:
   `linked_entered` and guards over `children.` and `links.`, as for any
   Item). The kernel's rules apply to what is built *on* the mirror.
 
-The reading says it in words: "An order case is kept by service:orders,
-which sets its state and every field; no one else changes it."
+The reading says it in words: "An order case is kept by the assistant, for
+the person it works for, which sets its state and every field; no one else
+changes it."
 
 ### 3. One new write: `MirrorItem`
 
@@ -92,11 +116,12 @@ outbox row; the row locked, so `item_seq` keeps no gaps):
   owns and leaves out is cleared); fields it does not own are untouched
   (none in this phase, all of them in the mixed case);
 - **state:** set as sent; it must be one of the Type's states;
-- **refused** unless the caller is the Type's `mirror.by`; refused for any
+- **refused** unless the caller is the Type's `mirror.by` (an agent: acting
+  for the Item's user); refused for any
   other door: no person, agent or reaction updates or moves a mirrored
   Item (`UpdateItem`, `TransitionItem` refuse with `PERMISSION_DENIED`);
 - **recorded:** an event of a new kind, `mirrored`, with the actor
-  (`service:orders`), the field IDs changed and the state (opaque IDs only,
+  (`agent:assistant` for `user:sam`, or the service), the field IDs changed and the state (opaque IDs only,
   kernel rule), and the `source_seq`; `request_id` makes a retried call
   return the first answer, as for every write;
 - **out:** the Item, `item_seq`, `commit_seq`, and the outcome (`APPLIED`
@@ -106,6 +131,16 @@ The Item shows its mirror on every read: `mirror {service, external_id,
 source_seq}`, through `policy.Project`. Search can filter by
 `external_id`. The relay and the per-Item workflow see a `mirrored` event
 as any other, so reactions on other Types fire.
+
+### 3b. Reading progress: changes since a point (added 2026-11-29)
+
+The assistant polls the kernel for progress. One cheap read makes that
+efficient: `ListChanges(parent, after_commit_seq, page)` returns the
+Items the caller can read that changed after that commit, each with its
+new `commit_seq`, oldest first, through `policy.Project`; nothing when
+nothing changed. The caller keeps the last `commit_seq` it saw (in
+workflow state, so replay asks the same question). Polling stays the
+first way; events pushed to the workflow come in Phase M.
 
 ### 4. The lifecycle stays in one place
 
@@ -139,7 +174,14 @@ Temporal's `testsuite` where an early attempt lands after a later write.
 6. Two first writes for one `external_id` at once create one Item.
 7. A case whose guard waits on a mirrored child moves when the mirror sets
    the child `shipped` (a reaction across the mirror).
-8. History shows `service:orders` and each `source_seq`.
+8. History shows the agent and the user it acted for, and each
+   `source_seq`.
+9. The same agent acting for another user is refused on an Item bound to
+   the first; a session started without that user's own credential is
+   refused for a mirrored Type whose writer is an agent.
+10. `ListChanges` after the last `commit_seq` seen returns nothing when
+    nothing changed, and every change the caller can read when something
+    did.
 
 ## Phase M: mixed (next, on the same pieces)
 
@@ -159,7 +201,10 @@ Temporal's `testsuite` where an early attempt lands after a later write.
 
 All five agreed:
 
-1. A new principal kind, `service:<id>`.
+1. ~~A new principal kind, `service:<id>`.~~ Amended 2026-11-29: the
+   first writer is an agent acting for the Item's user, its session
+   started with the user's own credential; `service:<id>` waits for a
+   client that runs as a server.
 2. A new write operation, `MirrorItem`: the kernel rules' list of writes in
    `CLAUDE.md` gains it, and `docs/design.md` a section.
 3. A mirrored state is set by its source, outside the Type's transitions,
@@ -167,3 +212,4 @@ All five agreed:
 4. In this phase, no invariant over mirrored fields.
 5. Order: Phase B right after the Inbox's look, before track 2's authoring
    test.
+6. (2026-11-29) A `ListChanges` read for polling, in Phase B.
