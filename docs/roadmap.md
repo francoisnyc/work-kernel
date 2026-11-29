@@ -524,7 +524,11 @@ mistake, which these Types do not refuse.
   (design.md, "The holes pli check found, closed, as built"):
   `incident@8` (only a desk agent cancels from `in_progress`),
   `access_request@3` and `vacation_request@5` (drafts closed with
-  `requester_only`). Next: PR 3, witnesses as stories, each one run.
+  `requester_only`). **PR 3 built** (design.md, "pli check, as built
+  (PR 3)"): each witness written as a witness run (`--stories`, and
+  `story` in `--json`), each run against the kernel in Go tests; a fix
+  to the model the runs found. `pli check` is done; the authoring test
+  is next on this track.
 
 ### Track 3: the work path, in parallel
 

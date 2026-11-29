@@ -6,6 +6,13 @@ One entry per session, newest at the bottom.
 
 Ideas noted during the spike, not built yet.
 
+- **pli check PR 3's Later items** (design.md, "pli check, as built (PR 3)"):
+  - **`pli check --run`.** Witness runs run in Go tests only; running them from the CLI would bring Postgres and the
+    Temporal test environment into `pli`.
+  - **A witness run for a Type only a reaction makes** (`fulfilment_task@1`): build the parent's chain
+    (`access_request` through its approvals to `approved`), which needs container values the checker does not choose.
+  - **Guards solved, not hand-written.** The six bake-off findings that depend on a guard take their values from a
+    table in the run test.
 - **The Inbox, the look's Later items** (design.md, "The Inbox, the look, as built"):
   - **The mockup's extras.** Its greeting line ("Good afternoon, Sam. 3 things wait on you"), the app's header with
     search, initials avatars, a "Today" group (the screen says "Waiting"), its A/T/H keys (the screen keeps J, K,
@@ -5354,3 +5361,33 @@ hint is not an element, and `TestEveryElementIsCited` forbids citing it); `TestE
 
 **Open:** none. **Next session:** what the roadmap names next in track 1 (item 6's step 4), or track 2's authoring
 test, as the owner chooses.
+
+## 2026-11-29 — pli check PR 3: witnesses as witness runs (Phases A to D)
+
+**Built:** each finding's witness written as a witness run, a story in `internal/story`'s grammar
+(`internal/check/story.go`, `check.CheckStories`, `Finding.Story`), printed with `pli check --stories` and always in
+`--json`; each run against the kernel in Go tests (`internal/check/run_test.go`), 67 accepted. One fix to the model
+the runs found: a `field:` move leaves the field naming its mover (`build_step@2`). design.md, "pli check, as built
+(PR 3)"; roadmap.
+
+**Decided (the owner, through the coordinator):** at Phase A, "witness runs": generated, so not stories; they check
+step outcomes only, are never saved under `stories/`, and say they were generated; Go tests only; a refused step fails
+the test, no downgrade; a stuck state's run only reaches it; hand-written values for the six guard findings; a
+`--stories` flag and `story` in `--json`. At the tests gate: the tests as pushed (26a3110). After Phase B: a version
+closed to new Items is not run (its findings stay), a Type only a reaction makes has no witness run, and the model fix
+stays.
+
+**Tests:** new at Phase B as in the PR. Changed since 26a3110, with the owner's OK after Phase B, in one commit:
+`TestWitnessRuns` skips a version its latest version's start block closes, and accepts no story for an Item only a
+reaction makes; `TestEveryWitnessIsAStory` accepts the latter too (helpers `madeByAReaction`, `latestOf`).
+
+**Surprises:**
+- The checker's witnesses were not all paths an Item can take: `build_step@2` needed `f_owner` to name two people
+  past a state that freezes it. Running them is what showed it.
+- `build_step@1` and the camunda-v2 `purchase@1` cannot be created at all: their latest versions keep no older
+  version open. The checker reads each version alone.
+- A reaction that fails (incident's SLA goals with no policy linked) is a timeline line, not a story failure, so a
+  witness run in a bare desk passes.
+- The Docker daemon stopped twice during the session; restarted by hand.
+
+**Open:** none. **Next session:** track 2's authoring test, or what the owner chooses.

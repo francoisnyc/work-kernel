@@ -52,11 +52,15 @@ type visit struct {
 	parent string // "" for a create
 	step   Step
 	deps   []string
+	act    act
 }
 
 // cand is the best witness found so far for one finding.
 type cand struct {
 	steps []Step
+	// acts are the steps as the search took them, for writing the
+	// witness as a story (story.go): one for each step.
+	acts  []act
 	deps  []string
 	world int
 	extra string // STUCK_STATE: the fields that name no one
@@ -116,6 +120,8 @@ type typeCheck struct {
 		m mover
 		w world
 	}
+	// stories: write each finding's witness as a witness run (story.go).
+	stories bool
 }
 
 func newTypeCheck(ty *typedef.Type, all []*typedef.Type, cat *contracts.Catalog) *typeCheck {
@@ -345,6 +351,9 @@ type tried struct {
 	intent bool // let in by name: creator, for the requester
 	deps   []string
 	next   node
+	// named is the field: entry's field the move needed to name the
+	// mover (or the requester), and name whom: "" when none did.
+	named, name string
 }
 
 // try asks whether m may make the move ti from n, and where it leaves the
@@ -363,8 +372,9 @@ func (c *typeCheck) try(n node, w world, ed map[string]bool, ti int, m mover) tr
 	// The values the move may meet: as the Item holds them, then, for
 	// each field: entry, the field naming the mover when it may.
 	type variant struct {
-		facts policy.ItemFacts
-		dep   string
+		facts       policy.ItemFacts
+		dep         string
+		field, name string
 	}
 	variants := []variant{{facts: base}}
 	for _, e := range tr.Allowed {
@@ -406,15 +416,17 @@ func (c *typeCheck) try(n node, w world, ed map[string]bool, ti int, m mover) tr
 		} else {
 			alt.Fields[id] = name
 		}
-		variants = append(variants, variant{alt, dep})
+		variants = append(variants, variant{alt, dep, id, name})
 	}
 	var facts policy.ItemFacts
 	var deps []string
+	var named, name string
 	ok := false
 	for _, v := range variants {
 		if policy.MayMove(st, tr, who, v.facts) {
 			facts, ok = v.facts, true
 			deps = addDeps(nil, v.dep)
+			named, name = v.field, v.name
 			break
 		}
 	}
@@ -425,6 +437,12 @@ func (c *typeCheck) try(n node, w world, ed map[string]bool, ti int, m mover) tr
 		policy.IsRequester(who.Actor, who.OnBehalfOf, facts.CreatedBy, facts.CreatedOnBehalfOf)
 
 	next := node{state: tr.To, inside: n.inside, made: n.made, vals: slices.Clone(n.vals)}
+	// A field the move needed naming someone names them from now on.
+	if named != "" {
+		if _, i, ok := c.field(named); ok {
+			next.vals[i] = valOf(name)
+		}
+	}
 	gives := func(id string) bool {
 		if m.kind == mKernel {
 			return true
@@ -457,7 +475,7 @@ func (c *typeCheck) try(n node, w world, ed map[string]bool, ti int, m mover) tr
 	if !c.effects(n, &next, &tr, m, who, ed) {
 		return tried{}
 	}
-	return tried{ok: true, intent: intent, deps: deps, next: next}
+	return tried{ok: true, intent: intent, deps: deps, next: next, named: named, name: name}
 }
 
 // setTo is what a field holds once a write has set it: a value, or for a
@@ -809,7 +827,7 @@ func (c *typeCheck) search(wi int) bool {
 	seen := map[string]visit{}
 	nodes := map[string]node{}
 	var queue []string
-	var path func(k string) ([]Step, []string)
+	var path func(k string) ([]Step, []act, []string)
 	push := func(n node, v visit) {
 		k := n.key()
 		c.nodeState[k], c.nodes[k] = n.state, n
@@ -822,38 +840,41 @@ func (c *typeCheck) search(wi int) bool {
 		}
 		seen[k], nodes[k] = v, n
 		queue = append(queue, k)
-		steps, deps := path(k)
-		cd := cand{steps: steps, deps: deps, world: wi}
+		steps, acts, deps := path(k)
+		cd := cand{steps: steps, acts: acts, deps: deps, world: wi}
 		if old, ok := c.firstPath[k]; !ok || cd.better(old) {
 			c.firstPath[k] = cd
 		}
 	}
-	path = func(k string) ([]Step, []string) {
+	path = func(k string) ([]Step, []act, []string) {
 		var steps []Step
+		var acts []act
 		var chain [][]string
 		for k != "" {
 			v := seen[k]
 			steps = append(steps, v.step)
+			acts = append(acts, v.act)
 			chain = append(chain, v.deps)
 			k = v.parent
 		}
 		slices.Reverse(steps)
+		slices.Reverse(acts)
 		slices.Reverse(chain)
 		var deps []string
 		for _, d := range chain {
 			deps = addDeps(deps, d...)
 		}
-		return steps, deps
+		return steps, acts, deps
 	}
-	record := func(fk fkey, steps []Step, deps []string, extra string) {
-		cd := cand{steps: steps, deps: deps, world: wi, extra: extra}
+	record := func(fk fkey, steps []Step, acts []act, deps []string, extra string) {
+		cd := cand{steps: steps, acts: acts, deps: deps, world: wi, extra: extra}
 		if old, ok := c.found[fk]; !ok || cd.better(old) {
 			c.found[fk] = cd
 		}
 	}
 
 	for _, cr := range c.creates(w) {
-		push(cr.n, visit{step: cr.step, deps: cr.deps})
+		push(cr.n, visit{step: cr.step, deps: cr.deps, act: act{kind: StepCreate, m: mover{kind: mRequester}, w: w, ti: -1, after: cr.n}})
 	}
 	for len(queue) > 0 {
 		if len(seen) > maxNodes {
@@ -865,8 +886,8 @@ func (c *typeCheck) search(wi int) bool {
 		st, _ := c.ty.State(n.state)
 		if !final(st) {
 			if stuck, empty := c.stuck(n); stuck {
-				steps, deps := path(k)
-				record(fkey{CodeStuckState, fmt.Sprintf("states[%d]", c.stateIndex(n.state))}, steps, deps, empty)
+				steps, acts, deps := path(k)
+				record(fkey{CodeStuckState, fmt.Sprintf("states[%d]", c.stateIndex(n.state))}, steps, acts, deps, empty)
 			}
 		}
 		ed := c.editable(n, w)
@@ -883,16 +904,17 @@ func (c *typeCheck) search(wi int) bool {
 					stepDeps = addDeps(stepDeps, m.roleDeps(w)...)
 					stepDeps = addDeps(stepDeps, t.deps...)
 					step := Step{Who: m.words(w), Kind: StepMove, From: tr.From, To: tr.To, Words: c.moveWords(m.words(w), tr)}
+					a := act{kind: StepMove, m: m, w: w, ti: ex.Transition, before: n, after: t.next, named: t.named, name: t.name}
 					if c.decision[tr.To] && !t.intent && (m.kind == mAgent || m.kind == mRequester) && w.every == nil {
-						steps, deps := path(k)
+						steps, acts, deps := path(k)
 						code := CodeAgentDecides
 						if m.kind == mRequester {
 							code = CodeRequesterDecides
 						}
 						record(fkey{code, fmt.Sprintf("transitions[%d]", ex.Transition)},
-							append(steps, step), addDeps(deps, stepDeps...), "")
+							append(steps, step), append(acts, a), addDeps(deps, stepDeps...), "")
 					}
-					push(t.next, visit{parent: k, step: step, deps: stepDeps})
+					push(t.next, visit{parent: k, step: step, deps: stepDeps, act: a})
 				}
 			case lifecycle.ExitTimer, lifecycle.ExitAt, lifecycle.ExitReaction:
 				if ex.Kind == lifecycle.ExitAt {
@@ -913,7 +935,8 @@ func (c *typeCheck) search(wi int) bool {
 					kind, who = StepReaction, "reaction `"+ex.Reaction+"`"
 					words = "Reaction `" + ex.Reaction + "` moves it from " + n.state + " to " + ex.To + "."
 				}
-				push(next, visit{parent: k, step: Step{Who: who, Kind: kind, From: n.state, To: ex.To, Words: words}})
+				push(next, visit{parent: k, step: Step{Who: who, Kind: kind, From: n.state, To: ex.To, Words: words},
+					act: act{kind: kind, ti: -1, before: n, after: next}})
 			}
 		}
 		for _, cx := range c.crossExits(n.state) {
@@ -923,7 +946,8 @@ func (c *typeCheck) search(wi int) bool {
 				continue
 			}
 			push(next, visit{parent: k, step: Step{Who: cx.who, Kind: StepReaction, From: tr.From, To: tr.To,
-				Words: capitalize(cx.who) + " moves it from " + tr.From + " to " + tr.To + "."}, deps: addDeps(nil, guardDep(tr))})
+				Words: capitalize(cx.who) + " moves it from " + tr.From + " to " + tr.To + "."}, deps: addDeps(nil, guardDep(tr)),
+				act: act{kind: StepReaction, ti: cx.transition, before: n, after: next}})
 		}
 	}
 	return true
@@ -1038,6 +1062,9 @@ func (c *typeCheck) run() []Finding {
 			DependsOn: append([]string{}, cd.deps...), Witness: cd.steps, Severity: SeverityWarning}
 		if len(cd.deps) == 0 {
 			f.Severity = SeverityError
+		}
+		if c.stories {
+			f.Story = c.story(f, cd)
 		}
 		if cd.message != "" {
 			f.Message = cd.message
