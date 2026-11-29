@@ -151,6 +151,7 @@ func TestListTypes_EveryVersionInOrder(t *testing.T) {
 		"namespaces/globex/types/equipment_request/versions/1",
 		"namespaces/globex/types/equipment_request/versions/2",
 		"namespaces/globex/types/equipment_request/versions/3",
+		"namespaces/globex/types/equipment_request/versions/4",
 		"namespaces/globex/types/fulfilment_task/versions/1",
 		"namespaces/globex/types/incident/versions/1",
 		"namespaces/globex/types/incident/versions/2",
@@ -161,6 +162,7 @@ func TestListTypes_EveryVersionInOrder(t *testing.T) {
 		"namespaces/globex/types/incident/versions/7",
 		"namespaces/globex/types/incident/versions/8",
 		"namespaces/globex/types/incident/versions/9",
+		"namespaces/globex/types/incident/versions/10",
 		"namespaces/globex/types/leave_balance/versions/1",
 		"namespaces/globex/types/message/versions/1",
 		"namespaces/globex/types/note/versions/1",
@@ -199,11 +201,13 @@ func TestListTypes_EveryVersionInOrder(t *testing.T) {
 		"namespaces/globex/types/ticket/versions/7",
 		"namespaces/globex/types/ticket/versions/8",
 		"namespaces/globex/types/ticket/versions/9",
+		"namespaces/globex/types/ticket/versions/10",
 		"namespaces/globex/types/vacation_request/versions/1",
 		"namespaces/globex/types/vacation_request/versions/2",
 		"namespaces/globex/types/vacation_request/versions/3",
 		"namespaces/globex/types/vacation_request/versions/4",
 		"namespaces/globex/types/vacation_request/versions/5",
+		"namespaces/globex/types/vacation_request/versions/6",
 	}
 	if !slices.Equal(names, want) {
 		t.Errorf("ListTypes = %v\nwant %v", names, want)

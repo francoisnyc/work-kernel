@@ -258,6 +258,21 @@ func TestOlderVersions_TheRepositoryTypes(t *testing.T) {
 			}
 			continue
 		}
+		// Track 1, item 6, step 4: ticket@10, vacation_request@6 and
+		// incident@10 carry the start block of the version before;
+		// equipment_request@4 keeps versions 1 to 3 open.
+		if (ty.ID == "ticket" || ty.ID == "incident") && ty.Version == 10 || ty.ID == "vacation_request" && ty.Version == 6 {
+			if got := keeps(stored[name(ty.ID, ty.Version)]); got != "all" {
+				t.Errorf("%s@%d start.older_versions = %v, want all, as %s@%d", ty.ID, ty.Version, got, ty.ID, ty.Version-1)
+			}
+			continue
+		}
+		if ty.ID == "equipment_request" && ty.Version == 4 {
+			if got := keeps(stored[name(ty.ID, ty.Version)]); fmt.Sprint(got) != "[1 2 3]" {
+				t.Errorf("equipment_request@4 start.older_versions = %v, want [1 2 3]", got)
+			}
+			continue
+		}
 		if got := keeps(stored[name(ty.ID, ty.Version)]); got != nil {
 			t.Errorf("%s@%d has start.older_versions = %v; only the new latest versions should", ty.ID, ty.Version, got)
 		}
@@ -271,11 +286,11 @@ func TestOlderVersions_TheRepositoryTypes(t *testing.T) {
 		want := before + 1
 		switch id {
 		case "ticket":
-			want = 9
+			want = 10
 		case "incident":
-			want = 9
+			want = 10
 		case "vacation_request":
-			want = 5
+			want = 6
 		}
 		if latest[id] != want {
 			t.Errorf("the latest %s in types/ is @%d, want @%d", id, latest[id], want)
