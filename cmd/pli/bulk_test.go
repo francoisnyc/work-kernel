@@ -23,11 +23,12 @@
 // "error: " and how many were not migrated on stderr. --limit (default
 // 500) caps how many Items one run tries; more says some were left.
 //
-// type status prints the Type's versions, the latest, and how many open
-// Items the caller sees on each:
+// type status prints the Type's versions, the latest, whether each is
+// creatable now (kernel.v1.Type.creatable, the owner's option (b)), and how
+// many open Items the caller sees on each:
 //
 //	{"type": "namespaces/ns/types/T", "versions": [
-//	   {"name": ".../versions/1", "version": 1, "latest": false, "open_items": 2}, ...]}
+//	   {"name": ".../versions/1", "version": 1, "latest": false, "creatable": true, "open_items": 2}, ...]}
 package main
 
 import (
@@ -354,15 +355,20 @@ func TestPli_TypeStatus(t *testing.T) {
 		Name      string `json:"name"`
 		Version   int    `json:"version"`
 		Latest    bool   `json:"latest"`
+		Creatable bool   `json:"creatable"`
 		OpenItems int    `json:"open_items"`
 	}
 	type status struct {
 		Type     string    `json:"type"`
 		Versions []version `json:"versions"`
 	}
-	read := func(who string) status {
+	read := func(who string, typeID ...string) status {
 		t.Helper()
-		r := pli(t, who, "type", "status", "vacation_request")
+		id := "vacation_request"
+		if len(typeID) > 0 {
+			id = typeID[0]
+		}
+		r := pli(t, who, "type", "status", id)
 		if r.code != 0 {
 			t.Fatalf("type status as %s: exit %d, stderr %q", who, r.code, r.stderr)
 		}
@@ -395,12 +401,18 @@ func TestPli_TypeStatus(t *testing.T) {
 	}
 	for i, v := range s.Versions {
 		want := fmt.Sprintf("namespaces/bsta/types/vacation_request/versions/%d", i+1)
-		if v.Name != want || v.Version != i+1 || v.Latest != (i == 5) {
-			t.Errorf("versions[%d] = %+v; want %s, latest only for 6", i, v, want)
+		// vacation_request@6 keeps every older version open.
+		if v.Name != want || v.Version != i+1 || v.Latest != (i == 5) || !v.Creatable {
+			t.Errorf("versions[%d] = %+v; want %s, creatable, latest only for 6", i, v, want)
 		}
 	}
 	if got := counts(s); !slices.Equal(got, []int{2, 0, 1, 0, 0, 0}) {
 		t.Errorf("hr's open Items per version = %v; want [2 0 1 0 0 0] (not the closed one, not the one hr does not see)", got)
+	}
+	// build_step@2 keeps no older version open: version 1 is not creatable.
+	bs := read("bsta-hr", "build_step")
+	if len(bs.Versions) != 2 || bs.Versions[0].Creatable || !bs.Versions[1].Creatable || !bs.Versions[1].Latest {
+		t.Errorf("build_step's status = %+v; want version 1 not creatable, version 2 latest and creatable", bs)
 	}
 	// ana sees her narrowed request too.
 	if got := counts(read("bsta-ana")); !slices.Equal(got, []int{3, 0, 1, 0, 0, 0}) {
