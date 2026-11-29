@@ -6975,6 +6975,123 @@ witnesses now begin with the agent named owner, and run.
 **Not checked** is unchanged: who reads it (scopes), field writes outside
 drafts, placement.
 
+## Bulk migration and version status, as built (item 6, step 4) (2026-11-29)
+
+Track 1, item 6, step 4 of five. Step 2 moved one Item at a time. This
+step moves every open Item of a Type in one command, and shows which
+versions are still open and how many open Items each holds. The owner's
+choices at Phase A: the commands live in `pli` (option A), with no new
+RPC; one additive field says which versions are creatable (option b).
+
+**`pli type migrate TYPE@N [--from V,V] [--dry-run] [--limit N] [--request-id ID]`**
+(`cmd/pli/bulk.go`). TYPE@N must be the latest version: each Item's
+migrate judges it, as for one Item.
+
+- **Which Items.** The open Items of TYPE that the caller sees, on a
+  version older than N (`SearchItems` with the Type and every category
+  but done and canceled, every page), keeping only `--from`'s versions
+  when given. The list is read once, before any write: an Item created
+  during the run is left for the next one.
+- **One write per Item.** Each Item gets its own `MigrateItem`, in turn,
+  so its own transaction (Item row, `migrated` event, outbox row), its
+  own idempotency key and its own `commit_seq`. Nothing new writes Item
+  state, and the kernel rules are those of step 2 (who may, the target,
+  quiet, the fit).
+- **The key** is `<run id>/<item id>`. The run id is `--request-id`, else
+  a fresh one, and the report prints it. An in-doubt call repeated with
+  the same run id answers with its first result. A refusal uses no key,
+  so the Item is judged again next time.
+- **Partial failure.** A refusal or an error stops nothing: the run goes
+  on to the next Item. Running again lists afresh, so the Items already
+  migrated are no longer on an older version and drop out.
+- **How much at once.** One Item at a time, at most `--limit` per run
+  (default 500); `more` says some were left.
+- **The dry run** sends `validate_only`: nothing is written and no key
+  is used.
+- **The report** is one JSON object: `run_id`, `type`, `dry_run`,
+  `items` (each `item`, `from`, `outcome`, and `checks`, `error`,
+  `item_seq`, `commit_seq` where they apply), the totals `migrated`,
+  `would_migrate`, `refused` and `errors`, and `more`. `outcome` is
+  `MIGRATED`, `WOULD_MIGRATE`, `REFUSED` (`NOT_MIGRATABLE`, or a dry
+  run's problems, with the check codes) or `ERROR` (any other answer,
+  as `CODE REASON`, e.g. `PERMISSION_DENIED NOT_ALLOWED`).
+- **Exit status.** 0 when every Item tried migrated (or would), else 1,
+  with "error: NOT_MIGRATED: n of m Items were not migrated" on stderr
+  after the report. Usage errors exit 2 and send nothing.
+
+**`pli type status TYPE`** prints every version of the Type: its name and
+number, `latest`, `creatable`, and `open_items`, the open Items the
+caller sees on it (counted from the same search, every page, so not
+capped at 50 as `CountItems` is). Only Items the caller sees are counted.
+Every outbound path is unchanged: the commands read through `SearchItems`
+and `ListTypes`, which already go through `policy.Project` or hold no
+Item data.
+
+**`Type.creatable`** (`kernel.v1`, field 23, additive; `buf breaking`
+passes). Whether a create of this version is allowed now: the latest
+version always, an older one only if the latest version's
+`start.older_versions` keeps it open (`Start.Creatable`, step 1's rule).
+Computed when read, in `GetType` and `ListTypes`, from the Type
+definitions alone (`ListTypes`, exempt from `policy.Project`: no Item
+data). No schema change. A version is retired for creates the moment a
+newer one is registered that does not keep it; `creatable` now shows it.
+
+**The Types in `types/`.** Four new versions; no registered version was
+edited. `pli check` finds on each what it finds on the version before.
+
+- `ticket@10`: `ticket@9` plus words for people: the Type's label
+  ("Ticket"), labels on its fields, states and moves, and a primary move
+  out of each working state. It keeps `older_versions: all` and
+  `migrate: role:ticket_admin`.
+- `vacation_request@6`: `vacation_request@5` plus labels ("Vacation
+  request"), primary moves out of draft and submitted, and `migrate:
+  role:hr_admin`.
+- `incident@10`: `incident@9` plus `migrate: role:desk_admin`.
+- `equipment_request@4`: `equipment_request@3` plus `migrate:
+  role:desk_admin`, and `older_versions: [1, 2, 3]` (the owner's OK), so
+  version 3 stays creatable.
+
+`desk_admin` is a new role; lea holds it in `dev-tokens.example.yaml`.
+
+**On the stack** (2026-11-29, after the scenario and the web journeys):
+sam migrated tickets, hana vacation requests, lea incidents and equipment
+requests. Each real run matched its dry run.
+
+| Type | Migrated | Refused |
+|---|---|---|
+| ticket → @10 | 8 | 11 |
+| vacation_request → @6 | 5 | 0 |
+| incident → @10 | 16 | 0 |
+| equipment_request → @4 | 2 | 0 |
+
+The refusals: nine tickets in `triage` (six on @5, three on @9) are
+`ACTION_UNFINISHED`. They have no customer ID, so `get_credit_status`, an
+enrich hook with no fallback, never wrote, and the quiet check counts it
+as owed under either version; they migrate once they leave triage. Two
+ticket@1 are `PATH_NOT_DECLARED` (@1 starts in `open`, @10 in `triage`),
+one of them also `FIELD_CHANGED` (`f_assignee`, a string, is now a
+principal). No submitted vacation request was open, so the known
+`HAS_TIMER` refusal (an acting timer) did not come up. The Inbox now
+reads in words for the migrated Items; screenshots before and after are
+in the PR's private Artifact.
+
+**What a label-only version does not promise.** A migrate to a version
+that adds only words can still be refused: the quiet check is about the
+Item (an action owed, an acting timer, events not yet delivered), not
+about the change.
+
+**Kernel changes:** `Type.creatable` and its computation in the API; the
+two `pli` commands. No item service, policy, workflow, schema or payload
+change. The tests: `cmd/pli/bulk_test.go`,
+`internal/api/types_creatable_test.go`, the two step-4 version tests in
+`internal/typedef` and `internal/check`; 15 earlier tests that count or
+list the Types changed with the owner's OK.
+
+**Later** (`docs/journal.md`): bulk RPCs and a web button; the web taking
+field, state and move labels from the newest version for Items left on
+old ones; lifting acting timers (`HAS_TIMER`); an enrich hook with nothing
+to read that stays owed.
+
 ## Out of scope for the spike
 
 The real UI (the generic web UI and the PoC apps above are

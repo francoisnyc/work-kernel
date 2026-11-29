@@ -16,6 +16,7 @@
 package typedef_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -88,24 +89,36 @@ func TestMigrateKey_StoredForm(t *testing.T) {
 	}
 }
 
-// One Type of the repository has the key: ticket@9, for the role
-// ticket_admin (the scenario migrates a ticket to it).
+// The Types of the repository with the key: ticket@9, for the role
+// ticket_admin (the scenario migrates a ticket to it); since track 1, item
+// 6, step 4, ticket@10 keeps it, vacation_request@6 names hr_admin, and
+// incident@10 and equipment_request@4 name desk_admin.
 func TestMigrateKey_TheRepositoryTypes(t *testing.T) {
 	types, err := typedef.ParseDir("../../types")
 	if err != nil {
 		t.Fatalf("ParseDir: %v", err)
 	}
-	found := false
+	want := map[string]string{
+		"ticket@9":            "role:ticket_admin",
+		"ticket@10":           "role:ticket_admin",
+		"vacation_request@6":  "role:hr_admin",
+		"incident@10":         "role:desk_admin",
+		"equipment_request@4": "role:desk_admin",
+	}
+	found := map[string]bool{}
 	for _, ty := range types {
-		if ty.ID == "ticket" && ty.Version == 9 {
-			found = ty.Migrate != nil && slices.Equal(ty.Migrate.Allowed, []string{"role:ticket_admin"})
+		at := fmt.Sprintf("%s@%d", ty.ID, ty.Version)
+		if role, ok := want[at]; ok {
+			found[at] = ty.Migrate != nil && slices.Equal(ty.Migrate.Allowed, []string{role})
 			continue
 		}
 		if ty.Migrate != nil {
-			t.Errorf("%s@%d has a migrate block %+v; only ticket@9 should", ty.ID, ty.Version, ty.Migrate)
+			t.Errorf("%s has a migrate block %+v; only %v should", at, ty.Migrate, want)
 		}
 	}
-	if !found {
-		t.Errorf("ticket@9 should let role:ticket_admin migrate to it, and no one else")
+	for at, role := range want {
+		if !found[at] {
+			t.Errorf("%s should let %s migrate to it, and no one else", at, role)
+		}
 	}
 }

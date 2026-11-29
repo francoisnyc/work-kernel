@@ -42,13 +42,13 @@ test("ana creates a ticket and moves it", async ({ page, baseURL }) => {
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByTestId("item-state")).toHaveText("triage");
 
-  await page.getByRole("button", { name: "Move to open" }).click();
+  await page.getByRole("button", { name: "Accept" }).click();
   await expect(page.getByRole("status")).toContainText("APPLIED");
   await expect(page.getByTestId("item-state")).toHaveText("open");
 
   // A refusal is shown with its code and reason: in_progress needs an
   // assignee (the guard), and the UI offered the move anyway.
-  await page.getByRole("button", { name: "Move to in_progress" }).click();
+  await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("alert")).toContainText("FAILED_PRECONDITION");
   await expect(page.getByRole("alert")).toContainText("GUARD_FAILED");
   await expect(page.getByTestId("item-state")).toHaveText("open");

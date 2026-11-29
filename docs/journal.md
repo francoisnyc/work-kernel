@@ -6,6 +6,23 @@ One entry per session, newest at the bottom.
 
 Ideas noted during the spike, not built yet.
 
+- **Item 6, step 4's Later items** (design.md, "Bulk migration and version status, as built"):
+  - **Bulk RPCs and a web button.** Bulk migration and the status are `pli` commands over `SearchItems` and
+    `MigrateItem`; a `MigrateItems` RPC (the server walks the Items, pages the run) and a button on the web's Types
+    page would bring them to people who do not use a terminal.
+  - **The web falls back to the newest version's words.** An Item left on an old version (a closed one, or one a
+    migrate refused) shows its version's IDs: "new", "Move to in_progress". The web could take field, state and move
+    labels from the newest version that has them, matched by ID, as it already does for the Type's own label. About
+    14 e2e assertions would change, and the rule "an Item shows its own version's hints".
+  - **Lifting acting timers (`HAS_TIMER`).** A submitted vacation request cannot be migrated, even to a label-only
+    version: its reminder (an acting timer) could be sent twice across the hand-over. Its own step.
+  - **An enrich hook with nothing to read stays owed.** A ticket in triage with no customer ID: `get_credit_status`
+    has no fallback and never writes, so the quiet check refuses its migrate (`ACTION_UNFINISHED`) under any
+    version, as long as it stays in triage. Nine tickets on the stack. A fallback on the hook, or "nothing to read:
+    done", would free them.
+  - **The generic Item page lists fields by ID.** Its moves read their labels, but its field list and form do not
+    read field labels.
+
 - **pli check PR 3's Later items** (design.md, "pli check, as built (PR 3)"):
   - **`pli check --run`.** Witness runs run in Go tests only; running them from the CLI would bring Postgres and the
     Temporal test environment into `pli`.
@@ -17,8 +34,8 @@ Ideas noted during the spike, not built yet.
   - **The mockup's extras.** Its greeting line ("Good afternoon, Sam. 3 things wait on you"), the app's header with
     search, initials avatars, a "Today" group (the screen says "Waiting"), its A/T/H keys (the screen keeps J, K,
     Enter, X, P), and "Agent status: waiting on you".
-  - **Labels for `vacation_request` and `ticket`.** Neither has words for people; their rows show IDs and "Move to
-    {state}". A `vacation_request@6` also clashes with `TestCheck_ActionMajors`'s hand-picked next version.
+  - **Labels for `vacation_request` and `ticket`.** Built in item 6, step 4: `ticket@10` and `vacation_request@6`
+    (the two `ActionMajors` tests now draft v7).
   - **Label-only versions are heavy.** A Type label needed four new versions and a dozen list and count tests changed;
     hints that float from the latest version (below, PR 1a's Later) would make such a change one file.
   - **A reaction's actor shown to people.** A row of an Item a reaction created names its actor's ID as who asks:
@@ -5391,3 +5408,44 @@ reaction makes; `TestEveryWitnessIsAStory` accepts the latter too (helpers `made
 - The Docker daemon stopped twice during the session; restarted by hand.
 
 **Open:** none. **Next session:** track 2's authoring test, or what the owner chooses.
+
+## 2026-11-29 — Track 1, item 6, step 4: bulk migration and version status (Phases A to D)
+
+**Built:** `pli type migrate TYPE@N` (every open Item the caller sees on an older version, one `MigrateItem` each, key
+`<run id>/<item id>`, dry run, `--from`, `--limit`, a JSON report, exit 1 when any Item was not migrated) and
+`pli type status TYPE` (versions, latest, creatable, open Items the caller sees); `kernel.v1.Type.creatable` (23,
+additive), computed in `GetType` and `ListTypes`; `ticket@10` and `vacation_request@6` with words for people,
+`incident@10` and `equipment_request@4` with a migrate block; the role `desk_admin` for lea. design.md, "Bulk
+migration and version status, as built"; roadmap (step 4 built, step 5 parked).
+
+**Decided (the owner):** at Phase A, through the coordinator: migrate blocks on the four Types (`desk_admin` new),
+`HAS_TIMER` accepted, option A (pli, no RPC), the hints as listed plus `primary`, the web fallback Later. Then
+`creatable` as an additive field (option b). In this session: the 15 updates to existing tests and
+`equipment_request@4` keeping versions 1 to 3 open. The tests as pushed (5160909).
+
+**Tests:** new at Phase B as in the PR. Changed after 5160909, each with the owner's OK typed in this session:
+`web/e2e/smoke.spec.ts` (two button names: ticket@10's moves read "Accept" and "Start", not "Move to open" and "Move to
+in_progress"), and `apps/poc/src/model/devusers.test.ts` (lea's expected roles gain `desk_admin`).
+
+**The real case on the stack:** 31 open Items migrated (ticket 8, vacation_request 5, incident 16,
+equipment_request 2); 11 tickets refused (9 `ACTION_UNFINISHED` in triage, 2 ticket@1 `PATH_NOT_DECLARED`). Each
+real run matched its dry run. Screenshots in the PR's private Artifact.
+
+**Surprises:**
+- This session's safety check refused an edit to a protected test on approval relayed from another session; the
+  owner typed it here, and the edits went through.
+- A label-only migrate can still be refused: the quiet check is about the Item. Nine triage tickets owe an enrich
+  hook that will never write.
+- `TestEveryExportedReadCallsProject` refused a new exported `LatestType` on the item service; `GetType` reads the
+  latest version through `ListTypes` instead, already exempt, and the test is unchanged.
+- I missed at Phase A that the web's smoke journey creates the latest ticket and names its buttons, and that a PoC
+  unit test pins lea's roles from the dev-token file; CI's web job found the second.
+- The Docker daemon stopped three times; restarted detached. Docker Hub rate-limited the nginx image; pulled
+  through mirror.gcr.io.
+
+**Local workarounds, outside the repository (nothing committed):** dockerd started by hand; the stack's Go binaries
+and the web and PoC builds made on the host and copied into scratch images by a compose override; Playwright
+through a scratch config pointing at the preinstalled Chromium.
+
+**Open:** none. **Next session:** what the owner chooses: track 2's
+authoring test, or a Later item above.

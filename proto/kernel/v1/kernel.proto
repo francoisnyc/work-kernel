@@ -843,6 +843,11 @@ message Type {
   // most 280. Empty: none (a screen shows type_id). A hint enforces nothing.
   string label = 21;
   string help = 22;
+  // Track 1, item 6, step 4: whether a create of this version is allowed
+  // now, as the latest registered version of the Type judges it
+  // (start.older_versions). The latest version is always creatable; an
+  // older one only if the latest keeps it open. Computed when read.
+  bool creatable = 23;
 }
 
 // A named principal field a Type offers to the hooks of contained Items.

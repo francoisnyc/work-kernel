@@ -390,8 +390,9 @@ attack that found it as its test:
         `equipment_request@3`, `incident@9`), an agent's text once, agents
         by name from the dev-token file.
         What this roadmap names next in track 1, for the owner to choose:
-        item 6's step 4 (bulk and status), its step 5 if a real case asks;
-        and track 2's authoring test, which the Inbox was to come before.
+        item 6's step 4 (bulk and status; built, see item 6 below), its
+        step 5 if a real case asks (parked); and track 2's authoring test,
+        which the Inbox was to come before.
 6. **Moving open Items to a new version, and retiring old versions**,
    deliberately and checked: a change that must reach requests in flight;
    builds on starting work's steps 2 and 2b, already built (the latest
@@ -450,13 +451,27 @@ attack that found it as its test:
         cannot act. Acting timers stay refused. No contract or schema
         change; two new recorded histories.
 
-      Step 3 is done. **What remains of item 6:** step 4 (bulk and
-      status), and step 5 (the author's mappings) if a real case asks.
-   4. **Bulk and status:** every open Item of a version, with a dry-run
-      list; which versions are open, and how many open Items each holds,
-      in `ListTypes`.
-   5. **The author's mappings** (a state map, dropped fields), if a real
-      case asks.
+      Step 3 is done.
+   4. **Bulk and status. Built** (`docs/design.md`, "Bulk migration and
+      version status, as built"): `pli type migrate TYPE@N` moves every
+      open Item the caller sees from an older version, one `MigrateItem`
+      each (its own transaction, key `<run id>/<item id>`), with a dry
+      run, `--from`, `--limit` and a JSON report; `pli type status TYPE`
+      shows each version, which is latest, which are creatable, and the
+      open Items the caller sees on each. `kernel.v1.Type.creatable`
+      (additive) says which versions are open to creates. Four new Type
+      versions: `ticket@10` and `vacation_request@6` with words for
+      people, `incident@10` and `equipment_request@4` with a migrate
+      block (new role `desk_admin`). On the stack 31 open Items moved
+      and the Inbox reads in words; 11 tickets were refused, each for a
+      reason the check names. No new RPC: bulk RPCs and a web button are
+      Later.
+   5. **The author's mappings** (a state map, dropped fields). **Parked**
+      until a real case asks: step 4's real case needed none (its
+      refusals are a ticket@1 path and unfinished hooks, not a renamed
+      state or field).
+
+      **Item 6 is done** but for step 5, parked.
 
 Item 5's "waiting on me" view is the visible milestone of the six weeks:
 it is the front door of the landing positioning below.

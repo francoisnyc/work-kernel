@@ -208,6 +208,18 @@ func TestTypeLabel_TheRepositoryTypes(t *testing.T) {
 			t.Errorf("%s differs from %s@%d in more than its label and start.older_versions", name, v.id, v.before)
 		}
 	}
+	// Track 1, item 6, step 4: ticket@10 and vacation_request@6 add a
+	// Type label; incident@10 and equipment_request@4 carry the label of
+	// the version before (step4_versions_test.go checks each against it).
+	for name, label := range map[string]string{
+		"ticket@10": "Ticket", "vacation_request@6": "Vacation request",
+		"incident@10": "Incident", "equipment_request@4": "Equipment request",
+	} {
+		want[name] = true
+		if ty := byName[name]; ty == nil || ty.Label != label || ty.Help != "" {
+			t.Errorf("%s: want it in types/ with the label %q and no help", name, label)
+		}
+	}
 	for name, ty := range byName {
 		if !want[name] && (ty.Label != "" || ty.Help != "") {
 			t.Errorf("%s has a Type label or help; only %v should", name, labelledVersions)

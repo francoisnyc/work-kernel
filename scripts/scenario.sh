@@ -334,7 +334,7 @@ err_has "pli agent start"
 step "INVALID_REQUEST: a value that is not an int"
 refuse ana "INVALID_ARGUMENT INVALID_REQUEST" item update "$t1" --set f_priority=high
 
-step "a create names the latest version: build_step@1 is closed since build_step@2; ticket@1 stays open, because ticket@9 keeps it"
+step "a create names the latest version: build_step@1 is closed since build_step@2; ticket@1 stays open, because ticket@10 keeps it"
 refuse ana "INVALID_ARGUMENT INVALID_REQUEST" item create --type build_step@1 --set "f_title=old $w"
 err_has "type"
 err_has "closed to new Items: create its latest version"
@@ -1943,44 +1943,44 @@ refuse triage-bot "NOT_FOUND NOT_FOUND" agent start --for user:ana --scopes "$th
 # ---------------------------------------------------------------------------
 
 # Track 1, item 6, step 2: one quiet Item goes to the latest version of its
-# Type. ticket@9 says who may: role:ticket_admin, which sam holds. The
+# Type. ticket@10 says who may: role:ticket_admin, which sam holds. The
 # ticket is open: no timer on its state, nothing unfinished, its events
 # delivered (the dry run is asked until the relay has caught up).
-step "migrate: sam dry-runs, then migrates ana's open ticket@5 to ticket@9; bob may not; a ticket whose state has a timer is migrated too"
+step "migrate: sam dry-runs, then migrates ana's open ticket@5 to ticket@10; bob may not; a ticket whose state has a timer is migrated too"
 mg=$(new_ticket ana --set f_assignee=user:ana)
 ok ana item transition "$mg" --to open >/dev/null
-refuse bob "PERMISSION_DENIED NOT_ALLOWED" item migrate "$mg" --to ticket@9
-refuse bob "PERMISSION_DENIED NOT_ALLOWED" item migrate "$mg" --to ticket@9 --dry-run
-fits() { [ "$(ok sam item migrate "$1" --to ticket@9 --dry-run | j '.problems // [] | length')" = "0" ]; }
+refuse bob "PERMISSION_DENIED NOT_ALLOWED" item migrate "$mg" --to ticket@10
+refuse bob "PERMISSION_DENIED NOT_ALLOWED" item migrate "$mg" --to ticket@10 --dry-run
+fits() { [ "$(ok sam item migrate "$1" --to ticket@10 --dry-run | j '.problems // [] | length')" = "0" ]; }
 wait_until 10 "the dry run finds no problem" fits "$mg"
-dry=$(ok sam item migrate "$mg" --to ticket@9 --dry-run)
+dry=$(ok sam item migrate "$mg" --to ticket@10 --dry-run)
 expect "the dry run's problems" "$(printf '%s' "$dry" | j '.problems // [] | length')" "0"
 expect "the dry run wrote nothing: still ticket@5" "$(ok ana item get "$mg" | j .item.type)" "namespaces/acme/types/ticket/versions/5"
 # The target is the latest version, and no other.
 refuse sam "FAILED_PRECONDITION NOT_MIGRATABLE" item migrate "$mg" --to ticket@8
 expect "checks" "$(meta checks)" "TARGET_NOT_LATEST"
 etag_before=$(ok ana item get "$mg" | j .item.etag)
-expect "the migrate answers with the Item on ticket@9" \
-	"$(ok sam item migrate "$mg" --to ticket@9 | j .item.type)" "namespaces/acme/types/ticket/versions/9"
+expect "the migrate answers with the Item on ticket@10" \
+	"$(ok sam item migrate "$mg" --to ticket@10 | j .item.type)" "namespaces/acme/types/ticket/versions/10"
 got=$(ok ana item get "$mg")
-expect "the ticket reads ticket@9" "$(printf '%s' "$got" | j .item.type)" "namespaces/acme/types/ticket/versions/9"
+expect "the ticket reads ticket@10" "$(printf '%s' "$got" | j .item.type)" "namespaces/acme/types/ticket/versions/10"
 expect "its state is unchanged" "$(printf '%s' "$got" | j .item.state)" "open"
 expect "its etag is unchanged" "$(printf '%s' "$got" | j .item.etag)" "$etag_before"
 expect "its history ends with the migrate, which names the version it left" \
 	"$(ok ana item history "$mg" | j '.events[-1] | "\(.kind) \(.actor) \(.previous_type) \(.type)"')" \
-	"ITEM_EVENT_KIND_MIGRATED user:sam namespaces/acme/types/ticket/versions/5 namespaces/acme/types/ticket/versions/9"
-# It moves on under ticket@9.
+	"ITEM_EVENT_KIND_MIGRATED user:sam namespaces/acme/types/ticket/versions/5 namespaces/acme/types/ticket/versions/10"
+# It moves on under ticket@10.
 expect "the migrated ticket starts work" "$(ok ana item transition "$mg" --to in_progress | j .item.state)" "in_progress"
 # In progress has a timer (24 h back to open): since step 3b such an Item is
-# migrated too, and its workflow reloads under ticket@9.
+# migrated too, and its workflow reloads under ticket@10.
 mg2=$(new_ticket ana --set f_assignee=user:ana)
 ok ana item transition "$mg2" --to open >/dev/null
 ok ana item transition "$mg2" --to in_progress >/dev/null
 wait_until 10 "the dry run finds no problem for the ticket in progress" fits "$mg2"
 expect "the ticket in progress is migrated" \
-	"$(ok sam item migrate "$mg2" --to ticket@9 | j .item.type)" "namespaces/acme/types/ticket/versions/9"
+	"$(ok sam item migrate "$mg2" --to ticket@10 | j .item.type)" "namespaces/acme/types/ticket/versions/10"
 got=$(ok ana item get "$mg2")
-expect "it reads ticket@9" "$(printf '%s' "$got" | j .item.type)" "namespaces/acme/types/ticket/versions/9"
+expect "it reads ticket@10" "$(printf '%s' "$got" | j .item.type)" "namespaces/acme/types/ticket/versions/10"
 expect "it is still in progress" "$(printf '%s' "$got" | j .item.state)" "in_progress"
 
 # ---------------------------------------------------------------------------

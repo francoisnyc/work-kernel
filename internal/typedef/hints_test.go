@@ -160,6 +160,13 @@ transitions:
 		"access_request@4":    {`"label"`, `"primary"`, `"summary"`, `"due"`},
 		"equipment_request@3": {`"label"`, `"primary"`},
 		"incident@9":          {`"label"`, `"primary"`, `"summary"`, `"due"`},
+		// Track 1, item 6, step 4: ticket@10 and vacation_request@6 add
+		// labels and primary moves; incident@10 and equipment_request@4
+		// carry the hints of the version before.
+		"ticket@10":           {`"label"`, `"primary"`},
+		"vacation_request@6":  {`"label"`, `"primary"`},
+		"incident@10":         {`"label"`, `"primary"`, `"summary"`, `"due"`},
+		"equipment_request@4": {`"label"`, `"primary"`},
 	}
 	seen := 0
 	for _, ty := range append([]*typedef.Type{bare}, types...) {

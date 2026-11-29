@@ -1,0 +1,219 @@
+# ticket@10 (track 1, item 6, step 4: words for Items on old versions):
+# ticket@9 with words for people (the Type's label, labels on its fields,
+# states and moves, a primary move out of each working state), and nothing
+# else changed. A hint enforces nothing. It keeps @9's start block
+# (older_versions: all) and its migrate block (role:ticket_admin).
+id: ticket
+version: 10
+label: Ticket
+initial_state: triage
+
+fields:
+  - id: f_title
+    type: string
+    label: Title
+  # The triage agent's field: open to agents as well as people. Every
+  # other field is closed to agents (the default).
+  - id: f_priority
+    type: int
+    writable_by: [people, agents]
+    label: Priority
+  - id: f_reporter
+    type: string
+    label: Reported by
+  - id: f_assignee
+    type: principal
+    label: Assignee
+  - id: f_urgent
+    type: bool
+    label: Urgent
+  - id: f_resolution
+    type: enum
+    options: [fixed, wontfix, duplicate]
+    label: Resolution
+  - id: f_customer_id
+    type: string
+    label: Customer
+  - id: f_plan
+    type: enum
+    options: [free, pro, enterprise, unknown]
+    label: Plan
+  - id: f_on_hold
+    type: bool
+    label: On credit hold
+  - id: f_amount
+    type: int
+    label: Amount
+  - id: f_cost_center
+    type: string
+    label: Cost centre
+  - id: f_invoice_id
+    type: string
+    label: Invoice
+
+states:
+  - id: triage
+    category: triage
+    label: To triage
+  - id: open
+    category: todo
+    label: Open
+  - id: in_progress
+    category: active
+    timer:
+      after: 24h
+      to: open
+    label: In progress
+  - id: waiting
+    category: waiting
+    timer:
+      after: 72h
+      to: in_progress
+    label: Paused
+  - id: waiting_for_customer
+    category: waiting
+    label: Waiting for the customer
+  - id: approved
+    category: active
+    label: Approved
+  - id: resolved
+    category: done
+    label: Resolved
+  - id: canceled
+    category: canceled
+    label: Canceled
+
+transitions:
+  - from: triage
+    to: open
+    label: Accept
+    primary: true
+  - from: triage
+    to: canceled
+    label: Cancel
+  - from: open
+    to: in_progress
+    guard: 'f_assignee != null'
+    label: Start
+    primary: true
+  - from: in_progress
+    to: open
+    label: Stop work
+  - from: in_progress
+    to: waiting
+    label: Pause
+  - from: waiting
+    to: in_progress
+    label: Resume
+    primary: true
+  - from: in_progress
+    to: waiting_for_customer
+    label: Ask the customer
+  - from: waiting_for_customer
+    to: in_progress
+    guard: 'f_assignee != null'
+    allowed: ['role:support']
+    label: Resume
+    primary: true
+  - from: waiting_for_customer
+    to: canceled
+    label: Cancel
+  - from: in_progress
+    to: approved
+    guard: 'f_on_hold != true'
+    required: [f_customer_id, f_amount]
+    allowed: ['role:approver']
+    label: Approve
+  - from: in_progress
+    to: canceled
+    escape: true
+    label: Cancel
+  # Close: not while blocked by a ticket that is neither done nor canceled.
+  - from: in_progress
+    to: resolved
+    guard: 'links.blocked_by.all(b, b.category in ["done", "canceled"])'
+    required: [f_resolution]
+    label: Resolve
+    primary: true
+  - from: approved
+    to: resolved
+    guard: 'links.blocked_by.all(b, b.category in ["done", "canceled"])'
+    required: [f_resolution]
+    label: Resolve
+    primary: true
+  - from: resolved
+    to: open
+    guard: 'f_resolution != "wontfix"'
+    label: Reopen
+    primary: true
+  - from: open
+    to: canceled
+    label: Cancel
+
+hooks:
+  - id: get_plan
+    on: enter
+    state: triage
+    kind: enrich
+    action: crm.get_plan
+    reads: [f_customer_id]
+    writes: [f_plan]
+    fallback:
+      f_plan: unknown
+  - id: get_credit_status
+    on: enter
+    state: triage
+    kind: enrich
+    action: erp.get_credit_status
+    reads: [f_customer_id]
+    writes: [f_on_hold]
+  - id: erp_check
+    on: transition
+    from: in_progress
+    to: approved
+    kind: check
+    action: erp.check_credit
+    reads: [f_customer_id, f_amount]
+    writes: [f_cost_center]
+  - id: create_invoice
+    on: enter
+    state: approved
+    kind: action
+    action: erp.create_invoice
+    reads: [f_customer_id, f_amount]
+    writes: [f_invoice_id]
+
+links:
+  - name: blocks
+    inverse: blocked_by
+    targets: [ticket]
+  - name: duplicate_of
+    inverse: duplicates
+    targets: [ticket]
+    max: one
+
+reactions:
+  - id: reopen
+    kind: move
+    on: created_inside
+    from: [waiting_for_customer]
+    to: in_progress
+    when: 'child.f_public == true'
+    by: creator
+    of: [comment]
+  - id: open_checklist
+    kind: create
+    on: enter
+    state: in_progress
+    from: [open]
+    type: checklist
+    version: 1
+    fields:
+      f_title: '"Checklist: " + f_title'
+      f_opened_at: 'cause.at'
+
+start:
+  older_versions: all
+
+migrate:
+  allowed: ['role:ticket_admin']
