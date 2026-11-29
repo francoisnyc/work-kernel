@@ -88,6 +88,17 @@ type Item struct {
 	// 3a). Filled on every read, from the event at StateEnteredAt.
 	StateActor           string
 	StateActorOnBehalfOf string
+	// Mirror is set when the Item is mirrored from a workflow (its Type
+	// declares mirror; Phase B): nil for every other Item.
+	Mirror *Mirror
+}
+
+// Mirror is what a mirrored Item mirrors: who keeps it (the Type's
+// mirror.by), the source's own ID (opaque) and the last source_seq applied.
+type Mirror struct {
+	Writer     string
+	ExternalID string
+	SourceSeq  int64
 }
 
 // WithheldMove is a move withheld from a reader, and why: one of policy's

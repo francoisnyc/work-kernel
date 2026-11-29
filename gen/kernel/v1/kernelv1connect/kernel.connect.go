@@ -70,6 +70,8 @@ const (
 	ItemServiceTransitionItemProcedure = "/kernel.v1.ItemService/TransitionItem"
 	// ItemServiceMigrateItemProcedure is the fully-qualified name of the ItemService's MigrateItem RPC.
 	ItemServiceMigrateItemProcedure = "/kernel.v1.ItemService/MigrateItem"
+	// ItemServiceMirrorItemProcedure is the fully-qualified name of the ItemService's MirrorItem RPC.
+	ItemServiceMirrorItemProcedure = "/kernel.v1.ItemService/MirrorItem"
 	// ItemServiceSearchItemsProcedure is the fully-qualified name of the ItemService's SearchItems RPC.
 	ItemServiceSearchItemsProcedure = "/kernel.v1.ItemService/SearchItems"
 	// ItemServiceListItemsProcedure is the fully-qualified name of the ItemService's ListItems RPC.
@@ -79,6 +81,8 @@ const (
 	// ItemServiceListItemEventsProcedure is the fully-qualified name of the ItemService's
 	// ListItemEvents RPC.
 	ItemServiceListItemEventsProcedure = "/kernel.v1.ItemService/ListItemEvents"
+	// ItemServiceListChangesProcedure is the fully-qualified name of the ItemService's ListChanges RPC.
+	ItemServiceListChangesProcedure = "/kernel.v1.ItemService/ListChanges"
 	// ItemServiceGetTypeProcedure is the fully-qualified name of the ItemService's GetType RPC.
 	ItemServiceGetTypeProcedure = "/kernel.v1.ItemService/GetType"
 	// ItemServiceListTypesProcedure is the fully-qualified name of the ItemService's ListTypes RPC.
@@ -122,6 +126,14 @@ type ItemServiceClient interface {
 	// undelivered events is refused. With validate_only nothing is written
 	// and every problem is listed.
 	MigrateItem(context.Context, *connect.Request[v1.MigrateItemRequest]) (*connect.Response[v1.MigrateItemResponse], error)
+	// Mirror a record a workflow on another system owns (Items mirrored from
+	// a workflow, Phase B): an upsert by the source's external_id, for a Type
+	// that declares `mirror`. The record replaces every field the mirror
+	// owns (one it leaves out is cleared) and sets the state. Only the Type's
+	// mirror.by may call it, acting for the Item's user in a session started
+	// with that user's own credential. A source_seq not greater than the last
+	// one applied writes nothing and answers SUPERSEDED: a successful call.
+	MirrorItem(context.Context, *connect.Request[v1.MirrorItemRequest]) (*connect.Response[v1.MirrorItemResponse], error)
 	// Items whose string fields contain all the words and that match the
 	// filter, among those the caller can see. Words, a filter or both.
 	SearchItems(context.Context, *connect.Request[v1.SearchItemsRequest]) (*connect.Response[v1.SearchItemsResponse], error)
@@ -134,6 +146,13 @@ type ItemServiceClient interface {
 	CountItems(context.Context, *connect.Request[v1.CountItemsRequest]) (*connect.Response[v1.CountItemsResponse], error)
 	// An Item's history, oldest first, as the caller may see it.
 	ListItemEvents(context.Context, *connect.Request[v1.ListItemEventsRequest]) (*connect.Response[v1.ListItemEventsResponse], error)
+	// The Items the caller can read that changed after a point, oldest change
+	// first, each once with the commit_seq of its latest change: what a
+	// poller asks (Phase B). The cursor is opaque and misses no commit:
+	// a write still committing is returned by a later call, never skipped.
+	// Customers, and agents acting for one, may not call it
+	// (PERMISSION_DENIED / NOT_ALLOWED).
+	ListChanges(context.Context, *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error)
 	// One Type version. Types are read-only: they load from files at start.
 	GetType(context.Context, *connect.Request[v1.GetTypeRequest]) (*connect.Response[v1.GetTypeResponse], error)
 	// Every Type version the server knows.
@@ -218,6 +237,12 @@ func NewItemServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(itemServiceMethods.ByName("MigrateItem")),
 			connect.WithClientOptions(opts...),
 		),
+		mirrorItem: connect.NewClient[v1.MirrorItemRequest, v1.MirrorItemResponse](
+			httpClient,
+			baseURL+ItemServiceMirrorItemProcedure,
+			connect.WithSchema(itemServiceMethods.ByName("MirrorItem")),
+			connect.WithClientOptions(opts...),
+		),
 		searchItems: connect.NewClient[v1.SearchItemsRequest, v1.SearchItemsResponse](
 			httpClient,
 			baseURL+ItemServiceSearchItemsProcedure,
@@ -240,6 +265,12 @@ func NewItemServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+ItemServiceListItemEventsProcedure,
 			connect.WithSchema(itemServiceMethods.ByName("ListItemEvents")),
+			connect.WithClientOptions(opts...),
+		),
+		listChanges: connect.NewClient[v1.ListChangesRequest, v1.ListChangesResponse](
+			httpClient,
+			baseURL+ItemServiceListChangesProcedure,
+			connect.WithSchema(itemServiceMethods.ByName("ListChanges")),
 			connect.WithClientOptions(opts...),
 		),
 		getType: connect.NewClient[v1.GetTypeRequest, v1.GetTypeResponse](
@@ -312,10 +343,12 @@ type itemServiceClient struct {
 	updateItem        *connect.Client[v1.UpdateItemRequest, v1.UpdateItemResponse]
 	transitionItem    *connect.Client[v1.TransitionItemRequest, v1.TransitionItemResponse]
 	migrateItem       *connect.Client[v1.MigrateItemRequest, v1.MigrateItemResponse]
+	mirrorItem        *connect.Client[v1.MirrorItemRequest, v1.MirrorItemResponse]
 	searchItems       *connect.Client[v1.SearchItemsRequest, v1.SearchItemsResponse]
 	listItems         *connect.Client[v1.ListItemsRequest, v1.ListItemsResponse]
 	countItems        *connect.Client[v1.CountItemsRequest, v1.CountItemsResponse]
 	listItemEvents    *connect.Client[v1.ListItemEventsRequest, v1.ListItemEventsResponse]
+	listChanges       *connect.Client[v1.ListChangesRequest, v1.ListChangesResponse]
 	getType           *connect.Client[v1.GetTypeRequest, v1.GetTypeResponse]
 	listTypes         *connect.Client[v1.ListTypesRequest, v1.ListTypesResponse]
 	validateTypes     *connect.Client[v1.ValidateTypesRequest, v1.ValidateTypesResponse]
@@ -353,6 +386,11 @@ func (c *itemServiceClient) MigrateItem(ctx context.Context, req *connect.Reques
 	return c.migrateItem.CallUnary(ctx, req)
 }
 
+// MirrorItem calls kernel.v1.ItemService.MirrorItem.
+func (c *itemServiceClient) MirrorItem(ctx context.Context, req *connect.Request[v1.MirrorItemRequest]) (*connect.Response[v1.MirrorItemResponse], error) {
+	return c.mirrorItem.CallUnary(ctx, req)
+}
+
 // SearchItems calls kernel.v1.ItemService.SearchItems.
 func (c *itemServiceClient) SearchItems(ctx context.Context, req *connect.Request[v1.SearchItemsRequest]) (*connect.Response[v1.SearchItemsResponse], error) {
 	return c.searchItems.CallUnary(ctx, req)
@@ -371,6 +409,11 @@ func (c *itemServiceClient) CountItems(ctx context.Context, req *connect.Request
 // ListItemEvents calls kernel.v1.ItemService.ListItemEvents.
 func (c *itemServiceClient) ListItemEvents(ctx context.Context, req *connect.Request[v1.ListItemEventsRequest]) (*connect.Response[v1.ListItemEventsResponse], error) {
 	return c.listItemEvents.CallUnary(ctx, req)
+}
+
+// ListChanges calls kernel.v1.ItemService.ListChanges.
+func (c *itemServiceClient) ListChanges(ctx context.Context, req *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error) {
+	return c.listChanges.CallUnary(ctx, req)
 }
 
 // GetType calls kernel.v1.ItemService.GetType.
@@ -441,6 +484,14 @@ type ItemServiceHandler interface {
 	// undelivered events is refused. With validate_only nothing is written
 	// and every problem is listed.
 	MigrateItem(context.Context, *connect.Request[v1.MigrateItemRequest]) (*connect.Response[v1.MigrateItemResponse], error)
+	// Mirror a record a workflow on another system owns (Items mirrored from
+	// a workflow, Phase B): an upsert by the source's external_id, for a Type
+	// that declares `mirror`. The record replaces every field the mirror
+	// owns (one it leaves out is cleared) and sets the state. Only the Type's
+	// mirror.by may call it, acting for the Item's user in a session started
+	// with that user's own credential. A source_seq not greater than the last
+	// one applied writes nothing and answers SUPERSEDED: a successful call.
+	MirrorItem(context.Context, *connect.Request[v1.MirrorItemRequest]) (*connect.Response[v1.MirrorItemResponse], error)
 	// Items whose string fields contain all the words and that match the
 	// filter, among those the caller can see. Words, a filter or both.
 	SearchItems(context.Context, *connect.Request[v1.SearchItemsRequest]) (*connect.Response[v1.SearchItemsResponse], error)
@@ -453,6 +504,13 @@ type ItemServiceHandler interface {
 	CountItems(context.Context, *connect.Request[v1.CountItemsRequest]) (*connect.Response[v1.CountItemsResponse], error)
 	// An Item's history, oldest first, as the caller may see it.
 	ListItemEvents(context.Context, *connect.Request[v1.ListItemEventsRequest]) (*connect.Response[v1.ListItemEventsResponse], error)
+	// The Items the caller can read that changed after a point, oldest change
+	// first, each once with the commit_seq of its latest change: what a
+	// poller asks (Phase B). The cursor is opaque and misses no commit:
+	// a write still committing is returned by a later call, never skipped.
+	// Customers, and agents acting for one, may not call it
+	// (PERMISSION_DENIED / NOT_ALLOWED).
+	ListChanges(context.Context, *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error)
 	// One Type version. Types are read-only: they load from files at start.
 	GetType(context.Context, *connect.Request[v1.GetTypeRequest]) (*connect.Response[v1.GetTypeResponse], error)
 	// Every Type version the server knows.
@@ -533,6 +591,12 @@ func NewItemServiceHandler(svc ItemServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(itemServiceMethods.ByName("MigrateItem")),
 		connect.WithHandlerOptions(opts...),
 	)
+	itemServiceMirrorItemHandler := connect.NewUnaryHandler(
+		ItemServiceMirrorItemProcedure,
+		svc.MirrorItem,
+		connect.WithSchema(itemServiceMethods.ByName("MirrorItem")),
+		connect.WithHandlerOptions(opts...),
+	)
 	itemServiceSearchItemsHandler := connect.NewUnaryHandler(
 		ItemServiceSearchItemsProcedure,
 		svc.SearchItems,
@@ -555,6 +619,12 @@ func NewItemServiceHandler(svc ItemServiceHandler, opts ...connect.HandlerOption
 		ItemServiceListItemEventsProcedure,
 		svc.ListItemEvents,
 		connect.WithSchema(itemServiceMethods.ByName("ListItemEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	itemServiceListChangesHandler := connect.NewUnaryHandler(
+		ItemServiceListChangesProcedure,
+		svc.ListChanges,
+		connect.WithSchema(itemServiceMethods.ByName("ListChanges")),
 		connect.WithHandlerOptions(opts...),
 	)
 	itemServiceGetTypeHandler := connect.NewUnaryHandler(
@@ -629,6 +699,8 @@ func NewItemServiceHandler(svc ItemServiceHandler, opts ...connect.HandlerOption
 			itemServiceTransitionItemHandler.ServeHTTP(w, r)
 		case ItemServiceMigrateItemProcedure:
 			itemServiceMigrateItemHandler.ServeHTTP(w, r)
+		case ItemServiceMirrorItemProcedure:
+			itemServiceMirrorItemHandler.ServeHTTP(w, r)
 		case ItemServiceSearchItemsProcedure:
 			itemServiceSearchItemsHandler.ServeHTTP(w, r)
 		case ItemServiceListItemsProcedure:
@@ -637,6 +709,8 @@ func NewItemServiceHandler(svc ItemServiceHandler, opts ...connect.HandlerOption
 			itemServiceCountItemsHandler.ServeHTTP(w, r)
 		case ItemServiceListItemEventsProcedure:
 			itemServiceListItemEventsHandler.ServeHTTP(w, r)
+		case ItemServiceListChangesProcedure:
+			itemServiceListChangesHandler.ServeHTTP(w, r)
 		case ItemServiceGetTypeProcedure:
 			itemServiceGetTypeHandler.ServeHTTP(w, r)
 		case ItemServiceListTypesProcedure:
@@ -686,6 +760,10 @@ func (UnimplementedItemServiceHandler) MigrateItem(context.Context, *connect.Req
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kernel.v1.ItemService.MigrateItem is not implemented"))
 }
 
+func (UnimplementedItemServiceHandler) MirrorItem(context.Context, *connect.Request[v1.MirrorItemRequest]) (*connect.Response[v1.MirrorItemResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kernel.v1.ItemService.MirrorItem is not implemented"))
+}
+
 func (UnimplementedItemServiceHandler) SearchItems(context.Context, *connect.Request[v1.SearchItemsRequest]) (*connect.Response[v1.SearchItemsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kernel.v1.ItemService.SearchItems is not implemented"))
 }
@@ -700,6 +778,10 @@ func (UnimplementedItemServiceHandler) CountItems(context.Context, *connect.Requ
 
 func (UnimplementedItemServiceHandler) ListItemEvents(context.Context, *connect.Request[v1.ListItemEventsRequest]) (*connect.Response[v1.ListItemEventsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kernel.v1.ItemService.ListItemEvents is not implemented"))
+}
+
+func (UnimplementedItemServiceHandler) ListChanges(context.Context, *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kernel.v1.ItemService.ListChanges is not implemented"))
 }
 
 func (UnimplementedItemServiceHandler) GetType(context.Context, *connect.Request[v1.GetTypeRequest]) (*connect.Response[v1.GetTypeResponse], error) {

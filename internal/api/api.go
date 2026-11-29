@@ -47,6 +47,8 @@ type Kernel interface {
 	Type(ctx context.Context, id string, version int) (*typedef.Type, error)
 	ListTypes(context.Context) ([]*typedef.Type, error)
 	ValidateTypes(context.Context, []typedef.Source) (typedef.Problems, error)
+	Mirror(context.Context, itemservice.MirrorRequest) (itemservice.WriteResult, error)
+	ListChanges(context.Context, itemservice.ListChangesRequest) (itemservice.ListChangesResult, error)
 }
 
 // Options configure the API.

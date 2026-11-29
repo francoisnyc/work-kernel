@@ -94,6 +94,10 @@ type WriteResult struct {
 	ItemID    uuid.UUID `json:"item_id"`
 	CommitSeq int64     `json:"commit_seq"`
 	ItemSeq   int64     `json:"item_seq"`
+	// Outcome is set by Mirror only: MirrorApplied or MirrorSuperseded
+	// (lifecycle's words). omitempty keeps every other stored result as
+	// it was.
+	Outcome string `json:"outcome,omitempty"`
 }
 
 // Service keeps all Item state in Postgres. The only thing it holds in

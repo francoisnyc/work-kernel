@@ -56,12 +56,15 @@ type Event struct {
 	TypeVersion int    // create; migrated: the version the Item is on from here
 	// PreviousVersion is the version a migrated event left.
 	PreviousVersion int
-	From            string // the state left (transition) or held in
-	To              string // the state entered (transition; create: the first state)
-	RequestedTo     string // a held transition's requested state
-	HoldID          *uuid.UUID
-	Hook            string // hook_failed
-	Reason          string // a code: transition_denied, transition_failed, hook_failed
+	// SourceSeq is the source's order number a mirror write carried
+	// (mirrored, and a create by MirrorItem); 0 otherwise.
+	SourceSeq   int64
+	From        string // the state left (transition) or held in
+	To          string // the state entered (transition; create: the first state)
+	RequestedTo string // a held transition's requested state
+	HoldID      *uuid.UUID
+	Hook        string // hook_failed
+	Reason      string // a code: transition_denied, transition_failed, hook_failed
 
 	// Values are the fields this event set, with their values; a cleared
 	// field is present with a nil value. A field whose value was erased

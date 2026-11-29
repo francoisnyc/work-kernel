@@ -43,6 +43,9 @@ type Filter struct {
 	// claim whose waiting moves name the role, whoever holds the claim
 	// (Inbox PR 2a). Anything else is an *InvalidError at filter.claimed.
 	Claimed bool `json:",omitempty"`
+	// ExternalID keeps the mirrored Items with this external_id (Phase B),
+	// equality only. omitempty: as for WaitingOn.
+	ExternalID string `json:",omitempty"`
 }
 
 // FieldFilter is a condition on one field: Eq, or a range of one or two
