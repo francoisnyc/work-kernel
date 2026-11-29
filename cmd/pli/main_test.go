@@ -66,7 +66,7 @@ const tokensYAML = `tokens:
   - {name: ana, token: dev-ana, principal: "user:ana", namespace: acme}
   - {name: bob, token: dev-bob, principal: "user:bob", namespace: acme}
   - {name: bot, token: dev-bot, principal: "agent:triage-bot", namespace: acme}
-grants:
+` + bulkTokensYAML + `grants:
   - {agent: "agent:triage-bot", user: "user:ana", namespace: acme, scopes: [namespaces/acme],
      powers: [read, create, edit_fields, "transition:*", move]}
   - {agent: "agent:triage-bot", user: "user:bob", namespace: acme, scopes: [namespaces/acme], powers: [read]}
@@ -101,6 +101,11 @@ func runTests(m *testing.M) int {
 	if _, err := pool.Exec(ctx,
 		`insert into principal_roles (namespace_id, principal, role) values ('acme', 'user:ana', 'approver')`); err != nil {
 		log.Printf("grant role: %v", err)
+		return 1
+	}
+	// The bulk migration's namespaces and roles (bulk_test.go).
+	if err := setUpBulk(ctx, k, pool); err != nil {
+		log.Printf("bulk: %v", err)
 		return 1
 	}
 	toks, err := devtoken.Parse([]byte(tokensYAML))
