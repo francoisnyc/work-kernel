@@ -250,6 +250,8 @@ func (r Report) Text() string {
 				b.WriteString("\n")
 			case len(f.Witness) == 0:
 				b.WriteString("    No witness run: it can never happen.\n")
+			case f.Witness[0].Kind == StepCreate && f.Witness[0].Who == "a reaction":
+				b.WriteString("    No witness run: only a reaction makes it.\n")
 			}
 		}
 	}
