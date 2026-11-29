@@ -4146,8 +4146,13 @@ type Type struct {
 	// Presentation hints (the Inbox, the look): the Type's own name for
 	// people, plain text of at most 60 characters, and a line of help, at
 	// most 280. Empty: none (a screen shows type_id). A hint enforces nothing.
-	Label         string `protobuf:"bytes,21,opt,name=label,proto3" json:"label,omitempty"`
-	Help          string `protobuf:"bytes,22,opt,name=help,proto3" json:"help,omitempty"`
+	Label string `protobuf:"bytes,21,opt,name=label,proto3" json:"label,omitempty"`
+	Help  string `protobuf:"bytes,22,opt,name=help,proto3" json:"help,omitempty"`
+	// Track 1, item 6, step 4: whether a create of this version is allowed
+	// now, as the latest registered version of the Type judges it
+	// (start.older_versions). The latest version is always creatable; an
+	// older one only if the latest keeps it open. Computed when read.
+	Creatable     bool `protobuf:"varint,23,opt,name=creatable,proto3" json:"creatable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4334,6 +4339,13 @@ func (x *Type) GetHelp() string {
 		return x.Help
 	}
 	return ""
+}
+
+func (x *Type) GetCreatable() bool {
+	if x != nil {
+		return x.Creatable
+	}
+	return false
 }
 
 // A named principal field a Type offers to the hooks of contained Items.
@@ -7624,7 +7636,7 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\rvalidate_only\x18\x05 \x01(\bR\fvalidateOnly\x12+\n" +
 	"\x11expected_audience\x18\x06 \x01(\tR\x10expectedAudience\"2\n" +
 	"\x14ApproveWidenResponse\x12\x1a\n" +
-	"\baudience\x18\x01 \x01(\tR\baudience\"\xf1\x06\n" +
+	"\baudience\x18\x01 \x01(\tR\baudience\"\x8f\a\n" +
 	"\x04Type\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x17\n" +
 	"\atype_id\x18\x02 \x01(\tR\x06typeId\x12\x18\n" +
@@ -7651,7 +7663,8 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\x15placement_writable_by\x18\x13 \x03(\tR\x13placementWritableBy\x12\x18\n" +
 	"\asummary\x18\x14 \x03(\tR\asummary\x12\x14\n" +
 	"\x05label\x18\x15 \x01(\tR\x05label\x12\x12\n" +
-	"\x04help\x18\x16 \x01(\tR\x04help\"1\n" +
+	"\x04help\x18\x16 \x01(\tR\x04help\x12\x1c\n" +
+	"\tcreatable\x18\x17 \x01(\bR\tcreatable\"1\n" +
 	"\x05Offer\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05field\x18\x02 \x01(\tR\x05field\"J\n" +
