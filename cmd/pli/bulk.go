@@ -4,6 +4,12 @@ package main
 // versions, over the existing API (no contract change beyond
 // Type.creatable). Every write is one MigrateItem call: the item service's
 // own write path, one transaction per Item.
+//
+// Words everywhere: a dry run also warns when whom an Item waits on would
+// change (MigrateItem's waits_on_before and waits_on_after). The Item's
+// line gains "warnings", queue_changes counts those Items, and stderr says
+// "warning: n of m Items would change who they wait on". A warning changes
+// no exit status.
 
 import (
 	"context"
