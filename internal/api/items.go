@@ -106,6 +106,9 @@ func (s *server) view(ctx context.Context, p item.Principal, it item.Item) (*ker
 		out.Links = linksOut(p.Namespace, it.Links)
 	}
 	out.LinksTruncated = it.LinksTruncated
+	if m := it.Mirror; m != nil {
+		out.Mirror = &kernelv1.Mirror{Writer: m.Writer, ExternalId: m.ExternalID, SourceSeq: m.SourceSeq}
+	}
 	if h := it.Hold; h != nil && h.Status == item.HoldOpen {
 		out.Hold = &kernelv1.Hold{
 			Name: holdName(name, h.ID), Check: h.Hook, FromState: h.From, RequestedState: h.To,

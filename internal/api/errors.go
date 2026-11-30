@@ -127,6 +127,16 @@ func badHeader(header string) *connect.Error {
 	return apiError(connect.CodeInvalidArgument, "INVALID_REQUEST", map[string]string{"header": header})
 }
 
+// badHeaderAlone is badHeader for a header sent where the credential
+// already says everything (an exchanged session's token): the header named
+// in metadata, as every header misuse, and as a field violation too.
+func badHeaderAlone(header string) *connect.Error {
+	return apiError(connect.CodeInvalidArgument, "INVALID_REQUEST", map[string]string{"header": header},
+		&errdetails.BadRequest{FieldViolations: []*errdetails.BadRequest_FieldViolation{
+			{Field: header, Description: "an exchanged session's token is the credential alone: send no session header"},
+		}})
+}
+
 // notFound is the NOT_FOUND of the error table.
 func notFound() *connect.Error {
 	return apiError(connect.CodeNotFound, "NOT_FOUND", nil)

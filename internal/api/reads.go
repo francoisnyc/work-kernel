@@ -21,7 +21,7 @@ type filter struct{ itemservice.Filter }
 
 func (f filter) empty() bool {
 	return len(f.TypeIDs) == 0 && len(f.States) == 0 && len(f.Categories) == 0 && len(f.Fields) == 0 &&
-		len(f.Links) == 0 && f.WaitingOn == "" && f.In == nil && !f.Claimed
+		len(f.Links) == 0 && f.WaitingOn == "" && f.In == nil && !f.Claimed && f.ExternalID == ""
 }
 
 // parseTypeID reads a Type's name without a version: namespaces/{ns}/types/{type}.
@@ -59,6 +59,8 @@ func (s *server) filterIn(ctx context.Context, p item.Principal, f *kernelv1.Ite
 	// A role's claimed rows instead of its queue: the kernel checks it
 	// goes with waiting_on role:<name>, at filter.claimed.
 	out.Claimed = f.Claimed
+	// A mirrored Item's external ID: opaque, equality.
+	out.ExternalID = f.ExternalId
 	// A container to search below: a name in the caller's namespace; the
 	// kernel says whether the caller can see it.
 	in, cerr := optionalItem(p, f.In, "filter.in")
@@ -247,6 +249,7 @@ var eventKinds = map[string]kernelv1.ItemEventKind{
 	"hook_ran":             kernelv1.ItemEventKind_ITEM_EVENT_KIND_HOOK_RAN,
 	"reaction_applied":     kernelv1.ItemEventKind_ITEM_EVENT_KIND_REACTION_APPLIED,
 	"reaction_skipped":     kernelv1.ItemEventKind_ITEM_EVENT_KIND_REACTION_SKIPPED,
+	"mirrored":             kernelv1.ItemEventKind_ITEM_EVENT_KIND_MIRRORED,
 	"migrated":             kernelv1.ItemEventKind_ITEM_EVENT_KIND_MIGRATED,
 }
 
@@ -290,7 +293,7 @@ func eventOut(ns, item string, ty *typedef.Type, e itemservice.Event) (*kernelv1
 		CausationId: e.CausationID, CorrelationId: e.CorrelationID, Hop: int32(e.Hop),
 		FromState: e.From, ToState: e.To, RequestedState: e.RequestedTo, Hook: e.Hook, Reaction: e.Reaction,
 		Reason: strings.ToUpper(e.Reason), ErasedFields: e.Erased, Inherit: e.Inherit, Moved: e.Moved,
-		Timer: e.Timer, Run: int32(e.Run),
+		Timer: e.Timer, Run: int32(e.Run), SourceSeq: e.SourceSeq,
 	}
 	if e.TypeID != "" {
 		out.Type = typeName(ns, e.TypeID, e.TypeVersion)

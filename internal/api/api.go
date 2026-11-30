@@ -68,6 +68,10 @@ type Options struct {
 // after StartAgentSession.
 const AgentSessionHeader = "Pli-Agent-Session"
 
+// SessionTokenPrefix starts every token the exchange mints (Items mirrored
+// from a workflow): a user's agent calls with it as its bearer token.
+const SessionTokenPrefix = "pst_"
+
 // maxWait is the longest TransitionItemRequest.wait accepted.
 const maxWait = itemservice.MaxWait
 
