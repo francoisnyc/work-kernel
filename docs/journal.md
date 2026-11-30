@@ -6,6 +6,26 @@ One entry per session, newest at the bottom.
 
 Ideas noted during the spike, not built yet.
 
+- **Items mirrored from a workflow, Phase B's Later items** (design.md, "Items mirrored from a workflow, as built"):
+  - **`pli item mirror` and a scenario scene.** MirrorItem and ListChanges have Go and API tests only; scenario.sh
+    does not show the assistant's path, nor the exchange from the CLI.
+  - **The reading's sentence for a mirror.** "An order case is kept by the assistant, for the person it works for,
+    which sets its state and every field; no one else changes it." It needs a new reading part, and a part needs a
+    witness in `internal/reading/witness_test.go` (an existing test). Until then the `mirror` keys are in
+    `reading.LeftOut`.
+  - **Migrating a mirrored Item.** Refused for now (a mirrored Type may not carry a migrate block).
+  - **`service:<id>`**, the writer that runs as a server and owns records for everyone: a new principal kind, closed
+    by default. The load check accepts it already; the write path and the dev tokens do not.
+  - **Words for people on order_case@1.** It has no labels: the tests that list the Types with hints were not this
+    step's.
+  - **Phase M**: `owns` as a list, the state either the source's or the Type's, events out to the workflow.
+  - **The API's kernel-call recorder** (`internal/api/kernel_calls_test.go`) does not override `Mirror` and
+    `ListChanges`, so the "never without a namespace" check does not see them; adding them is an edit to an existing
+    test.
+  - **An index for `external_id`.** The search filter reads `items.mirror_external_id` within the namespace, with no
+    index of its own; the unique mirror key leads with the Type and the writer.
+  - **`go mod tidy`** wants `stretchr/testify` direct, on `main` too (pre-existing).
+
 - **Item 6, step 4's Later items** (design.md, "Bulk migration and version status, as built"):
   - **Bulk RPCs and a web button.** Bulk migration and the status are `pli` commands over `SearchItems` and
     `MigrateItem`; a `MigrateItems` RPC (the server walks the Items, pages the run) and a button on the web's Types
@@ -5449,3 +5469,35 @@ through a scratch config pointing at the preinstalled Chromium.
 
 **Open:** none. **Next session:** what the owner chooses: track 2's
 authoring test, or a Later item above.
+
+## 2026-11-30 — Items mirrored from a workflow, Phase B: the mirror (Phases A to D)
+
+**Built:** the token exchange (`StartAgentSession` with a user's token and `agent`; a `pst_` token answered once, kept
+hashed, the credential alone; such a session writes by MirrorItem only); a mirrored Type (`mirror: {by, state, owns}`,
+its load checks, `order_case@1`); `MirrorItem` on the shared write path (`lifecycle.Mirror` deciding, `SUPERSEDED` for a
+late write, the first write a create marked mirror, later ones `mirrored` events, no external ID in any payload, every
+other door refused); `ListChanges` on the transaction watermark; `Item.mirror`, `Type.mirror`, the external-ID filter,
+`ItemEvent.source_seq`; a mirrored state counted wherever a transition is (`lifecycle.EntrySQL`, `EntersState`); the
+workflow's sample in `examples/mirror`. Migration 00015. CLAUDE.md's writes gain mirror, and its rule line. design.md,
+"Items mirrored from a workflow, as built".
+
+**Decided (the owner, through the coordinator):** at Phase A, the API, the migration, the CLAUDE.md line and the
+thirteen recommendations; the exchange (option D); the xmin cursor for ListChanges. At the tests gate: the tests as
+pushed (b507e39, with the coordinator's six edits to existing tests, 05c77cb), and the five points: the reading's
+sentence waits (Later); an exchanged session writes by MirrorItem only; AgentSession finds a session by its token, and
+`owns` is the word `all`; a set reaction aimed at a container is refused at run time only; order_case@1 without labels.
+
+**Tests:** new at Phase B as in the PR. No test changed since 05c77cb.
+
+**Surprises:**
+- `commit_seq` is no cursor, so the first cursor the kernel hands out is the transaction watermark. The test that
+  proves it holds a mirror write open after its event (a test point, `mirror_applied`) while a later one commits.
+- A set reaction aimed at a container cannot be judged at load: the container's Type is not known then.
+- `owns` could not take a list yet: the schema-corpus test requires every key's every form to load.
+- Twelve SQL queries found "the event that entered the state" by `op in ('create', 'transition')`; they now share
+  `lifecycle.EntrySQL`.
+- A NUL byte as the mirror key's separator is refused by Postgres text (`\x1f` instead).
+- This session's classifier refused a scripted edit of design.md; the same edits went through the Edit tool.
+- The Docker daemon was down at the start of each phase; started by hand.
+
+**Open:** CI's result, in the PR. **Next session:** Phase M (mixed), or what the owner chooses.

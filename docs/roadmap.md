@@ -572,6 +572,10 @@ write); the lifecycle still in one pure function. Then mixed: owned fields
 as a list, events out to the workflow. Brief, and the owner's five
 decisions (all agreed): `docs/plans/mirror-from-a-workflow.md`. Phase B
 comes right after the Inbox's look, before track 2's authoring test.
+**Phase B built (2026-11-30):** the token exchange, mirrored Types and
+their load checks, `MirrorItem`, `ListChanges` on the transaction
+watermark, and the workflow's sample (design.md, "Items mirrored from a
+workflow, as built"). Next: Phase M, mixed.
 
 ### Ask a person: one brick behind every agent's pause (proposed)
 

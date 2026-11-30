@@ -51,10 +51,11 @@ worker); the **item service** is the one program that reads and writes Items.
 
 
 - Every write goes through the item service's operations (create, update,
-  transition, link, migrate, archive). Nothing writes Item state from the side.
+  transition, link, migrate, mirror, archive). Nothing writes Item state from the side.
 - A write is one Postgres transaction: Item row + event + outbox row. The Item
   row is locked during the write, so `item_seq` has no gaps.
 - Every write takes an idempotency key and returns `commit_seq`.
+- A mirrored Item is written only by `MirrorItem`, by its Type's `mirror.by` acting for the Item's bound user in a session started with that user's credential; its order is the source's `source_seq`, and an older one writes nothing (`SUPERSEDED`).
 - Lifecycle logic lives in one pure function in `internal/lifecycle/`, used by
   both the item service and the Temporal workflow. No lifecycle logic anywhere else.
 - No personal data (names, emails, free text) in `item_events.payload` —
