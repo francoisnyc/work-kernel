@@ -28,6 +28,18 @@ var ErrNotMirrored = errors.New("lifecycle: the Type is not mirrored")
 // ErrMirrorState: the state sent is not one of the Type's states.
 var ErrMirrorState = errors.New("lifecycle: a mirror write names a state the Type does not declare")
 
+// ErrMirrorStateIsTheTypes (Phase M): a mirror write sends a state where
+// the Type owns the state; it moves the Item by its mirror moves instead.
+var ErrMirrorStateIsTheTypes = errors.New("lifecycle: a mirror write sends a state, but the state is the Type's")
+
+// NotOwnedError (Phase M): a mirror write sends a field the mirror does
+// not own. Field is the first such, by ID.
+type NotOwnedError struct{ Field string }
+
+func (e *NotOwnedError) Error() string {
+	return "lifecycle: a mirror write sends " + e.Field + ", which the mirror does not own"
+}
+
 // ErrSourceSeq: a mirror write's source_seq is not positive.
 var ErrSourceSeq = errors.New("lifecycle: a mirror write's source_seq must be positive")
 
