@@ -222,3 +222,14 @@ func Withheld(ty *typedef.Type, state string, who Who, it ItemFacts) []item.With
 	}
 	return out
 }
+
+// WaitsOnWhom lists whom an Item of ty, in state, waits on (words
+// everywhere: what a migrate's dry run compares under two versions):
+// "role:<name>" for each role whose queue holds it (WaitsOnRole), and the
+// principal ID of each person it waits on: one a waiting move names
+// (principal:…), one a field entry's field holds (field:<id>), its
+// claimant in a state with a claim, and its requester in a state that
+// waits on them. Sorted, each once; nil when it waits on nobody.
+func WaitsOnWhom(ty *typedef.Type, state string, it ItemFacts) []string {
+	return nil // Phase B stub
+}
