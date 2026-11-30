@@ -575,7 +575,15 @@ comes right after the Inbox's look, before track 2's authoring test.
 **Phase B built (2026-11-30):** the token exchange, mirrored Types and
 their load checks, `MirrorItem`, `ListChanges` on the transaction
 watermark, and the workflow's sample (design.md, "Items mirrored from a
-workflow, as built"). Next: Phase M, mixed.
+workflow, as built"). **Phase M built (2026-11-30):** `owns` as a list
+with one owner per field, the state either the source's or the Type's
+(the workflow then moving it only by its `allowed: [mirror]` moves, people
+deciding under the Type's rules), and events out by asking:
+`ListChanges` with `mine`, `skip_own` and a wait, a follower in the
+sample signalling the workflow (design.md, "Items mirrored from a
+workflow, mixed, as built"). Later: stale approvals when an owned value
+changes, the reading's words for mirror moves, `pli item mirror` and a
+scenario scene, hooks where the state is the Type's.
 
 ### Ask a person: one brick behind every agent's pause (proposed)
 
@@ -624,7 +632,10 @@ question or approval):
 
 1. **Events out to a subscriber:** a signal to an external workflow, an
    adapter or an MCP task when an Item it follows changes; a new outbound
-   path, so through `policy.Project`.
+   path, so through `policy.Project`. *Built as a pull (the mirror's
+   Phase M, 2026-11-30):* `ListChanges` with `mine` (the Items the caller
+   created), `skip_own` and a wait of up to 30 s; the caller's follower
+   signals its own workflow. A push to a reachable subscriber is later.
 2. **A service principal per orchestrator or agent,** closed by default.
    A new kind of principal (its own decision, as the starting-work plan
    says of `intake:`), and a Type-format change with it: today
