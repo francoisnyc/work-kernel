@@ -217,6 +217,8 @@ func TestTypeLabel_TheRepositoryTypes(t *testing.T) {
 		// Words everywhere.
 		"fulfilment_task@2": "Fulfilment task", "leave_balance@2": "Leave balance",
 		"access_request@5": "Access request",
+		// Ask a person.
+		"question@1": "Question", "action_approval@1": "Approval",
 	} {
 		want[name] = true
 		if ty := byName[name]; ty == nil || ty.Label != label || ty.Help != "" {
