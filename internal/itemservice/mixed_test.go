@@ -21,7 +21,7 @@
 //     writes nothing.
 //  7. A person's move with an etag read before a mirror write is stale.
 //  9. A mirror write leaves the approver's f_reason alone.
-// 12. What works: the assistant's mirror moves, the approver's decision,
+//  12. What works: the assistant's mirror moves, the approver's decision,
 //     the people's field, the timer's expiry; and history shows the
 //     assistant for its user, and the approver.
 //
