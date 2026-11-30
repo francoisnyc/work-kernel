@@ -466,6 +466,15 @@ attack that found it as its test:
       and the Inbox reads in words; 11 tickets were refused, each for a
       reason the check names. No new RPC: bulk RPCs and a web button are
       Later.
+      - **4b. Words everywhere. Built** (`docs/design.md`, "Words
+        everywhere, as built"): `fulfilment_task@2` and `leave_balance@2`
+        with words (and a title field for the balance), `access_request@5`
+        with a migrate block for `access_admin`; automatic actors read
+        "Access request (automatic)" on the web; a migrate's dry run says
+        whom each Item waits on before and after
+        (`MigrateItemResponse.waits_on_before`/`after`, additive), and
+        `pli type migrate --dry-run` warns when a queue or a waiting-on
+        changes.
    5. **The author's mappings** (a state map, dropped fields). **Parked**
       until a real case asks: step 4's real case needed none (its
       refusals are a ticket@1 path and unfinished hooks, not a renamed
