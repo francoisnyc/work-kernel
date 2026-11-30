@@ -15,6 +15,9 @@ export type FieldInputProps = {
   state?: string;
   // Suggestions for a principal field (the dev users).
   principals?: string[];
+  // Label the input with the field's label, its ID when it has none
+  // (a move's form in place, "Ask a person"); otherwise with its ID.
+  byLabel?: boolean;
 };
 
 // Why the field is read-only, or who it is reserved to; "" for an
@@ -27,11 +30,13 @@ function hintOf(access: FieldAccess, state: string | undefined): string {
   return "";
 }
 
-// The input is labelled with the field's ID. A kernel-written or frozen
+// The input is labelled with the field's ID, or with its label when
+// byLabel is set and it has one. A kernel-written or frozen
 // field is disabled; why (and a role-written field's roles) is the
 // input's accessible description.
-export function FieldInput({ field, value, onChange, access, state, principals }: FieldInputProps): ReactElement {
+export function FieldInput({ field, value, onChange, access, state, principals, byLabel }: FieldInputProps): ReactElement {
   const id = useId();
+  const name = byLabel && field.label ? field.label : field.id;
   const hint = hintOf(access, state);
   const common = {
     id,
@@ -48,6 +53,7 @@ export function FieldInput({ field, value, onChange, access, state, principals }
         editable={access.mode === "editable"}
         hint={hint}
         principals={principals}
+        name={name}
       />
     );
   }
@@ -122,7 +128,7 @@ export function FieldInput({ field, value, onChange, access, state, principals }
   }
   return (
     <div className="field">
-      <label htmlFor={id}>{field.id}</label>
+      <label htmlFor={id}>{name}</label>
       {input}
       {hint && (
         <span id={`${id}-hint`} className="hint">
@@ -144,12 +150,13 @@ function SetInput(props: {
   editable: boolean;
   hint: string;
   principals?: string[];
+  name: string;
 }): ReactElement {
-  const { field, members, onChange, editable, hint, principals } = props;
+  const { field, members, onChange, editable, hint, principals, name } = props;
   const id = useId();
   const [draft, setDraft] = useState("");
   const full = field.max > 0 && members.length >= field.max;
-  const label = `Add to ${field.id}`;
+  const label = `Add to ${name}`;
 
   const add = () => {
     const member = field.type === FieldType.STRING ? draft : draft.trim();
@@ -205,8 +212,8 @@ function SetInput(props: {
       input = <input {...common} type="text" onChange={(e) => setDraft(e.target.value)} />;
   }
   return (
-    <div className="field" role="group" aria-label={field.id}>
-      <span className="label">{field.id}</span>
+    <div className="field" role="group" aria-label={name}>
+      <span className="label">{name}</span>
       {members.length === 0 ? (
         <span className="hint">(none)</span>
       ) : (

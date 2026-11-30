@@ -145,6 +145,7 @@ export function TransitionPanel({ type, item, principals, only, compact, main, o
                 // The transition's own patch may set what its states freeze.
                 access={fieldAccess(type, f.id, "")}
                 principals={principals}
+                byLabel
                 onChange={(v) => setForm((old) => ({ ...old, [f.id]: v }))}
               />
             ))}
