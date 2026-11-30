@@ -3,6 +3,7 @@ package typedef
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 
@@ -19,11 +20,15 @@ import (
 //	  state: true           # the state comes from the source
 //	  owns: all             # Phase M: a list of field IDs
 //
-// Only MirrorItem writes such an Item. The load checks (checkMirror) keep
-// everything else from moving or writing it: with state: true, no
-// transitions, timers, hooks, frozen fields, claims or migrate block; with
-// owns: all, no field writable_by anyone, no consent to other Types'
-// reactions, and no invariant at all.
+// Phase M (mixed): owns may list the fields the mirror owns, the others
+// following the Type's rules; and with state: false the state is the
+// Type's, the mirror moving it only by the moves whose allowed is mirror.
+//
+// The load checks (checkMirror) give each field one owner: an owned field
+// is written by MirrorItem only (no writable_by, frozen, claim,
+// requester_only, consent, move or acting timer writes it, and no
+// invariant reads it). With state: true nothing else moves the Item (no
+// transitions, timers or claims). Hooks and a migrate block wait.
 
 // Mirror is a Type's mirror block.
 type Mirror struct {
@@ -166,8 +171,10 @@ func (t *Type) Mirrored() bool { return t != nil && t.Mirror != nil }
 var mirrorWriter = regexp.MustCompile(`^(agent|service):[a-z0-9][a-z0-9_-]{0,62}$`)
 
 // checkMirror checks the mirror block on this Type alone, failing closed:
-// nothing but its source moves or writes its Items.
+// each field has one owner, and nothing but the source moves a state that
+// is the source's (state: true).
 func (t *Type) checkMirror(r reporter) {
+	t.checkMirrorMoves(r)
 	m := t.Mirror
 	if m == nil {
 		return
@@ -185,8 +192,22 @@ func (t *Type) checkMirror(r reporter) {
 			"mirror.state must say whose the state is")
 	}
 	switch {
-	case m.ownsAll, m.Owns != nil:
-		// Phase M, stub: a list is read; its checks come in Phase C.
+	case m.ownsAll:
+	case m.Owns != nil && len(m.Owns) == 0:
+		r.fail(CodeRequired, "mirror.owns", "Name the fields the mirror owns, or write owns: all",
+			"mirror.owns is an empty list: the mirror owns no field")
+	case m.Owns != nil:
+		seen := map[string]bool{}
+		for i, id := range m.Owns {
+			switch _, ok := t.Field(id); {
+			case !ok:
+				r.fail(CodeUnknownField, at("mirror.owns", i), "Name a declared field",
+					"mirror.owns names %q, which the Type does not declare", id)
+			case seen[id]:
+				r.fail(CodeDuplicate, at("mirror.owns", i), "Name each field once", "mirror.owns names %s twice", id)
+			}
+			seen[id] = true
+		}
 	case m.ownsWord != "":
 		r.fail(CodeInvalidValue, "mirror.owns", "Write owns: all, or a list of field IDs",
 			"mirror.owns %q is not all or a list of fields", m.ownsWord)
@@ -194,8 +215,7 @@ func (t *Type) checkMirror(r reporter) {
 		r.fail(CodeRequired, "mirror.owns", "Write owns: all, or a list of field IDs", "mirror.owns is required")
 	}
 
-	// The state is the source's: nothing else moves the Item. (Phase M,
-	// stub: with state: false these are the Type's; checks in Phase C.)
+	// The state is the source's: nothing else moves the Item.
 	if m.State {
 		const why = "a mirrored Type's state is set by its source"
 		for i := range t.Transitions {
@@ -211,40 +231,87 @@ func (t *Type) checkMirror(r reporter) {
 			for j := range s.Acting {
 				r.fail(CodeConflict, at("states", i, "acting", j), "Remove the acting timer", "%s: it has no timers", why)
 			}
-			if len(s.Frozen) > 0 {
-				r.fail(CodeConflict, at("states", i, "frozen"), "Remove frozen", "a mirrored Item's record is replaced whole: no field is frozen")
-			}
 			if s.Claim != "" {
 				r.fail(CodeConflict, at("states", i, "claim"), "Remove the claim", "%s: nobody claims it", why)
-			}
-			if len(s.RequesterOnly) > 0 {
-				r.fail(CodeConflict, at("states", i, "requester_only"), "Remove requester_only", "a mirrored Item is written by its source only")
 			}
 		}
 	}
 	for i := range t.Hooks {
-		r.fail(CodeConflict, at("hooks", i), "Remove the hook", "a mirrored Type has no hooks of its own")
+		r.fail(CodeConflict, at("hooks", i), "Remove the hook", "a mirrored Type has no hooks of its own (later)")
 	}
 	if t.Migrate != nil {
 		r.fail(CodeConflict, "migrate", "Remove the migrate block", "a mirrored Item is not migrated (later)")
 	}
 
-	// The record is the source's: nobody else writes it. (Phase M, stub:
-	// with a list, the per-field checks come in Phase C.)
-	if m.ownsAll {
-		for i, f := range t.Fields {
-			if f.WritableBy != WritableByAnyone || len(f.WritableByRoles) > 0 || f.WritableByPeople || f.WritableByAgents {
-				r.fail(CodeConflict, at("fields", i, "writable_by"), "Remove writable_by",
-					"the mirror owns every field: only %s writes it", m.By)
+	// One owner per field: what the mirror owns, nobody else writes.
+	two := func(path, how, id string) {
+		r.fail(CodeConflict, path, "Leave the field to the mirror, or take it out of mirror.owns",
+			"%s: %s is the mirror's (%s writes it): it has one owner", how, id, m.By)
+	}
+	for i, f := range t.Fields {
+		if t.Owned(f.ID) && (f.WritableBy != WritableByAnyone || len(f.WritableByRoles) > 0 || f.WritableByPeople || f.WritableByAgents) {
+			two(at("fields", i, "writable_by"), "writable_by", f.ID)
+		}
+	}
+	for i, s := range t.States {
+		if id, ok := firstOwned(t, s.Frozen); ok {
+			two(at("states", i, "frozen"), "frozen", id)
+		}
+		if s.Claim != "" && t.Owned(s.Claim) {
+			two(at("states", i, "claim"), "the claim", s.Claim)
+		}
+		if id, ok := firstOwned(t, s.RequesterOnly); ok {
+			two(at("states", i, "requester_only"), "requester_only", id)
+		}
+		for j, a := range s.Acting {
+			if id, ok := firstOwned(t, keysOf(a.Sets)); ok {
+				two(at("states", i, "acting", j), "an acting timer sets", id)
 			}
 		}
-		if len(t.AcceptsReactions) > 0 {
+	}
+	for i, tr := range t.Transitions {
+		if id, ok := firstOwned(t, tr.Clears); ok {
+			two(at("transitions", i, "clears"), "a move clears", id)
+		}
+		if id, ok := firstOwned(t, tr.Required); ok {
+			two(at("transitions", i, "required"), "a move requires", id)
+		}
+		if id, ok := firstOwned(t, keysOf(tr.Sets)); ok {
+			two(at("transitions", i, "sets"), "a move sets", id)
+		}
+	}
+	for _, key := range sortedAccepts(t.AcceptsReactions) {
+		a := t.AcceptsReactions[key]
+		if m.ownsAll && m.State {
 			r.fail(CodeConflict, "accepts_reactions", "Remove the consent",
 				"the mirror owns every field and the state: no other Type's reaction writes it")
+			break
 		}
-		for i := range t.Invariants {
+		if id, ok := firstOwned(t, append(slices.Clone(a.Fields), a.Sets...)); ok {
+			two("accepts_reactions", "a consent to "+key, id)
+		}
+		if m.State && len(a.Moves) > 0 {
+			r.fail(CodeConflict, "accepts_reactions", "Remove the moves",
+				"the source sets the state: no other Type's reaction moves it")
+		}
+	}
+	// No invariant reads what the mirror owns: the source is the truth, and
+	// refusing its write would only make the copy drift.
+	env, err := newFieldEnv(t)
+	for i, inv := range t.Invariants {
+		if m.ownsAll {
 			r.fail(CodeReadNotAllowed, at("invariants", i), "Remove the invariant",
-				"a mirrored Type has no invariants: the source is the truth, and refusing its write only makes the copy drift")
+				"a Type whose mirror owns every field has no invariants: the source is the truth, and refusing its write only makes the copy drift")
+			continue
+		}
+		if err != nil || inv.Rule == "" {
+			continue // checkInvariants reports it
+		}
+		if _, reads, _, cerr := compileFields(env, inv.Rule); cerr == nil {
+			if id, ok := firstOwned(t, reads); ok {
+				r.fail(CodeReadNotAllowed, at("invariants", i), "Read only the fields the mirror does not own",
+					"invariant %s reads %s, the mirror's: refusing the source's write only makes the copy drift", inv.ID, id)
+			}
 		}
 	}
 	// Its own reactions move or set other Items; nothing it holds or
@@ -255,4 +322,49 @@ func (t *Type) checkMirror(r reporter) {
 				"a mirrored Type's reaction may move or set another Item, not be a %s reaction", re.Kind)
 		}
 	}
+}
+
+// checkMirrorMoves checks allowed: mirror on every move: only on a
+// mirrored Type whose state is its own, and alone.
+func (t *Type) checkMirrorMoves(r reporter) {
+	for i, tr := range t.Transitions {
+		for j, entry := range tr.Allowed {
+			if entry != AllowedMirror {
+				continue
+			}
+			p := at("transitions", i, "allowed", j)
+			switch {
+			case !t.Mirrored():
+				r.fail(CodeInvalidValue, p, "Remove mirror: the Type has no mirror block",
+					"allowed: mirror names the Type's mirror, and this Type is not mirrored")
+			case t.Mirror.State:
+				r.fail(CodeInvalidValue, p, "Remove mirror: the source sets the state",
+					"allowed: mirror is for a Type whose state is its own (mirror.state: false)")
+			case len(tr.Allowed) > 1:
+				r.fail(CodeConflict, p, "Leave mirror alone in allowed: a move is the mirror's or the Type's rules'",
+					"allowed: mirror stands alone: the mirror's moves are its own")
+			}
+		}
+	}
+}
+
+// firstOwned returns the first of ids the mirror owns.
+func firstOwned(t *Type, ids []string) (string, bool) {
+	for _, id := range ids {
+		if t.Owned(id) {
+			return id, true
+		}
+	}
+	return "", false
+}
+
+// keysOf returns a map's keys, sorted, so the first found is always the same.
+func keysOf(m map[string]string) []string {
+	return slices.Sorted(maps.Keys(m))
+}
+
+// sortedAccepts returns the consents' keys in order: a Go map's order is
+// random on purpose.
+func sortedAccepts(m map[string]Accepted) []string {
+	return slices.Sorted(maps.Keys(m))
 }

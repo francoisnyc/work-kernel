@@ -793,7 +793,7 @@ func (t *Type) checkAllowedEntry(r reporter, p, name string, allowed []string, e
 		return
 	}
 	// mirror (Phase M): the Type's mirror.by, acting for the Item's user.
-	// Stub: read only; where it may stand is checked in Phase C.
+	// Where it may stand is checkMirrorMoves's.
 	if entry == AllowedMirror {
 		return
 	}
