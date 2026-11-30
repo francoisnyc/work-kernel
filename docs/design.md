@@ -6549,8 +6549,8 @@ Later, not decided: overdue across pages (a server filter on a state's
 `due`), role labels, only the claimant releases, an agent working for
 someone on a claimed row, agents' display names. The new answers ("Not
 yet", a refusal reason, the approver's own values) come with "Ask a
-person" (`question@1`, `approval@4`: `approval@3` is the Inbox's look,
-the Type's own label).
+person" (`question@1`, and `action_approval@1`, a Type of its own: see
+"The Inbox, the look, as built").
 
 ## pli check, as built (PR 1) (2026-11-28)
 
@@ -6842,7 +6842,12 @@ labels are).
 before with its label, its start block keeping the older versions open
 (`access_request@4`: 1 to 3; `equipment_request@3`: 1 and 2;
 `incident@9`: all; `approval@3` has none, as `approval@2`: only a
-reaction creates an approval). "Ask a person" now takes `approval@4`.
+reaction creates an approval). "Ask a person" takes not `approval@4` but a Type of its own,
+`action_approval@1` (the owner's answer at its Phase A, 2026-11-30). With an
+`approval@4` of another shape, `types/` does not load: access_request@1 to @5's
+`close_on_*` reactions move an approval of any version into `canceled`
+(UNKNOWN_STATE, 15 times), and the latest version's start block and placement
+would also govern every access request's approvals.
 
 **A Type by its label on the screen.** The label of the Item's version;
 when it has none, the label of the newest version of the same Type ID
