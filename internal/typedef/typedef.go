@@ -595,6 +595,8 @@ func (t *Type) check() error {
 	// Where Items of this Type may be created, and by whom.
 	t.checkStart(r)
 	t.checkMigrate(r)
+	// A mirrored Type: nothing but its source moves or writes it.
+	t.checkMirror(r)
 	// Clears name fields, and may not sit on a held transition.
 	t.checkClears(r)
 	// Computed effects: the same, and each expression compiles to a value
