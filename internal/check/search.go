@@ -254,7 +254,7 @@ func (c *typeCheck) validate() {
 
 func knownAllowed(e string) bool {
 	switch e {
-	case typedef.AllowedCreator, typedef.AllowedNobody, typedef.AllowedContainerCreator:
+	case typedef.AllowedCreator, typedef.AllowedNobody, typedef.AllowedContainerCreator, typedef.AllowedMirror:
 		return true
 	}
 	for _, p := range []string{typedef.AllowedRolePrefix, typedef.AllowedPrincipalPrefix, typedef.AllowedFieldPrefix} {
@@ -308,6 +308,10 @@ func (c *typeCheck) facts(n node) policy.ItemFacts {
 		}
 	}
 	facts := policy.ItemFacts{Fields: fields, CreatedBy: requesterID}
+	// A mirrored Item is made by its mirror, acting for the requester.
+	if c.ty.Mirrored() {
+		facts.CreatedBy, facts.CreatedOnBehalfOf, facts.Mirror = c.ty.Mirror.By, requesterID, c.ty.Mirror.By
+	}
 	if n.inside {
 		facts.ContainerCreatedBy = containerID
 		if c.byReaction || n.made {
@@ -660,6 +664,10 @@ func (c *typeCheck) movers(tr typedef.Transition) []mover {
 	for _, e := range tr.Allowed {
 		if p, ok := strings.CutPrefix(e, typedef.AllowedPrincipalPrefix); ok && item.IsKernelActor(p) {
 			ms = append(ms, mover{kind: mKernel, id: p})
+		}
+		// The mirror's own moves: its writer, acting for the requester.
+		if e == typedef.AllowedMirror && c.ty.Mirrored() {
+			ms = append(ms, mover{kind: mKernel, id: c.ty.Mirror.By, obo: requesterID})
 		}
 	}
 	return ms

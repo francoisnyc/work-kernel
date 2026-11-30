@@ -432,9 +432,10 @@ func (k *Service) transition(ctx context.Context, req TransitionRequest, kc *ker
 func authorize(ctx context.Context, tx pgx.Tx, p item.Principal, ty *typedef.Type, from, to string,
 	it policy.ItemFacts) error {
 	tr, _ := ty.Transition(from, to) // lifecycle.Transition has just found it
+	it.Mirror = policy.MirrorOf(ty)
 	// Anyone who can see the Item, with no need to read roles; never a
 	// customer, who takes only the moves whose allowed names creator.
-	if len(tr.Allowed) == 0 && len(tr.Except) == 0 && policy.CustomerOf(p) == "" && ty.ClaimIn(from) == "" {
+	if len(tr.Allowed) == 0 && len(tr.Except) == 0 && policy.CustomerOf(p) == "" && ty.ClaimIn(from) == "" && !ty.Mirrored() {
 		return nil
 	}
 	who := policy.Who{Actor: p.Actor, OnBehalfOf: p.OnBehalfOf}

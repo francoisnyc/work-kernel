@@ -191,6 +191,28 @@ type ItemFacts struct {
 	CreatedBy, CreatedOnBehalfOf string
 
 	ContainerCreatedBy, ContainerCreatedOnBehalfOf string
+
+	// Mirror is the Type's mirror.by when the Type is mirrored (Items
+	// mirrored from a workflow), else empty: for allowed: mirror. The
+	// functions given the Type (Moves, Withheld, WaitsOn) fill it in.
+	Mirror string
+}
+
+// MirrorOf is what ItemFacts.Mirror holds for an Item of ty.
+func MirrorOf(ty *typedef.Type) string {
+	if !ty.Mirrored() {
+		return ""
+	}
+	return ty.Mirror.By
+}
+
+// IsMirror reports whether who is the Item's mirror (Phase M): the Type's
+// mirror.by, which created the Item, acting for the user the Item is bound
+// to. Whether the session was started with that user's own credential is
+// the item service's to check.
+func IsMirror(who Who, it ItemFacts) bool {
+	return it.Mirror != "" && who.Actor == it.Mirror && it.CreatedBy == it.Mirror &&
+		who.OnBehalfOf != "" && who.OnBehalfOf == it.CreatedOnBehalfOf
 }
 
 // creator means two things, on purpose; these two functions are the only
@@ -258,6 +280,14 @@ func TookPartInCreation(actor, onBehalfOf, createdBy, createdOnBehalfOf string) 
 //     and for the user it acts for, and both must pass: an agent has its
 //     user's rights only where it also has its own.
 func MayTransition(tr typedef.Transition, who Who, it ItemFacts) bool {
+	// Items mirrored from a workflow, Phase M: a move whose allowed is
+	// mirror is the mirror's alone, and the mirror makes no other move.
+	if slices.Contains(tr.Allowed, typedef.AllowedMirror) {
+		return IsMirror(who, it)
+	}
+	if it.Mirror != "" && who.Actor == it.Mirror {
+		return false
+	}
 	if slices.Contains(tr.Except, typedef.AllowedCreator) &&
 		TookPartInCreation(who.Actor, who.OnBehalfOf, it.CreatedBy, it.CreatedOnBehalfOf) {
 		return false

@@ -93,6 +93,10 @@ type mover struct {
 	kind  int
 	field string // mNamed: the field
 	id    string // mKernel: the principal
+	// obo: the user the principal acts for; set for the mirror (Items
+	// mirrored from a workflow, Phase M), the Type's mirror.by acting
+	// for the requester it was made for.
+	obo string
 }
 
 // who is the stand-in principal policy is asked about.
@@ -116,7 +120,7 @@ func (m mover) who(w world) policy.Who {
 		}
 		return who
 	}
-	return policy.Who{Actor: m.id}
+	return policy.Who{Actor: m.id, OnBehalfOf: m.obo}
 }
 
 func holding(r string) string {
@@ -147,6 +151,9 @@ func (m mover) words(w world) string {
 			s += ", acting for a colleague" + holding(w.col)
 		}
 		return s
+	}
+	if m.obo != "" {
+		return "the mirror (`" + m.id + "`, for the requester)"
 	}
 	return "the kernel (`" + m.id + "`)"
 }
