@@ -16,21 +16,20 @@ package mirror
 //     the limit, waits for a signal that says the review is decided, and
 //     ships an approved order. A signal whose commit_seq is not newer
 //     than the last one heard is a duplicate, and ignored.
-//
-// Phase B stub: the types and names are the tests'; nothing is built yet.
 
 import (
 	"context"
 	"errors"
+	"strconv"
+	"time"
 
 	"connectrpc.com/connect"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	kernelv1 "github.com/francoisnyc/work-kernel/gen/kernel/v1"
 )
-
-// errNotBuilt: the sample's Phase M half is a stub until Phase C.
-var errNotBuilt = errors.New("mirror: not built yet (Phase M)")
 
 // ReviewKernel is the calls the review's activities and the follower make.
 // A kernelv1connect.ItemServiceClient satisfies it.
@@ -84,7 +83,34 @@ type FollowActivities struct {
 // Poll asks for the assistant's own Items that someone else changed after
 // the cursor (empty: from now), waiting up to PollWait seconds.
 func (a *FollowActivities) Poll(ctx context.Context, after string) (Poll, error) {
-	return Poll{}, errNotBuilt
+	res, err := a.Kernel.ListChanges(ctx, connect.NewRequest(&kernelv1.ListChangesRequest{
+		Parent: a.Parent, After: after, Mine: true, SkipOwn: true, WaitSeconds: PollWait,
+	}))
+	if err != nil {
+		return Poll{}, kernelError(err)
+	}
+	out := Poll{Next: res.Msg.Next}
+	for _, c := range res.Msg.Changes {
+		// Only a mirrored Item has a workflow that follows it by this
+		// convention (a question the assistant asked has none).
+		ext := c.GetItem().GetMirror().GetExternalId()
+		if ext == "" {
+			continue
+		}
+		out.Signals = append(out.Signals, Signal{WorkflowID: WorkflowID(ext),
+			Heard: Heard{Item: c.Item.Name, CommitSeq: c.CommitSeq, State: c.Item.State}})
+	}
+	return out, nil
+}
+
+// kernelError makes a kernel refusal final (a bug to see, not to retry)
+// and leaves anything else (the network, a timeout) to the retry policy.
+func kernelError(err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) && refusal(ce.Code()) {
+		return temporal.NewNonRetryableApplicationError("the kernel refused the call", ce.Code().String(), err)
+	}
+	return err
 }
 
 // FollowInput is the follower's input, and what Continue-As-New carries.
@@ -97,8 +123,35 @@ type FollowInput struct {
 }
 
 // FollowWorkflow polls and signals, forever (or until MaxPolls).
+// Deterministic: the cursor lives in the workflow's state, and the only
+// I/O is the activity and the signals, both through the SDK.
 func FollowWorkflow(ctx workflow.Context, in FollowInput) error {
-	return errNotBuilt
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: (PollWait + 15) * time.Second,
+		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumInterval: time.Minute},
+	})
+	var a *FollowActivities // only its method's name is used
+	after := in.After
+	for i := 0; in.MaxPolls == 0 || i < in.MaxPolls; i++ {
+		var p Poll
+		if err := workflow.ExecuteActivity(ctx, a.Poll, after).Get(ctx, &p); err != nil {
+			return err
+		}
+		for _, s := range p.Signals {
+			err := workflow.SignalExternalWorkflow(ctx, s.WorkflowID, "", SignalChanged, s.Heard).Get(ctx, nil)
+			var gone *temporal.UnknownExternalWorkflowExecutionError
+			switch {
+			case errors.As(err, &gone):
+				// The workflow has finished: nobody is waiting to hear.
+			case err != nil:
+				// The cursor stays where it was: the next run asks again.
+				return err
+			}
+		}
+		// Only now, every signal sent: at least once.
+		after = p.Next
+	}
+	return workflow.NewContinueAsNewError(ctx, FollowWorkflow, FollowInput{After: after, MaxPolls: in.MaxPolls})
 }
 
 // Review is the order the review workflow owns.
@@ -133,7 +186,25 @@ type MirrorReviewInput struct {
 // MirrorReview sends the order's record (no state: the Type's) and
 // returns the Item's name.
 func (a *ReviewActivities) MirrorReview(ctx context.Context, in MirrorReviewInput) (string, error) {
-	return "", errNotBuilt
+	fields := map[string]any{"f_reference": in.Order.Reference}
+	if in.Order.Total != 0 {
+		fields["f_total"] = strconv.Itoa(in.Order.Total) // an int travels as a string
+	}
+	if in.Order.Carrier != "" {
+		fields["f_carrier"] = in.Order.Carrier
+	}
+	record, err := structpb.NewStruct(fields)
+	if err != nil {
+		return "", temporal.NewNonRetryableApplicationError("the order is not a record", "Malformed", err)
+	}
+	res, err := a.Kernel.MirrorItem(ctx, connect.NewRequest(&kernelv1.MirrorItemRequest{
+		Parent: a.Parent, RequestId: RequestID(in.WorkflowID, in.SourceSeq), Type: a.Type,
+		ExternalId: in.Order.ID, SourceSeq: in.SourceSeq, Fields: record,
+	}))
+	if err != nil {
+		return "", kernelError(err)
+	}
+	return res.Msg.GetItem().GetName(), nil
 }
 
 // MoveInput is one of the workflow's mirror moves.
@@ -144,12 +215,66 @@ type MoveInput struct {
 }
 
 // Move makes a mirror move with TransitionItem.
+// A refusal (a person decided first, so the move is not from this state)
+// is final, as every refusal is.
 func (a *ReviewActivities) Move(ctx context.Context, in MoveInput) error {
-	return errNotBuilt
+	_, err := a.Kernel.TransitionItem(ctx, connect.NewRequest(&kernelv1.TransitionItemRequest{
+		Name: in.Item, RequestId: in.RequestID, ToState: in.To,
+	}))
+	if err != nil {
+		return kernelError(err)
+	}
+	return nil
 }
 
 // ReviewWorkflow keeps the order and returns the state it ends in:
 // shipped, or the review's refusal (rejected, expired).
+//
+// One counter numbers every write, mirror or move, so a retried activity
+// is one write and replay numbers them the same way.
 func ReviewWorkflow(ctx workflow.Context, in ReviewInput) (string, error) {
-	return "", errNotBuilt
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: 10 * time.Second,
+		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2},
+	})
+	id := workflow.GetInfo(ctx).WorkflowExecution.ID
+	var a *ReviewActivities // only its methods' names are used
+	var seq int64
+	seq++
+	var item string
+	if err := workflow.ExecuteActivity(ctx, a.MirrorReview, MirrorReviewInput{WorkflowID: id, SourceSeq: seq, Order: in.Order}).
+		Get(ctx, &item); err != nil {
+		return "", err
+	}
+	move := func(to string) error {
+		seq++ // before the write, so a retry and a replay reuse the number
+		return workflow.ExecuteActivity(ctx, a.Move, MoveInput{Item: item, To: to, RequestID: RequestID(id, seq)}).Get(ctx, nil)
+	}
+	if in.Order.Total <= in.Limit {
+		if err := move("picking"); err != nil {
+			return "", err
+		}
+		return "shipped", move("shipped")
+	}
+	if err := move("review"); err != nil {
+		return "", err
+	}
+	// Wait for the review's decision. A signal not newer than the last one
+	// heard is old news (delivery is at least once, in any order).
+	ch := workflow.GetSignalChannel(ctx, SignalChanged)
+	var last int64
+	for {
+		var h Heard
+		ch.Receive(ctx, &h)
+		if h.CommitSeq <= last {
+			continue
+		}
+		last = h.CommitSeq
+		switch h.State {
+		case "picking": // approved
+			return "shipped", move("shipped")
+		case "rejected", "expired", "canceled":
+			return h.State, nil
+		}
+	}
 }
