@@ -86,11 +86,14 @@ func (k *Service) Migrate(ctx context.Context, req MigrateRequest) (MigrateResul
 		// BeginFunc, which commits unless its function fails.
 		var out MigrateResult
 		err := pgx.BeginFunc(ctx, k.pool, func(tx pgx.Tx) error {
-			problems, _, _, err := k.judgeMigrate(ctx, tx, req)
+			problems, it, latest, err := k.judgeMigrate(ctx, tx, req)
 			if err != nil {
 				return err
 			}
 			out = MigrateResult{WriteResult: WriteResult{ItemID: req.ItemID}, Problems: problems}
+			if out.WaitsOnBefore, out.WaitsOnAfter, err = k.waitsOnBoth(ctx, tx, req.Principal, it, latest); err != nil {
+				return err
+			}
 			return errDryRun
 		})
 		if err != nil && !errors.Is(err, errDryRun) {
@@ -148,6 +151,25 @@ func (k *Service) Migrate(ctx context.Context, req MigrateRequest) (MigrateResul
 		return MigrateResult{}, err
 	}
 	return MigrateResult{WriteResult: res}, nil
+}
+
+// waitsOnBoth is whom the Item waits on under its own version and under
+// latest (policy.WaitsOnWhom), read from the Item as the caller sees it
+// (policy.Project), for a dry run's answer.
+func (k *Service) waitsOnBoth(ctx context.Context, tx pgx.Tx, p item.Principal, it lockedItem, latest *typedef.Type) (before, after []string, err error) {
+	old, err := k.loadType(ctx, tx, it.TypeID, it.TypeVersion)
+	if err != nil {
+		return nil, nil, err
+	}
+	seen, ok := policy.Project(p, []uuid.UUID{it.ScopeID}, item.Item{
+		TypeID: it.TypeID, TypeVersion: it.TypeVersion, ScopeID: &it.ScopeID, State: it.State, Fields: it.Fields,
+		CreatedBy: it.CreatedBy, CreatedOnBehalfOf: it.CreatedOnBehalfOf,
+	}, old)
+	if !ok {
+		return nil, nil, nil
+	}
+	facts := policy.ItemFacts{Fields: seen.Fields, CreatedBy: seen.CreatedBy, CreatedOnBehalfOf: seen.CreatedOnBehalfOf}
+	return policy.WaitsOnWhom(old, it.State, facts), policy.WaitsOnWhom(latest, it.State, facts), nil
 }
 
 // errDryRun ends a ValidateOnly transaction without committing it.
