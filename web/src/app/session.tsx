@@ -55,7 +55,7 @@ export class Session {
   }
 
   // A person's name, or their ID (people.personName).
-  nameOf = (principal: string): string => personName(principal, this.people, this.agents);
+  nameOf = (principal: string): string => personName(principal, this.people, this.agents, this.types);
 
   titleOf = (item: Item): string => {
     const type = this.typeOf(item.type);
