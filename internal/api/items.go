@@ -359,7 +359,8 @@ func (s *server) MigrateItem(ctx context.Context, req *connect.Request[kernelv1.
 	if err != nil {
 		return nil, err
 	}
-	out := &kernelv1.MigrateItemResponse{Item: it, ItemSeq: res.ItemSeq, CommitSeq: res.CommitSeq}
+	out := &kernelv1.MigrateItemResponse{Item: it, ItemSeq: res.ItemSeq, CommitSeq: res.CommitSeq,
+		WaitsOnBefore: res.WaitsOnBefore, WaitsOnAfter: res.WaitsOnAfter}
 	for _, pr := range res.Problems {
 		out.Problems = append(out.Problems, &kernelv1.MigrationProblem{
 			Check: strings.ToUpper(string(pr.Check)), State: pr.State, ToState: pr.ToState,

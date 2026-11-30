@@ -2372,7 +2372,16 @@ type MigrateItemResponse struct {
 	// validate_only: everything that keeps the Item from being migrated.
 	// Empty when it fits. A migrate that does not fit is not answered here:
 	// it is FAILED_PRECONDITION / NOT_MIGRATABLE, with the checks in metadata.
-	Problems      []*MigrationProblem `protobuf:"bytes,4,rep,name=problems,proto3" json:"problems,omitempty"`
+	Problems []*MigrationProblem `protobuf:"bytes,4,rep,name=problems,proto3" json:"problems,omitempty"`
+	// validate_only: whom the Item waits on now, under its own version, and
+	// whom it would wait on under the version named (the Inbox's rule,
+	// policy's): "role:<name>" for each role whose queue holds it, and the
+	// principal ID of each person it waits on (one a move or a field names,
+	// its claimant, its requester when its state waits on them). Sorted,
+	// each once; empty when it waits on nobody. Worked out from the Item as
+	// the caller sees it. Empty for a migrate that writes.
+	WaitsOnBefore []string `protobuf:"bytes,5,rep,name=waits_on_before,json=waitsOnBefore,proto3" json:"waits_on_before,omitempty"`
+	WaitsOnAfter  []string `protobuf:"bytes,6,rep,name=waits_on_after,json=waitsOnAfter,proto3" json:"waits_on_after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2431,6 +2440,20 @@ func (x *MigrateItemResponse) GetCommitSeq() int64 {
 func (x *MigrateItemResponse) GetProblems() []*MigrationProblem {
 	if x != nil {
 		return x.Problems
+	}
+	return nil
+}
+
+func (x *MigrateItemResponse) GetWaitsOnBefore() []string {
+	if x != nil {
+		return x.WaitsOnBefore
+	}
+	return nil
+}
+
+func (x *MigrateItemResponse) GetWaitsOnAfter() []string {
+	if x != nil {
+		return x.WaitsOnAfter
 	}
 	return nil
 }
@@ -8149,13 +8172,15 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tR\trequestId\x12#\n" +
-	"\rvalidate_only\x18\x04 \x01(\bR\fvalidateOnly\"\xad\x01\n" +
+	"\rvalidate_only\x18\x04 \x01(\bR\fvalidateOnly\"\xfb\x01\n" +
 	"\x13MigrateItemResponse\x12#\n" +
 	"\x04item\x18\x01 \x01(\v2\x0f.kernel.v1.ItemR\x04item\x12\x19\n" +
 	"\bitem_seq\x18\x02 \x01(\x03R\aitemSeq\x12\x1d\n" +
 	"\n" +
 	"commit_seq\x18\x03 \x01(\x03R\tcommitSeq\x127\n" +
-	"\bproblems\x18\x04 \x03(\v2\x1b.kernel.v1.MigrationProblemR\bproblems\"\xac\x01\n" +
+	"\bproblems\x18\x04 \x03(\v2\x1b.kernel.v1.MigrationProblemR\bproblems\x12&\n" +
+	"\x0fwaits_on_before\x18\x05 \x03(\tR\rwaitsOnBefore\x12$\n" +
+	"\x0ewaits_on_after\x18\x06 \x03(\tR\fwaitsOnAfter\"\xac\x01\n" +
 	"\x10MigrationProblem\x12\x14\n" +
 	"\x05check\x18\x01 \x01(\tR\x05check\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x19\n" +

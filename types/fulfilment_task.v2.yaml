@@ -1,0 +1,61 @@
+# fulfilment_task@2 (words everywhere): fulfilment_task@1 with words for
+# people (the Type's label, labels on its fields, states and moves, a
+# primary move out of each working state), a migrate block
+# (role:desk_admin), and start.older_versions keeping version 1 open, and
+# nothing else changed. access_request@5's fulfil reaction creates this
+# version. The text below is fulfilment_task@1's.
+#
+# The work an approved access request leaves for the desk (Jira 2.4b): made
+# inside the request when it is approved, naming its resource. Desk agents
+# find it by its Type and state, and take it through. One made by hand names
+# no resource: refused (resource_missing).
+id: fulfilment_task
+version: 2
+label: Fulfilment task
+initial_state: open
+
+fields:
+  - id: f_resource
+    type: string
+    writable_by: kernel
+    label: Resource
+  - id: f_assignee
+    type: principal
+    label: Assignee
+
+states:
+  - id: open
+    category: todo
+    label: To do
+  - id: in_progress
+    category: active
+    label: In progress
+  - id: done
+    category: done
+    label: Done
+
+transitions:
+  - from: open
+    to: in_progress
+    allowed: ['role:desk_agent']
+    label: Start
+    primary: true
+  - from: in_progress
+    to: done
+    allowed: ['role:desk_agent']
+    label: Finish
+    primary: true
+
+invariants:
+  - id: resource_missing
+    rule: 'f_resource != null'
+
+accepts_reactions:
+  'access_request:fulfil':
+    creates: [f_resource]
+
+start:
+  older_versions: [1]
+
+migrate:
+  allowed: ['role:desk_admin']

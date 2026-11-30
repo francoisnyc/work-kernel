@@ -886,6 +886,24 @@ export type MigrateItemResponse = Message<"kernel.v1.MigrateItemResponse"> & {
    * @generated from field: repeated kernel.v1.MigrationProblem problems = 4;
    */
   problems: MigrationProblem[];
+
+  /**
+   * validate_only: whom the Item waits on now, under its own version, and
+   * whom it would wait on under the version named (the Inbox's rule,
+   * policy's): "role:<name>" for each role whose queue holds it, and the
+   * principal ID of each person it waits on (one a move or a field names,
+   * its claimant, its requester when its state waits on them). Sorted,
+   * each once; empty when it waits on nobody. Worked out from the Item as
+   * the caller sees it. Empty for a migrate that writes.
+   *
+   * @generated from field: repeated string waits_on_before = 5;
+   */
+  waitsOnBefore: string[];
+
+  /**
+   * @generated from field: repeated string waits_on_after = 6;
+   */
+  waitsOnAfter: string[];
 };
 
 /**

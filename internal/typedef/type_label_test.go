@@ -214,6 +214,9 @@ func TestTypeLabel_TheRepositoryTypes(t *testing.T) {
 	for name, label := range map[string]string{
 		"ticket@10": "Ticket", "vacation_request@6": "Vacation request",
 		"incident@10": "Incident", "equipment_request@4": "Equipment request",
+		// Words everywhere.
+		"fulfilment_task@2": "Fulfilment task", "leave_balance@2": "Leave balance",
+		"access_request@5": "Access request",
 	} {
 		want[name] = true
 		if ty := byName[name]; ty == nil || ty.Label != label || ty.Help != "" {

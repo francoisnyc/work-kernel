@@ -104,6 +104,10 @@ func TestMigrateKey_TheRepositoryTypes(t *testing.T) {
 		"vacation_request@6":  "role:hr_admin",
 		"incident@10":         "role:desk_admin",
 		"equipment_request@4": "role:desk_admin",
+		// Words everywhere.
+		"fulfilment_task@2": "role:desk_admin",
+		"leave_balance@2":   "role:hr_admin",
+		"access_request@5":  "role:access_admin",
 	}
 	found := map[string]bool{}
 	for _, ty := range types {

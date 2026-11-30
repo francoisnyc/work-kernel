@@ -72,6 +72,10 @@ var typesFindings = []explained{
 	{"equipment_request", 4, key{check.CodeAgentDecides, check.SeverityWarning, "transitions[2]", "role:desk_agent"}, whyEquipment},
 	{"fulfilment_task", 1, key{check.CodeAgentDecides, check.SeverityWarning, "transitions[1]", "role:desk_agent"}, whyFulfilment},
 	{"fulfilment_task", 1, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[1]", "role:desk_agent"}, whyFulfilment},
+	// Words everywhere: fulfilment_task@2 and leave_balance@2 are their @1
+	// plus words, a migrate block and @1 kept open.
+	{"fulfilment_task", 2, key{check.CodeAgentDecides, check.SeverityWarning, "transitions[1]", "role:desk_agent"}, whyFulfilment},
+	{"fulfilment_task", 2, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[1]", "role:desk_agent"}, whyFulfilment},
 	{"incident", 2, key{check.CodeAgentDecides, check.SeverityError, "transitions[8]", ""}, whyIncidentCancel},
 	{"incident", 2, key{check.CodeAgentDecides, check.SeverityWarning, "transitions[7]", "role:desk_agent"}, whyIncidentNew},
 	{"incident", 2, key{check.CodeRequesterDecides, check.SeverityError, "transitions[8]", ""}, whyIncidentCancel},
@@ -102,6 +106,8 @@ var typesFindings = []explained{
 	{"incident", 10, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[8]", "role:desk_agent"}, whyIncidentActive},
 	{"leave_balance", 1, key{check.CodeAgentDecides, check.SeverityWarning, "transitions[0]", "role:hr_admin"}, whyLeaveBalance},
 	{"leave_balance", 1, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[0]", "role:hr_admin"}, whyLeaveBalance},
+	{"leave_balance", 2, key{check.CodeAgentDecides, check.SeverityWarning, "transitions[0]", "role:hr_admin"}, whyLeaveBalance},
+	{"leave_balance", 2, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[0]", "role:hr_admin"}, whyLeaveBalance},
 	{"access_request", 1, key{check.CodeColleagueEditsDraft, check.SeverityWarning, "states[0]", "scope:readers"}, whyDraft},
 	{"access_request", 2, key{check.CodeColleagueEditsDraft, check.SeverityWarning, "states[0]", "scope:readers"}, whyDraft},
 	{"vacation_request", 1, key{check.CodeColleagueEditsDraft, check.SeverityWarning, "states[0]", "scope:readers"}, whyDraft},
