@@ -230,6 +230,75 @@ func Withheld(ty *typedef.Type, state string, who Who, it ItemFacts) []item.With
 // (principal:…), one a field entry's field holds (field:<id>), its
 // claimant in a state with a claim, and its requester in a state that
 // waits on them. Sorted, each once; nil when it waits on nobody.
+//
+// It reads the same pieces as WaitsOn and WaitsOnRole, so it cannot say
+// otherwise: a claimed Item waits on its claimant only (MayLeaveClaimed
+// lets nobody else make a waiting move), and a role only queues what
+// nobody has claimed.
 func WaitsOnWhom(ty *typedef.Type, state string, it ItemFacts) []string {
-	return nil // Phase B stub
+	st, ok := ty.State(state)
+	if !ok {
+		return nil
+	}
+	// A set as a map with empty values: Go has no set type, and struct{}
+	// takes no room.
+	whom := map[string]struct{}{}
+	moves := WaitingMoves(ty, state)
+	if st.Claim != "" {
+		if holder, _ := it.Fields[st.Claim].(string); holder != "" && len(moves) > 0 {
+			whom[holder] = struct{}{}
+		}
+	} else {
+		for _, tr := range moves {
+			for _, e := range NamedEntries(tr) {
+				switch {
+				case strings.HasPrefix(e, typedef.AllowedRolePrefix):
+					whom[e] = struct{}{}
+				case strings.HasPrefix(e, typedef.AllowedPrincipalPrefix):
+					whom[strings.TrimPrefix(e, typedef.AllowedPrincipalPrefix)] = struct{}{}
+				case strings.HasPrefix(e, typedef.AllowedFieldPrefix):
+					for _, p := range principalsIn(it.Fields[strings.TrimPrefix(e, typedef.AllowedFieldPrefix)]) {
+						whom[p] = struct{}{}
+					}
+				}
+			}
+		}
+	}
+	if WaitsOnRequester(ty, state) && !item.IsKernelActor(it.CreatedBy) {
+		if r := cmp.Or(it.CreatedOnBehalfOf, it.CreatedBy); r != "" {
+			whom[r] = struct{}{}
+		}
+	}
+	if len(whom) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(whom))
+	for w := range whom {
+		out = append(out, w)
+	}
+	// Map order is random in Go: sort for a stable answer.
+	slices.Sort(out)
+	return out
+}
+
+// principalsIn is the principal IDs a field's value holds: one, or each of
+// a multi-valued field's.
+func principalsIn(v any) []string {
+	switch v := v.(type) {
+	case string:
+		if v != "" {
+			return []string{v}
+		}
+	case []any:
+		var out []string
+		for _, x := range v {
+			if s, ok := x.(string); ok && s != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	case []string:
+		return v
+	}
+	return nil
 }
