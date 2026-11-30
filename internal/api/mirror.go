@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -75,7 +76,8 @@ func (s *server) ListChanges(ctx context.Context, req *connect.Request[kernelv1.
 	if cerr := parentNamespace(p, m.Parent); cerr != nil {
 		return nil, cerr
 	}
-	res, err := s.k.ListChanges(ctx, itemservice.ListChangesRequest{Principal: p, After: m.After, PageSize: int(m.PageSize)})
+	res, err := s.k.ListChanges(ctx, itemservice.ListChangesRequest{Principal: p, After: m.After, PageSize: int(m.PageSize),
+		Mine: m.Mine, SkipOwn: m.SkipOwn, Wait: time.Duration(m.WaitSeconds) * time.Second})
 	if err != nil {
 		return nil, errorIn(err, p.Namespace, "")
 	}
