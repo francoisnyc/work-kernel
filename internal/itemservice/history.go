@@ -172,7 +172,7 @@ func (k *Service) ListEvents(ctx context.Context, req ListEventsRequest) (ListEv
 		 from item_events e
 		 left join item_event_values v on v.item_id = e.item_id and v.item_seq = e.item_seq
 		 where e.item_id = $1 and e.item_seq > $2
-		   and (not $4 or e.op in ('create', 'transition') or (e.op = 'update' and (
+		   and (not $4 or `+lifecycle.EntrySQL("e")+` or (e.op in ('update', '`+lifecycle.OpMirrored+`') and (
 		        jsonb_exists_any(coalesce(e.payload->'field_ids', '[]'::jsonb), $5::text[])
 		        or jsonb_exists_any(coalesce(e.payload->'cleared_field_ids', '[]'::jsonb), $5::text[]))))
 		 order by e.item_seq
@@ -259,6 +259,8 @@ type eventPayload struct {
 	// migrated: the two versions, and nothing else.
 	FromVersion int `json:"from_version"`
 	ToVersion   int `json:"to_version"`
+	// mirrored, and a create by MirrorItem: the source's order number.
+	SourceSeq int64 `json:"source_seq"`
 }
 
 // withPayload fills the event from its stored payload and values.
@@ -286,6 +288,7 @@ func (e Event) withPayload(ctx context.Context, payload, values, deltas []byte, 
 	}
 	e.Hook, e.Reason, e.Reaction = pl.Hook, pl.Reason, pl.Reaction
 	e.Timer, e.Run = pl.Timer, pl.Run
+	e.SourceSeq = pl.SourceSeq
 	for _, h := range []string{pl.HoldID, pl.CanceledHoldID} {
 		if id, err := uuid.Parse(h); err == nil {
 			e.HoldID = &id

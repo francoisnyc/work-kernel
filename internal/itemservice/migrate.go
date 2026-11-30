@@ -232,7 +232,7 @@ func migrationFacts(ctx context.Context, tx pgx.Tx, id uuid.UUID, it lockedItem)
 	}
 	rows, err = tx.Query(ctx,
 		`select coalesce(case op when 'create' then payload->>'state' else payload->>'to' end, '')
-		 from item_events where item_id = $1 and op in ('create', 'transition') order by item_seq`, id)
+		 from item_events where item_id = $1 and `+lifecycle.EntrySQL("item_events")+` order by item_seq`, id)
 	if err != nil {
 		return f, fmt.Errorf("read the path: %w", err)
 	}
@@ -274,7 +274,7 @@ func (k *Service) notQuiet(ctx context.Context, tx pgx.Tx, id uuid.UUID, it lock
 	// unfinished.
 	var entered int64
 	if err := tx.QueryRow(ctx,
-		`select item_seq from item_events where item_id = $1 and op in ('create', 'transition') order by item_seq desc limit 1`,
+		`select item_seq from item_events where item_id = $1 and `+lifecycle.EntrySQL("item_events")+` order by item_seq desc limit 1`,
 		id).Scan(&entered); err != nil {
 		return nil, fmt.Errorf("read the entering event: %w", err)
 	}

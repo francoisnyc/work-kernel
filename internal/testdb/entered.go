@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/francoisnyc/work-kernel/internal/lifecycle"
 )
 
 // StateEnteredAtDrift lists the Items (at most 20) whose state_entered_at
@@ -23,7 +25,7 @@ func StateEnteredAtDrift(ctx context.Context, pool *pgxpool.Pool) ([]string, err
 		 from items i
 		 cross join lateral (
 		     select coalesce((select created_at from item_events
-		                      where item_id = i.id and op in ('create', 'transition')
+		                      where item_id = i.id and `+lifecycle.EntrySQL("item_events")+`
 		                      order by item_seq desc limit 1), i.created_at) as at
 		 ) e
 		 where i.state_entered_at is distinct from e.at

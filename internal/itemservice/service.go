@@ -213,6 +213,10 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 	if err != nil {
 		return WriteResult{}, err
 	}
+	// Only MirrorItem creates a mirrored Item.
+	if ty.Mirrored() {
+		return WriteResult{}, errMirrored
+	}
 	// The Type chooses the initial state; a request may name it but not another.
 	if req.State != "" && req.State != ty.InitialState {
 		return WriteResult{}, rejected(CodeNotInitialState, "type %s v%d starts in state %q, not %q",
@@ -484,6 +488,8 @@ func (k *Service) visibleItem(ctx context.Context, p item.Principal, id uuid.UUI
 	it := item.Item{ID: id}
 	var (
 		visible     bool
+		mirrorExt   *string // a mirrored Item's external ID; null otherwise
+		mirrorSeq   *int64
 		policyScope *uuid.UUID
 		hold        struct { // the latest hold; all null when there is none
 			id                             *uuid.UUID
@@ -493,7 +499,7 @@ func (k *Service) visibleItem(ctx context.Context, p item.Principal, id uuid.UUI
 	err = k.pool.QueryRow(ctx,
 		`select i.type_id, i.type_version, i.container_id, i.scope_id, i.state, i.fields, i.item_seq, i.content_seq,
 		        i.created_at, i.created_by, coalesce(i.created_on_behalf_of, ''), i.state_entered_at,
-		        `+stateActorColumns("i")+`,
+		        `+stateActorColumns("i")+`, i.mirror_external_id, i.mirror_source_seq,
 		        s.policy_scope_id, `+seeCondition("i")+`,
 		        h.id, h.hook, h.from_state, h.to_state, h.status, coalesce(h.reason, '')
 		 from items i join scopes s on s.id = i.scope_id
@@ -504,7 +510,7 @@ func (k *Service) visibleItem(ctx context.Context, p item.Principal, id uuid.UUI
 		 where i.id = @id and i.namespace_id = @ns`, args,
 	).Scan(&it.TypeID, &it.TypeVersion, &it.ContainerID, &it.ScopeID, &it.State, &it.Fields, &it.ItemSeq, &it.ContentSeq,
 		&it.CreatedAt, &it.CreatedBy, &it.CreatedOnBehalfOf, &it.StateEnteredAt,
-		&it.StateActor, &it.StateActorOnBehalfOf,
+		&it.StateActor, &it.StateActorOnBehalfOf, &mirrorExt, &mirrorSeq,
 		&policyScope, &visible, &hold.id, &hold.hook, &hold.from, &hold.to, &hold.status, &hold.reason)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return item.Item{}, nil, ErrNotFound
@@ -515,6 +521,7 @@ func (k *Service) visibleItem(ctx context.Context, p item.Principal, id uuid.UUI
 	if !visible {
 		return item.Item{}, nil, ErrNotFound
 	}
+	it.Mirror = mirrorOf(it.CreatedBy, mirrorExt, mirrorSeq)
 	// Outside an agent session's scopes the Item does not exist for it.
 	if c != nil {
 		in, err := inScopes(ctx, k.pool, c.scopes, &id)
@@ -592,7 +599,8 @@ type HoldEntry struct {
 // statement, so the two always agree.
 func (k *Service) StateEntry(ctx context.Context, id uuid.UUID) (StateEntry, error) {
 	var se StateEntry
-	// Only create and transition events enter a state.
+	// Only create and transition events, and a mirrored event that changed
+	// the state, enter a state (lifecycle.EntrySQL).
 	err := k.pool.QueryRow(ctx,
 		`select i.type_id, i.type_version, i.state, i.item_seq,
 		        e.item_seq, e.created_at, coalesce(e.correlation_id, ''), e.hop
@@ -600,7 +608,7 @@ func (k *Service) StateEntry(ctx context.Context, id uuid.UUID) (StateEntry, err
 		 join lateral (
 		     select item_seq, created_at, correlation_id, hop
 		     from item_events
-		     where item_id = i.id and op in ('create', 'transition')
+		     where item_id = i.id and `+lifecycle.EntrySQL("item_events")+`
 		     order by item_seq desc
 		     limit 1
 		 ) e on true

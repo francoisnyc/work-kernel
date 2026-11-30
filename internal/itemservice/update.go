@@ -132,6 +132,11 @@ func (k *Service) update(ctx context.Context, req UpdateRequest, kc *kernelCause
 		if err != nil {
 			return WriteResult{}, err
 		}
+		// A mirrored Item (Items mirrored from a workflow) is written by
+		// MirrorItem only: its source owns the record and the state.
+		if ty.Mirrored() {
+			return WriteResult{}, errMirrored
+		}
 		// Who may move or narrow it (Jira 2.4b): the Type's to say, by its
 		// latest version whatever version the Item is pinned to (step 2b).
 		if kc == nil && (req.Policy != nil || req.Move != nil) {

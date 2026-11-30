@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/francoisnyc/work-kernel/internal/item"
+	"github.com/francoisnyc/work-kernel/internal/lifecycle"
 	"github.com/francoisnyc/work-kernel/internal/policy"
 	"github.com/francoisnyc/work-kernel/internal/typedef"
 )
@@ -235,10 +236,15 @@ func (k *Service) page(ctx context.Context, q itemQuery) ([]hit, string, error) 
 		return nil, "", fmt.Errorf("read items: %w", err)
 	}
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (hit, error) {
-		var h hit
+		var (
+			h         hit
+			mirrorExt *string
+			mirrorSeq *int64
+		)
 		err := row.Scan(&h.it.ID, &h.it.TypeID, &h.it.TypeVersion, &h.it.ContainerID, &h.it.ScopeID,
 			&h.it.State, &h.it.Fields, &h.it.ItemSeq, &h.it.ContentSeq, &h.it.CreatedAt, &h.it.CreatedBy, &h.it.CreatedOnBehalfOf,
-			&h.it.StateEnteredAt, &h.it.StateActor, &h.it.StateActorOnBehalfOf, &h.policyScope, &h.sortValue)
+			&h.it.StateEnteredAt, &h.it.StateActor, &h.it.StateActorOnBehalfOf, &mirrorExt, &mirrorSeq, &h.policyScope, &h.sortValue)
+		h.it.Mirror = mirrorOf(h.it.CreatedBy, mirrorExt, mirrorSeq)
 		return h, err
 	})
 	if err != nil {
@@ -360,7 +366,7 @@ func (k *Service) pageSQL(ctx context.Context, q itemQuery) (string, pgx.NamedAr
 	return with +
 		`select m.id, m.type_id, m.type_version, m.container_id, m.scope_id, m.state, m.fields, m.item_seq, m.content_seq,
 		        m.created_at, m.created_by, coalesce(m.created_on_behalf_of, ''), m.state_entered_at, ` + stateActorColumns("m") + `,
-		        s.policy_scope_id, ` + sortValue + `
+		        m.mirror_external_id, m.mirror_source_seq, s.policy_scope_id, ` + sortValue + `
 		 from ` + from + ` join scopes s on s.id = m.scope_id
 		 where ` + strings.Join(conds, "\n and ") + `
 		 order by ` + orderBy + `
@@ -386,7 +392,7 @@ func requireNamespace(p item.Principal) error {
 // this tells nobody more than the Item's history would.
 func stateActorColumns(a string) string {
 	last := func(col string) string {
-		return fmt.Sprintf(`coalesce((select %[2]s from item_events e where e.item_id = %[1]s.id and e.op in ('create', 'transition')
+		return fmt.Sprintf(`coalesce((select %[2]s from item_events e where e.item_id = %[1]s.id and `+lifecycle.EntrySQL("e")+`
 		         order by e.item_seq desc limit 1), '')`, a, col)
 	}
 	return last("e.actor") + ", " + last("e.on_behalf_of")

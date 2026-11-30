@@ -2,6 +2,7 @@ package itemservice
 
 import (
 	"context"
+	"errors"
 
 	"github.com/francoisnyc/work-kernel/internal/item"
 )
@@ -46,3 +47,6 @@ type ListChangesResult struct {
 func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (ListChangesResult, error) {
 	return ListChangesResult{}, errNotBuilt
 }
+
+// errNotBuilt marks the Phase B stub of ListChanges.
+var errNotBuilt = errors.New("itemservice: not built yet (Phase B: tests first)")
