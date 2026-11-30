@@ -37,6 +37,10 @@ type MigrateRequest struct {
 type MigrateResult struct {
 	WriteResult
 	Problems []lifecycle.Misfit
+	// ValidateOnly (words everywhere): whom the Item waits on under its own
+	// version and under the version named (policy.WaitsOnWhom), read from
+	// the Item as the caller sees it. Nil for a migrate that writes.
+	WaitsOnBefore, WaitsOnAfter []string
 }
 
 // NotMigratableError is an ErrRejected: the Item cannot be migrated, for
