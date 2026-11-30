@@ -6,6 +6,30 @@ One entry per session, newest at the bottom.
 
 Ideas noted during the spike, not built yet.
 
+- **Ask a person, step 1's Later items** (design.md, "Ask a person, step 1, as built"):
+  - **The next steps of the split:** the Temporal adapter and a Go client with replay-safe keys; the MCP server
+    (`ask_person`, `request_approval`), which needs the exchanged session to ask (today it writes by MirrorItem
+    only: let it create Items of Types that say so, or a `service:` principal); `service:<id>` per orchestrator and
+    named principals in the Type format.
+  - **`pli check` and a frozen first state.** The kernel lets a create set fields its first state freezes
+    (`checkPatch` skips frozen on create); `pli check`'s search assumes it cannot and reports the Type unreachable.
+    The two Types freeze nothing while they wait.
+  - **Only the asked person writes the answer.** Any person who may write the Item can set `f_answer` (or the
+    approved values) while it waits; `given` makes such a value not count, but the field holds it until the move.
+    `writable_by: ['field:f_to']` would close the write itself.
+  - **`allowed` naming people only.** The Types keep agents from deciding by giving a field closed to agents in every
+    decision; an entry such as `people` in `allowed` would say it directly.
+  - **`mine` across runs of one agent.** It matches the agent and its user, not the session: two runs of one agent
+    for one user hear each other's questions, so a client keeps to its own Item IDs.
+  - **`Transition.given` in `GetType`.** The form sends only the required fields that changed, so a second "Not
+    yet" with the same note is refused `MISSING_FIELDS` with no word why.
+  - **Choices as buttons.** The answer is a text box; the choices show as the agent's words. A hint naming the field
+    that holds the options would let the form offer them, and prefill the recommended one.
+  - **Escalation timers.** The timers only expire (which only withholds); one that hands a question to someone else
+    waits for the effect re-check's follow-up (state timers trust the workflow's clock).
+  - **The two e2e journeys** were not run in the session's sandbox (the compose images cannot download modules
+    there); CI runs them.
+
 - **Items mirrored from a workflow, Phase M's Later items** (design.md, "Items mirrored from a workflow, mixed, as
   built (Phase M)"):
   - **An approval going stale when an owned value changes.** The workflow may change `f_total` after an approver read
@@ -5580,3 +5604,30 @@ lines 126 and 128 now load), parse_dir, types_test, cmd/pli (86 → 87). None ch
 
 **Open:** CI's result, in the PR; words everywhere's Type versions on merge (the Type counts). **Next session:** what
 the owner chooses.
+
+## 2026-11-30 — Ask a person, step 1: the Types and the Inbox's new answers (Phases A to D)
+
+**Built:** `question@1` and `action_approval@1` (a Type of its own, not `approval@4`); the move form's inputs named by
+the field's label (`FieldInput`'s `byLabel` in `TransitionPanel`); `pli check`'s witness runs giving a move's `given`
+fields in its patch. No kernel, API, schema or format change: an agent asks with `CreateItem` and waits with
+`ListChanges`. design.md, "Ask a person, step 1, as built"; the roadmap's split.
+
+**Decided (the owner, through the coordinator):** at Phase A, the split, the Types as drafted (role approver with
+`except: [creator]`, "Not yet" a self-move restarting the day, the amount required, timers that only expire), a
+server-run agent only, and the Later list. At the tests gate: the tests as pushed, and the form naming inputs by their
+labels.
+
+**Tests:** new: item service 26, workflow 4, API 4, web 8, e2e 2. Changed with the owner's OK, by the coordinator
+(d97e778): TestPli_Types 90 → 92, parse_dir, the API's types list and labels, hints, type_label, and golden_types
+(question@1's REQUESTER_DECIDES, intended). None changed since.
+
+**Surprises:**
+- With the two Types, the kernel already did everything the acceptance asked: the tests passed at once.
+- An `approval@4` of another shape broke `types/` (access_request's reactions need `canceled` in every version).
+- `pli check` read a Type freezing the agent's fields in its first state as unreachable, though the kernel allows it.
+- The witness generator wrote `f_answer` at create (an invariant reads it) and then left it out of the move.
+- Granting a role in the API tests' shared namespace would have changed other tests: two API tests went to the item
+  service instead.
+- The classifier refused the first design.md edit (the owner's rule); the coordinator made it once approved.
+
+**Open:** CI's result, in the PR; the e2e journeys' first run there. **Next session:** step 2, the Temporal adapter.

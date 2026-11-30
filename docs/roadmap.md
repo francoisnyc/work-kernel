@@ -595,7 +595,7 @@ workflow, mixed, as built"). Later: stale approvals when an owned value
 changes, the reading's words for mirror moves, `pli item mirror` and a
 scenario scene, hooks where the state is the Type's.
 
-### Ask a person: one brick behind every agent's pause (proposed)
+### Ask a person: one brick behind every agent's pause (step 1 built)
 
 Every agent framework now has a way to pause for a person: Google ADK's
 long-running tools and tool confirmation, Pydantic AI's deferred tools
@@ -624,6 +624,21 @@ question or approval):
   version would also govern every access request's approvals, and
   access_request@1 to @5's `close_on_*` reactions move an approval of any
   version into `canceled`.
+
+**Step 1 built (2026-11-30)** (design.md, "Ask a person, step 1, as
+built"): the two Types, `question@1` and `action_approval@1`, the Inbox's
+new answers ("Not yet", "Refuse" with a reason, the approver's own
+target and amount) and an agent that asks and waits through what exists
+(a server-run session, `CreateItem`, `ListChanges` with `mine`,
+`skip_own` and a wait). No kernel change but the form's field labels and
+`pli check`'s witness runs. Timers only expire. **The split, agreed at
+its Phase A:** 2. the Temporal adapter and a Go client with replay-safe
+keys; 3. the MCP server, which needs the exchanged session (an assistant
+on the user's machine) to ask; 4. a `service:` principal per
+orchestrator and named principals in the Type format; then Later
+(escalation timers after the effect re-check's follow-up, `find_answer`,
+`pli approve`, cards, the action hook that carries out the approved
+values).
 
 **Two ways in:**
 
