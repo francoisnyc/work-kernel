@@ -1585,7 +1585,9 @@ message MirrorItemRequest {
   // Required, positive: the source's order. Not greater than the last one
   // applied to the Item: nothing is written, the answer is SUPERSEDED.
   int64 source_seq = 5;
-  // Required: one of the Type's states.
+  // One of the Type's states: required when the Type's mirror sets the
+  // state (Type.mirror.state); empty otherwise, where the Item's state is
+  // the Type's (a create lands in its initial state).
   string state = 6;
   // The whole record: every field the mirror owns that is absent is
   // cleared. null is not a value here.
@@ -1618,10 +1620,15 @@ message TypeMirror {
   // Who keeps its Items: agent:<id> (acting for each Item's user) or
   // service:<id>.
   string by = 1;
-  // The state comes from the source; the Type has no transitions.
+  // true: the state comes from the source, and the Type has no
+  // transitions. false: the state is the Type's; the mirror moves it only
+  // by the moves whose allowed is mirror.
   bool state = 2;
   // The mirror owns every field (owns: all).
   bool owns_all = 3;
+  // The field IDs the mirror owns when owns is a list; empty with
+  // owns_all. The other fields follow the Type's rules.
+  repeated string owns = 4;
 }
 
 message ListChangesRequest {
@@ -1632,6 +1639,16 @@ message ListChangesRequest {
   string after = 2;
   // As on SearchItemsRequest.
   int32 page_size = 3;
+  // Only the Items the caller created: this agent, acting for this user
+  // (its mirrored Items, the questions it asked).
+  bool mine = 4;
+  // Leave out an Item whose changes in the window are all the caller's
+  // own (same actor, same user it acts for). The kernel's own changes (a
+  // timer, a reaction) are not the caller's.
+  bool skip_own = 5;
+  // 0 to 30. When nothing changed, wait up to this many seconds for a
+  // change before answering; above 30 is INVALID_ARGUMENT.
+  int32 wait_seconds = 6;
 }
 
 message ListChangesResponse {

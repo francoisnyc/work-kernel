@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -33,7 +34,18 @@ type ListChangesRequest struct {
 	// now: no change, only a cursor.
 	After    string
 	PageSize int
+	// Phase M (stub: not read yet). Mine: only the Items the caller
+	// created (this actor, acting for this user). SkipOwn: leave out an
+	// Item whose changes in the window are all the caller's own. Wait:
+	// when nothing changed, how long to wait for a change, at most
+	// MaxChangesWait.
+	Mine    bool
+	SkipOwn bool
+	Wait    time.Duration
 }
+
+// MaxChangesWait is the longest a ListChanges call waits for a change.
+const MaxChangesWait = 30 * time.Second
 
 // Change is one Item that changed, as the caller may see it now, with the
 // commit_seq of its latest change in the window.

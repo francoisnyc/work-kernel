@@ -7565,7 +7565,9 @@ type MirrorItemRequest struct {
 	// Required, positive: the source's order. Not greater than the last one
 	// applied to the Item: nothing is written, the answer is SUPERSEDED.
 	SourceSeq int64 `protobuf:"varint,5,opt,name=source_seq,json=sourceSeq,proto3" json:"source_seq,omitempty"`
-	// Required: one of the Type's states.
+	// One of the Type's states: required when the Type's mirror sets the
+	// state (Type.mirror.state); empty otherwise, where the Item's state is
+	// the Type's (a create lands in its initial state).
 	State string `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
 	// The whole record: every field the mirror owns that is absent is
 	// cleared. null is not a value here.
@@ -7746,10 +7748,15 @@ type TypeMirror struct {
 	// Who keeps its Items: agent:<id> (acting for each Item's user) or
 	// service:<id>.
 	By string `protobuf:"bytes,1,opt,name=by,proto3" json:"by,omitempty"`
-	// The state comes from the source; the Type has no transitions.
+	// true: the state comes from the source, and the Type has no
+	// transitions. false: the state is the Type's; the mirror moves it only
+	// by the moves whose allowed is mirror.
 	State bool `protobuf:"varint,2,opt,name=state,proto3" json:"state,omitempty"`
 	// The mirror owns every field (owns: all).
-	OwnsAll       bool `protobuf:"varint,3,opt,name=owns_all,json=ownsAll,proto3" json:"owns_all,omitempty"`
+	OwnsAll bool `protobuf:"varint,3,opt,name=owns_all,json=ownsAll,proto3" json:"owns_all,omitempty"`
+	// The field IDs the mirror owns when owns is a list; empty with
+	// owns_all. The other fields follow the Type's rules.
+	Owns          []string `protobuf:"bytes,4,rep,name=owns,proto3" json:"owns,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7805,6 +7812,13 @@ func (x *TypeMirror) GetOwnsAll() bool {
 	return false
 }
 
+func (x *TypeMirror) GetOwns() []string {
+	if x != nil {
+		return x.Owns
+	}
+	return nil
+}
+
 type ListChangesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// namespaces/{ns}: the caller's namespace.
@@ -7813,7 +7827,17 @@ type ListChangesRequest struct {
 	// answer then holds no change, only a cursor).
 	After string `protobuf:"bytes,2,opt,name=after,proto3" json:"after,omitempty"`
 	// As on SearchItemsRequest.
-	PageSize      int32 `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageSize int32 `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Only the Items the caller created: this agent, acting for this user
+	// (its mirrored Items, the questions it asked).
+	Mine bool `protobuf:"varint,4,opt,name=mine,proto3" json:"mine,omitempty"`
+	// Leave out an Item whose changes in the window are all the caller's
+	// own (same actor, same user it acts for). The kernel's own changes (a
+	// timer, a reaction) are not the caller's.
+	SkipOwn bool `protobuf:"varint,5,opt,name=skip_own,json=skipOwn,proto3" json:"skip_own,omitempty"`
+	// 0 to 30. When nothing changed, wait up to this many seconds for a
+	// change before answering; above 30 is INVALID_ARGUMENT.
+	WaitSeconds   int32 `protobuf:"varint,6,opt,name=wait_seconds,json=waitSeconds,proto3" json:"wait_seconds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7865,6 +7889,27 @@ func (x *ListChangesRequest) GetAfter() string {
 func (x *ListChangesRequest) GetPageSize() int32 {
 	if x != nil {
 		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListChangesRequest) GetMine() bool {
+	if x != nil {
+		return x.Mine
+	}
+	return false
+}
+
+func (x *ListChangesRequest) GetSkipOwn() bool {
+	if x != nil {
+		return x.SkipOwn
+	}
+	return false
+}
+
+func (x *ListChangesRequest) GetWaitSeconds() int32 {
+	if x != nil {
+		return x.WaitSeconds
 	}
 	return 0
 }
@@ -8562,16 +8607,20 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\bitem_seq\x18\x02 \x01(\x03R\aitemSeq\x12\x1d\n" +
 	"\n" +
 	"commit_seq\x18\x03 \x01(\x03R\tcommitSeq\x122\n" +
-	"\aoutcome\x18\x04 \x01(\x0e2\x18.kernel.v1.MirrorOutcomeR\aoutcome\"M\n" +
+	"\aoutcome\x18\x04 \x01(\x0e2\x18.kernel.v1.MirrorOutcomeR\aoutcome\"a\n" +
 	"\n" +
 	"TypeMirror\x12\x0e\n" +
 	"\x02by\x18\x01 \x01(\tR\x02by\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\bR\x05state\x12\x19\n" +
-	"\bowns_all\x18\x03 \x01(\bR\aownsAll\"_\n" +
+	"\bowns_all\x18\x03 \x01(\bR\aownsAll\x12\x12\n" +
+	"\x04owns\x18\x04 \x03(\tR\x04owns\"\xb1\x01\n" +
 	"\x12ListChangesRequest\x12\x16\n" +
 	"\x06parent\x18\x01 \x01(\tR\x06parent\x12\x14\n" +
 	"\x05after\x18\x02 \x01(\tR\x05after\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"V\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x12\n" +
+	"\x04mine\x18\x04 \x01(\bR\x04mine\x12\x19\n" +
+	"\bskip_own\x18\x05 \x01(\bR\askipOwn\x12!\n" +
+	"\fwait_seconds\x18\x06 \x01(\x05R\vwaitSeconds\"V\n" +
 	"\x13ListChangesResponse\x12+\n" +
 	"\achanges\x18\x01 \x03(\v2\x11.kernel.v1.ChangeR\achanges\x12\x12\n" +
 	"\x04next\x18\x02 \x01(\tR\x04next\"L\n" +
