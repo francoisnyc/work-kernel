@@ -125,7 +125,7 @@ func (k *Service) transition(ctx context.Context, req TransitionRequest, kc *ker
 		// principal reading the Item, so it is not subject to visibility
 		// (docs/design.md, Policy, "Boundary"). It is still subject to
 		// `allowed`, below.
-		recorded, err := admit(ctx, tx, req.Principal, req.ItemID, it, kc)
+		recorded, err := k.admitMove(ctx, tx, req, it, kc)
 		if err != nil {
 			return WriteResult{}, err
 		}
@@ -143,10 +143,14 @@ func (k *Service) transition(ctx context.Context, req TransitionRequest, kc *ker
 		if err != nil {
 			return WriteResult{}, err
 		}
-		// A mirrored Item (Items mirrored from a workflow) is written by
-		// MirrorItem only: its source owns the record and the state.
-		if ty.Mirrored() {
+		// A mirrored Item whose source sets its state (Items mirrored from
+		// a workflow) moves by MirrorItem only. Where the state is the
+		// Type's (Phase M), a move's patch writes no field the mirror owns.
+		if ty.MirrorOwnsState() {
 			return WriteResult{}, errMirrored
+		}
+		if err := checkOwned(ty, req.Fields); err != nil {
+			return WriteResult{}, err
 		}
 		// Date-time values are stored in one form, whatever offset they
 		// came in. req is this closure's own copy from here on (a struct is
@@ -423,6 +427,45 @@ func (k *Service) transition(ctx context.Context, req TransitionRequest, kc *ker
 		return WriteResult{}, holdUnknown, err
 	}
 	return res, kind, nil
+}
+
+// admitMove admits a move as admit does, except the mirror's own (Items
+// mirrored from a workflow, Phase M): the Type's mirror.by moving a
+// mirrored Item whose state is the Type's. Its session must be one the
+// user's own credential started (checkMirrorWriter), which admit's write
+// power refuses everywhere else; and it carries no patch: the record is
+// MirrorItem's. Which moves it may make is policy's (allowed: mirror).
+func (k *Service) admitMove(ctx context.Context, tx pgx.Tx, req TransitionRequest, it lockedItem,
+	kc *kernelCause) (item.Principal, error) {
+	p := req.Principal
+	if kc != nil {
+		return admit(ctx, tx, p, req.ItemID, it, kc)
+	}
+	ty, err := k.loadType(ctx, tx, it.TypeID, it.TypeVersion)
+	if err != nil {
+		return p, err
+	}
+	if !ty.Mirrored() || ty.Mirror.State || p.Actor != ty.Mirror.By {
+		return admit(ctx, tx, p, req.ItemID, it, kc)
+	}
+	if err := checkVisible(ctx, tx, p, it.ScopeID); err != nil {
+		return p, err
+	}
+	if err := checkInSession(ctx, tx, p, &req.ItemID); err != nil {
+		return p, err
+	}
+	if err := checkMirrorWriter(ctx, tx, p); err != nil {
+		return p, err
+	}
+	if len(req.Fields) > 0 {
+		return p, fmt.Errorf("%w: the mirror's move carries no fields: its record is MirrorItem's", ErrForbidden)
+	}
+	// A people's move is refused as such, before what it requires is
+	// judged; a move the Type lacks is lifecycle's to reject.
+	if tr, ok := ty.Transition(it.State, req.ToState); ok && !slices.Contains(tr.Allowed, typedef.AllowedMirror) {
+		return p, fmt.Errorf("%w: the mirror makes only the moves whose allowed is mirror", ErrForbidden)
+	}
+	return p, nil
 }
 
 // authorize checks the transition's `allowed` and `except` for the

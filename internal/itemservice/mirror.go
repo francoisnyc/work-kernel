@@ -330,6 +330,14 @@ func (k *Service) mirrorReplace(ctx context.Context, tx pgx.Tx, req MirrorReques
 	// What the event set: the record's values, and the cleared fields as
 	// null (history shows them cleared).
 	values := maps.Clone(fields)
+	// The row: the record, and the fields the mirror does not own as they
+	// are (Phase M: people's).
+	row := maps.Clone(fields)
+	for f, v := range it.Fields {
+		if !ty.Owned(f) {
+			row[f] = v
+		}
+	}
 	for _, f := range d.Clears {
 		values[f] = nil
 	}
@@ -352,7 +360,7 @@ func (k *Service) mirrorReplace(ctx context.Context, tx pgx.Tx, req MirrorReques
 		                  mirror_source_seq = $6, updated_at = now(),
 		                  state_entered_at = case when $7 then $8::timestamptz else state_entered_at end
 		 where id = $1`,
-		id, fields, d.State, itemSeq, bump.n, req.SourceSeq, d.Entered, at)
+		id, row, d.State, itemSeq, bump.n, req.SourceSeq, d.Entered, at)
 	if err != nil {
 		return WriteResult{}, fmt.Errorf("update item: %w", err)
 	}
@@ -367,11 +375,33 @@ func (k *Service) mirrorReplace(ctx context.Context, tx pgx.Tx, req MirrorReques
 	return res, nil
 }
 
+// checkOwned refuses a write, by any door but MirrorItem, that names a
+// field the mirror owns (Phase M): each field has one owner.
+func checkOwned(ty *typedef.Type, fields map[string]any) error {
+	var owned []string
+	for _, f := range sortedKeys(fields) {
+		if ty.Owned(f) {
+			owned = append(owned, f)
+		}
+	}
+	if len(owned) == 0 {
+		return nil
+	}
+	return &FieldNotWritableError{Fields: owned,
+		Reason: "the mirror owns " + strings.Join(owned, ", ") + ": only MirrorItem writes it"}
+}
+
 // mirrorInvalid names the part of the request lifecycle.Mirror refused.
 func mirrorInvalid(err error) error {
+	var no *lifecycle.NotOwnedError
+	if errors.As(err, &no) {
+		return &InvalidError{Field: no.Field, Reason: "the mirror does not own this field: it is people's"}
+	}
 	switch {
+	case errors.Is(err, lifecycle.ErrMirrorStateIsTheTypes):
+		return &InvalidError{Path: "state", Reason: "the state is the Type's: the mirror moves it by its moves, and sends none"}
 	case errors.Is(err, lifecycle.ErrMirrorState):
-		return &InvalidError{Path: "state", Reason: "the Type declares no such state"}
+		return &InvalidError{Path: "state", Reason: "the Type declares no such state, or none was sent"}
 	case errors.Is(err, lifecycle.ErrSourceSeq):
 		return &InvalidError{Path: "source_seq", Reason: "a source_seq is a positive number"}
 	case errors.Is(err, lifecycle.ErrNotMirrored):

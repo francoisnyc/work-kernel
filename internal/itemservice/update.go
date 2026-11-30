@@ -132,10 +132,18 @@ func (k *Service) update(ctx context.Context, req UpdateRequest, kc *kernelCause
 		if err != nil {
 			return WriteResult{}, err
 		}
-		// A mirrored Item (Items mirrored from a workflow) is written by
-		// MirrorItem only: its source owns the record and the state.
+		// A mirrored Item (Items mirrored from a workflow): its writer
+		// writes it by MirrorItem only, and nobody moves or narrows it.
+		// Phase M: the fields a list does not own are people's, under the
+		// Type's rules; an owned one is nobody else's. With owns: all
+		// there is nothing to update.
 		if ty.Mirrored() {
-			return WriteResult{}, errMirrored
+			if req.Policy != nil || req.Move != nil || req.Principal.Actor == ty.Mirror.By || ty.Mirror.OwnsAll() {
+				return WriteResult{}, errMirrored
+			}
+			if err := checkOwned(ty, req.Fields); err != nil {
+				return WriteResult{}, err
+			}
 		}
 		// Who may move or narrow it (Jira 2.4b): the Type's to say, by its
 		// latest version whatever version the Item is pinned to (step 2b).
