@@ -47,6 +47,8 @@ type Kernel interface {
 	Type(ctx context.Context, id string, version int) (*typedef.Type, error)
 	ListTypes(context.Context) ([]*typedef.Type, error)
 	ValidateTypes(context.Context, []typedef.Source) (typedef.Problems, error)
+	Mirror(context.Context, itemservice.MirrorRequest) (itemservice.WriteResult, error)
+	ListChanges(context.Context, itemservice.ListChangesRequest) (itemservice.ListChangesResult, error)
 }
 
 // Options configure the API.
@@ -65,6 +67,10 @@ type Options struct {
 // AgentSessionHeader carries an agent's session ID on every call it makes
 // after StartAgentSession.
 const AgentSessionHeader = "Pli-Agent-Session"
+
+// SessionTokenPrefix starts every token the exchange mints (Items mirrored
+// from a workflow): a user's agent calls with it as its bearer token.
+const SessionTokenPrefix = "pst_"
 
 // maxWait is the longest TransitionItemRequest.wait accepted.
 const maxWait = itemservice.MaxWait

@@ -2,6 +2,10 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -59,6 +63,11 @@ func (s *server) grantFor(agent, user, ns string) *itemservice.Grant {
 
 func (s *server) StartAgentSession(ctx context.Context, req *connect.Request[kernelv1.StartAgentSessionRequest]) (*connect.Response[kernelv1.StartAgentSessionResponse], error) {
 	p, m := caller(ctx), req.Msg
+	// The token exchange: a user's own token, and the agent it starts a
+	// session for.
+	if m.Agent != "" {
+		return s.exchange(ctx, p, m)
+	}
 	if !item.IsKind(p.Actor, item.KindAgent) {
 		return nil, apiError(connect.CodeInvalidArgument, "INVALID_REQUEST", nil)
 	}
@@ -143,4 +152,56 @@ func (s *server) ApproveWiden(ctx context.Context, req *connect.Request[kernelv1
 		return nil, errorIn(err, p.Namespace, "")
 	}
 	return connect.NewResponse(&kernelv1.ApproveWidenResponse{Audience: m.ExpectedAudience}), nil
+}
+
+// exchange starts a session for m.Agent acting for the calling user, with
+// the user's own token (Items mirrored from a workflow): nothing on the
+// user's machine then holds a credential that acts for anyone else. The
+// session's scopes and powers fit inside the grant the user gave the
+// agent. Its bearer token is minted here and answered once; the kernel
+// keeps only its SHA-256.
+func (s *server) exchange(ctx context.Context, p item.Principal, m *kernelv1.StartAgentSessionRequest) (*connect.Response[kernelv1.StartAgentSessionResponse], error) {
+	if !item.IsKind(p.Actor, item.KindUser) {
+		return nil, badField("agent", "only a user's own token exchanges for an agent's session")
+	}
+	if cerr := parentNamespace(p, m.Parent); cerr != nil {
+		return nil, cerr
+	}
+	if !item.IsKind(m.Agent, item.KindAgent) {
+		return nil, badField("agent", "want agent:<id>")
+	}
+	if m.ActingFor != "" {
+		return nil, badField("acting_for", "the session acts for the caller: leave it empty with agent")
+	}
+	if len(m.Scopes) == 0 {
+		return nil, badField("scopes", "required: at least one")
+	}
+	scopes := make([]uuid.UUID, 0, len(m.Scopes))
+	for _, name := range m.Scopes {
+		id, cerr := scopeIn(p, name, "scopes")
+		if cerr != nil {
+			return nil, cerr
+		}
+		scopes = append(scopes, id)
+	}
+	if len(m.Powers) == 0 {
+		return nil, badField("powers", "required: at least one")
+	}
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return nil, errorFor(fmt.Errorf("mint a session token: %w", err), "")
+	}
+	token := SessionTokenPrefix + base64.RawURLEncoding.EncodeToString(secret)
+	sum := sha256.Sum256([]byte(token))
+	agent := item.Principal{Actor: m.Agent, OnBehalfOf: p.Actor, Namespace: p.Namespace}
+	id, err := s.k.StartAgentSession(ctx, itemservice.StartAgentSessionRequest{
+		Principal: agent, Scopes: scopes, Powers: m.Powers, Grant: s.grantFor(m.Agent, p.Actor, p.Namespace), TokenHash: sum[:],
+	})
+	if err != nil {
+		return nil, errorIn(err, p.Namespace, "")
+	}
+	return connect.NewResponse(&kernelv1.StartAgentSessionResponse{Session: &kernelv1.AgentSession{
+		Name: namespaceName(p.Namespace) + "/agentSessions/" + id, Id: id,
+		Agent: m.Agent, ActingFor: p.Actor, Scopes: m.Scopes, Powers: m.Powers, Token: token,
+	}}), nil
 }

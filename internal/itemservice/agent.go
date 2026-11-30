@@ -63,6 +63,13 @@ type StartAgentSessionRequest struct {
 	// session's scopes and powers must fit inside it, else ErrForbidden. A
 	// nil Grant grants nothing.
 	Grant *Grant
+	// TokenHash is set by the token exchange only (Phase B): the session is
+	// started with the user's own credential (Principal.OnBehalfOf, a
+	// user:), not the agent's token, and its bearer token is the one whose
+	// SHA-256 this is. The API mints the token and returns it once; the
+	// kernel stores only the hash, and records the session as started by
+	// the user. nil: the agent's own token started it.
+	TokenHash []byte `json:",omitempty"`
 }
 
 // Grant is what a user let an agent do: scopes (as in a session) and powers.
@@ -79,7 +86,16 @@ type AgentSession struct {
 	Namespace  string
 	Scopes     []uuid.UUID
 	Powers     []string
+	// StartedBy says what started the session: SessionByAgent (the
+	// agent's own token) or SessionByUser (the token exchange, Phase B).
+	StartedBy string
 }
+
+// What started an agent session (agent_sessions.started_by).
+const (
+	SessionByAgent = "agent"
+	SessionByUser  = "user"
+)
 
 func (e *NeedsApprovalError) Error() string {
 	return fmt.Sprintf("%v: the write lands in scope %s, wider than what this agent session read", ErrNeedsApproval, e.Scope)

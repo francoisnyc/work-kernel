@@ -60,6 +60,10 @@ func TestContract_OnlyPublicOperations(t *testing.T) {
 	// ExplainType. Two reads; neither is the internal door.
 	want = slices.Insert(want, slices.Index(want, "ListItems")+1, "CountItems")
 	want = slices.Insert(want, slices.Index(want, "ExplainType")+1, "WhoAmI")
+	// Items mirrored from a workflow, Phase B: MirrorItem after MigrateItem,
+	// ListChanges after ListItemEvents (the owner's decision).
+	want = slices.Insert(want, slices.Index(want, "MigrateItem")+1, "MirrorItem")
+	want = slices.Insert(want, slices.Index(want, "ListItemEvents")+1, "ListChanges")
 	if !slices.Equal(got, want) {
 		t.Errorf("ItemService methods = %v, want %v", got, want)
 	}

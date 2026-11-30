@@ -264,15 +264,10 @@ func (r *Relay) delivery(ctx context.Context, id uuid.UUID, ev pendingEvent) (d 
 	if err := json.Unmarshal(ev.Payload, &shape); err != nil {
 		return Delivery{}, false, fmt.Errorf("decode payload of event %d: %w", ev.Seq, err)
 	}
-	// Belt and braces: only a create or a transition enters a state, whatever
+	// Belt and braces: only a create, a transition or a mirrored event
+	// that changed the state enters one (lifecycle.EntersState), whatever
 	// keys another event's payload carries.
-	var entered string
-	switch ev.Op {
-	case "create":
-		entered = shape.State
-	case "transition":
-		entered = shape.To
-	}
+	entered, _ := lifecycle.EntersState(ev.Op, map[string]any{"state": shape.State, "to": shape.To})
 	// An escape names the hold it canceled; it is passed as the hold the
 	// event closes, marked Canceled so it is never read as allowed.
 	holdID, canceled := shape.HoldID, false

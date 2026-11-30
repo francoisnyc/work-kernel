@@ -51,6 +51,14 @@ service ItemService {
   // undelivered events is refused. With validate_only nothing is written
   // and every problem is listed.
   rpc MigrateItem(MigrateItemRequest) returns (MigrateItemResponse);
+  // Mirror a record a workflow on another system owns (Items mirrored from
+  // a workflow, Phase B): an upsert by the source's external_id, for a Type
+  // that declares `mirror`. The record replaces every field the mirror
+  // owns (one it leaves out is cleared) and sets the state. Only the Type's
+  // mirror.by may call it, acting for the Item's user in a session started
+  // with that user's own credential. A source_seq not greater than the last
+  // one applied writes nothing and answers SUPERSEDED: a successful call.
+  rpc MirrorItem(MirrorItemRequest) returns (MirrorItemResponse);
   // Items whose string fields contain all the words and that match the
   // filter, among those the caller can see. Words, a filter or both.
   rpc SearchItems(SearchItemsRequest) returns (SearchItemsResponse);
@@ -63,6 +71,13 @@ service ItemService {
   rpc CountItems(CountItemsRequest) returns (CountItemsResponse);
   // An Item's history, oldest first, as the caller may see it.
   rpc ListItemEvents(ListItemEventsRequest) returns (ListItemEventsResponse);
+  // The Items the caller can read that changed after a point, oldest change
+  // first, each once with the commit_seq of its latest change: what a
+  // poller asks (Phase B). The cursor is opaque and misses no commit:
+  // a write still committing is returned by a later call, never skipped.
+  // Customers, and agents acting for one, may not call it
+  // (PERMISSION_DENIED / NOT_ALLOWED).
+  rpc ListChanges(ListChangesRequest) returns (ListChangesResponse);
   // One Type version. Types are read-only: they load from files at start.
   rpc GetType(GetTypeRequest) returns (GetTypeResponse);
   // Every Type version the server knows.
@@ -177,6 +192,20 @@ message Item {
   string state_actor = 18;
   // The user that actor acted for, when an agent did; else empty.
   string state_actor_on_behalf_of = 19;
+  // Set when the Item is mirrored from a workflow (its Type declares
+  // mirror): who keeps it, the source's ID and the last source_seq applied.
+  Mirror mirror = 20;
+}
+
+// What a mirrored Item mirrors (Item.mirror).
+message Mirror {
+  // The Type's mirror.by: agent:assistant (acting for the Item's creator
+  // on behalf of), later a service.
+  string writer = 1;
+  // The source's own ID, opaque.
+  string external_id = 2;
+  // The last source_seq applied.
+  int64 source_seq = 3;
 }
 
 // A move withheld from the caller, and why (Item.withheld).
@@ -505,6 +534,9 @@ message ItemFilter {
   // counts). Order and paging as for the queue; waiting_since is when the
   // Item was claimed. Part of what a page token is bound to.
   bool claimed = 8;
+  // A mirrored Item's external_id (Item.mirror), equality only. Part of
+  // what a page token is bound to.
+  string external_id = 9;
 }
 
 // Items with a link of this name to or from item, as the result Items see
@@ -688,6 +720,9 @@ message ItemEvent {
   // MIGRATED: the Type version the Item left,
   // namespaces/{ns}/types/{type}/versions/{n} (type holds the new one).
   string previous_type = 36;
+  // MIRRORED, and CREATED by MirrorItem: the source's order number the
+  // write carried.
+  int64 source_seq = 37;
 }
 
 enum ItemEventKind {
@@ -723,6 +758,10 @@ enum ItemEventKind {
   // the version it is on from here, previous_type the one it left. No
   // field or state change.
   ITEM_EVENT_KIND_MIGRATED = 14;
+  // MirrorItem replaced a mirrored Item's record: fields holds what it set
+  // and cleared, to_state the state when it changed (from_state the one
+  // left), source_seq the source's order number.
+  ITEM_EVENT_KIND_MIRRORED = 15;
 }
 
 message StartAgentSessionRequest {
@@ -740,6 +779,11 @@ message StartAgentSessionRequest {
   // always implied. Within the agent's grant. v1 enforces read versus any
   // write power.
   repeated string powers = 4;
+  // Only with a user's token (the token exchange, Phase B): the agent to
+  // start a session for, agent:<id>, acting for the calling user, within
+  // the grant that user gave it; acting_for must then be empty. The answer
+  // carries the session's token. With an agent's token it must be empty.
+  string agent = 5;
 }
 
 message StartAgentSessionResponse {
@@ -755,6 +799,10 @@ message AgentSession {
   string acting_for = 4;
   repeated string scopes = 5;
   repeated string powers = 6;
+  // A session started by the token exchange (agent): its bearer token,
+  // returned once and stored only hashed. Later calls send it as their
+  // bearer token, with no Pli-Agent-Session header. Empty otherwise.
+  string token = 7;
 }
 
 message ApproveWidenRequest {
@@ -848,6 +896,9 @@ message Type {
   // (start.older_versions). The latest version is always creatable; an
   // older one only if the latest keeps it open. Computed when read.
   bool creatable = 23;
+  // Set when the Type is mirrored from a workflow: who keeps it and what
+  // it owns.
+  TypeMirror mirror = 24;
 }
 
 // A named principal field a Type offers to the hooks of contained Items.
@@ -1516,4 +1567,85 @@ message UnlinkItemsResponse {
   Item item = 1;
   int64 item_seq = 2;
   int64 commit_seq = 3;
+}
+
+message MirrorItemRequest {
+  // namespaces/{ns}: the caller's namespace.
+  string parent = 1;
+  // Required; see CreateItemRequest.request_id. A replay answers the first
+  // outcome, SUPERSEDED included.
+  string request_id = 2;
+  // Required. namespaces/{ns}/types/{type}/versions/{n}, a Type that
+  // declares mirror: the latest version when the write creates the Item,
+  // the Item's own version afterwards.
+  string type = 3;
+  // Required. The source's own ID, opaque, at most 200 bytes. With the
+  // Type, the writer and the user it acts for, it names the Item.
+  string external_id = 4;
+  // Required, positive: the source's order. Not greater than the last one
+  // applied to the Item: nothing is written, the answer is SUPERSEDED.
+  int64 source_seq = 5;
+  // Required: one of the Type's states.
+  string state = 6;
+  // The whole record: every field the mirror owns that is absent is
+  // cleared. null is not a value here.
+  google.protobuf.Struct fields = 7;
+  // Only when the write creates the Item, ignored afterwards: the
+  // container, and readers to narrow it to, as on CreateItemRequest.
+  string container = 8;
+  Readers narrow = 9;
+}
+
+enum MirrorOutcome {
+  MIRROR_OUTCOME_UNSPECIFIED = 0;
+  // The record was written (the Item created, or replaced).
+  MIRROR_OUTCOME_APPLIED = 1;
+  // A newer source_seq was already applied: nothing was written, and the
+  // Item is as it stands. Success: the caller must not retry.
+  MIRROR_OUTCOME_SUPERSEDED = 2;
+}
+
+message MirrorItemResponse {
+  Item item = 1;
+  // APPLIED: the write's. SUPERSEDED: the Item's latest event's.
+  int64 item_seq = 2;
+  int64 commit_seq = 3;
+  MirrorOutcome outcome = 4;
+}
+
+// A Type's mirror declaration (Type.mirror).
+message TypeMirror {
+  // Who keeps its Items: agent:<id> (acting for each Item's user) or
+  // service:<id>.
+  string by = 1;
+  // The state comes from the source; the Type has no transitions.
+  bool state = 2;
+  // The mirror owns every field (owns: all).
+  bool owns_all = 3;
+}
+
+message ListChangesRequest {
+  // namespaces/{ns}: the caller's namespace.
+  string parent = 1;
+  // A cursor from an earlier answer's next; empty means from now (the
+  // answer then holds no change, only a cursor).
+  string after = 2;
+  // As on SearchItemsRequest.
+  int32 page_size = 3;
+}
+
+message ListChangesResponse {
+  // Oldest change first. Empty when nothing the caller can read changed.
+  repeated Change changes = 1;
+  // Always set: the cursor to send next. Bound to the caller and the
+  // namespace.
+  string next = 2;
+}
+
+// One Item that changed (ListChangesResponse.changes).
+message Change {
+  // The Item as the caller may see it now.
+  Item item = 1;
+  // The commit_seq of its latest change in this answer.
+  int64 commit_seq = 2;
 }

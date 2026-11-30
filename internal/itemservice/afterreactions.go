@@ -228,13 +228,11 @@ func (k *Service) loadTrigger(ctx context.Context, req ReactionRunRequest, kinds
 	default:
 		// The cause is the source's own event that entered the state,
 		// from a state the reaction runs from.
-		entered := shape.To
-		if op == "create" {
-			entered = shape.State
-		}
+		// (A mirrored event that changed the state enters it too.)
+		entered, enters := lifecycle.EntersState(op, map[string]any{"state": shape.State, "to": shape.To})
 		runs := slices.ContainsFunc(lifecycle.EnterReactions(tg.ty, shape.From, entered),
 			func(r typedef.Reaction) bool { return r.ID == tg.r.ID })
-		if req.CauseItem != req.SourceID || (op != "transition" && op != "create") || !runs {
+		if req.CauseItem != req.SourceID || !enters || !runs {
 			return invalid("%s is not an entry that runs %s", tg.causation(), tg.r.ID)
 		}
 	}
@@ -848,7 +846,7 @@ func (k *Service) pendingReactions(ctx context.Context, q rowsQuerier, id uuid.U
 			// A create enters the initial state: from nothing.
 			`select created_at, item_seq, coalesce(payload ->> 'from', ''),
 			        coalesce(payload ->> 'to', payload ->> 'state', ''), coalesce(correlation_id, ''), hop
-			 from item_events where item_id = $1 and op in ('transition', 'create') order by item_seq`, id)
+			 from item_events where item_id = $1 and `+lifecycle.EntrySQL("item_events")+` order by item_seq`, id)
 		if err != nil {
 			return nil, fmt.Errorf("read state entries: %w", err)
 		}

@@ -589,7 +589,7 @@ func (in *Internal) ActAt(ctx context.Context, req ActAtRequest) (ActAtResult, e
 		// The entry the timer was armed for is still the current one.
 		var entered int64
 		if err := tx.QueryRow(ctx,
-			`select item_seq from item_events where item_id = $1 and op in ('create', 'transition')
+			`select item_seq from item_events where item_id = $1 and `+lifecycle.EntrySQL("item_events")+`
 			 order by item_seq desc limit 1`, req.ItemID).Scan(&entered); err != nil {
 			return WriteResult{}, fmt.Errorf("read the entering event: %w", err)
 		}

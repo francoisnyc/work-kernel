@@ -161,7 +161,7 @@ func (k *Service) pendingActions(ctx context.Context, q rowsQuerier, id uuid.UUI
 		`select item_seq, coalesce(case op when 'create' then payload->>'state' else payload->>'to' end, ''),
 		        coalesce(correlation_id, ''), hop
 		 from item_events
-		 where item_id = $1 and op in ('create', 'transition')
+		 where item_id = $1 and `+lifecycle.EntrySQL("item_events")+`
 		 order by item_seq`, id)
 	if err != nil {
 		return nil, fmt.Errorf("read state entries: %w", err)

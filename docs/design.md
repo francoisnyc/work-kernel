@@ -68,9 +68,10 @@ Seven parts:
 | Policy | read/write rules via scopes and grants (below) |
 | History | append-only events: every accepted operation |
 
-Six write operations: **create, update, transition, link, migrate, archive**. Each is
-validated (schema, lifecycle, policy), then either accepted and recorded, or
-rejected with a reason.
+Seven write operations: **create, update, transition, link, migrate, mirror, archive**.
+Each is validated (schema, lifecycle, policy), then either accepted and recorded, or
+rejected with a reason. (`mirror` is the write of an Item a workflow on another
+system owns: see "Items mirrored from a workflow, as built".)
 
 ## Kernel rules for size
 
@@ -792,6 +793,10 @@ new call passes the kernel membership test.
   user, says who will see the agent's content, sends that audience, and
   approves only after a "y" at a terminal or `--yes`;
   `--expect-audience` names the audience without asking the server first.
+- **The token exchange** (Items mirrored from a workflow, as built): an
+  agent that runs as its user, on the user's machine, gets its session from
+  the user's own token (`StartAgentSession` with `agent`), never from a
+  shared agent secret; the session's own token is then its credential.
 - Timers and hooks never use the network API.
 
 ### Resources and operations
@@ -7091,6 +7096,161 @@ list the Types changed with the owner's OK.
 field, state and move labels from the newest version for Items left on
 old ones; lifting acting timers (`HAS_TIMER`); an enrich hook with nothing
 to read that stays owed.
+
+## Items mirrored from a workflow, as built (Phase B) (2026-11-30)
+
+The brief is `docs/plans/mirror-from-a-workflow.md`, with its amendments
+of 2026-11-29 and the owner's decisions. A workflow on another system owns
+the whole Item; the kernel holds a copy and builds on it. The first writer
+is the owner's assistant, which orchestrates with Temporal and runs as its
+user, on the user's machine. Phase M (mixed: the workflow owns some
+fields, people the rest) comes next, on the same pieces.
+
+**Who writes: an agent acting for the Item's user, by the token exchange.**
+A shared credential on every user's machine would let anyone write as the
+service, for everyone. So:
+
+- `StartAgentSession` called with a **user's** token and `agent`
+  (`agent:<id>`) starts a session for that agent acting for the caller,
+  within the grant the caller gave it, as any session fits its grant. With
+  `agent`, `acting_for` must be empty; an agent's or a customer's token is
+  `INVALID_ARGUMENT` on `agent`; no grant is `NOT_ALLOWED`.
+- The answer carries the session's **token** (`pst_` and 32 random bytes,
+  base64url), once. The kernel keeps only its SHA-256
+  (`agent_sessions.token_hash`) and records `started_by = 'user'`.
+  `AgentSession` with no actor finds such a session by its token.
+- The token is the bearer, **alone**: it says the agent, the user and the
+  session. With the `Pli-Agent-Session` header too it is
+  `INVALID_ARGUMENT` naming the header (in metadata and as a field
+  violation); a token never minted is `UNAUTHENTICATED`.
+- **Such a session reads, and writes by `MirrorItem` only.** Every other
+  write is `NOT_ALLOWED` (`checkWritePower`). Its reads stay within its
+  scopes, and its reads of narrowing scopes are recorded, as for any agent
+  session.
+- The agent's own token still starts sessions (`started_by = 'agent'`)
+  for agents that run as servers; such a session may not write a Type the
+  agent mirrors. `service:<id>` waits for a client that runs as a server.
+
+**A mirrored Type** declares `mirror: {by, state, owns}`
+(`types/order_case.v1.yaml` is the repository's). Checked at load,
+failing closed, with existing codes:
+
+| Check | Code |
+| --- | --- |
+| `by` is `agent:<id>` or `service:<id>`; required | `INVALID_VALUE`, `REQUIRED` |
+| `state: true` (the state is the source's; a Type's own state comes later) | `INVALID_VALUE` |
+| `owns: all`, the one form in Phase B; a list is `WRONG_SHAPE` until Phase M | `INVALID_VALUE`, `WRONG_SHAPE`, `REQUIRED` |
+| no transitions, `timer`, `at`, `acting`, hooks, `frozen`, `claim`, `requester_only` or `migrate` block | `CONFLICT` |
+| no field `writable_by` anyone, no `accepts_reactions` | `CONFLICT` |
+| no invariant at all: the source is the truth, and refusing its write would only make the copy drift | `READ_NOT_ALLOWED` |
+| its own reactions `move` or `set` other Items (its container, an Item one link away); `held`, `after` and `create` are refused | `CONFLICT` |
+
+Other Types link to it, contain it and react to it: a case nudged by its
+order's own move reaction when the order ships moves if its guard over
+`children.` holds. Another Type's move reaction aimed at it is refused at
+load (no transition of the mirrored Type enters the state, and it may not
+consent). **A set reaction aimed at a container is judged only when it
+runs**: at load the container's Type is not known. It is then refused,
+since a mirrored Item consents to nothing. `pli check` reads no lifecycle
+on a mirrored Type: its source sets every state. The reading leaves the
+`mirror` keys out for now (its sentence needs a new part, and the part a
+witness: Later).
+
+**`MirrorItem`** (`Service.Mirror`, `internal/itemservice/mirror.go`): an
+upsert by external ID, on the shared write path, one transaction like
+every write.
+
+1. The request is well formed: `request_id`, `external_id` (at most 200
+   bytes), `source_seq` > 0, a mirrored Type version, its fields valid.
+   The caller must be the Type's `mirror.by`, an agent acting for a user;
+   anyone else is `NOT_ALLOWED`.
+2. The key is claimed (as every write); the session must be one the
+   user's credential started.
+3. The **mirror key** (namespace, Type, writer, user, external ID) is
+   locked (`pg_advisory_xact_lock`), with the unique index `items_mirror`
+   as the backstop: two first writes for one ID create one Item. The user
+   is part of the key: the same agent acting for another user, with the
+   same external ID, gets an Item of its own, and nothing tells it the
+   first exists.
+4. Not found: a **create** marked `mirror: true` with `source_seq`, in the
+   state sent, where `start.in` admits it, with the create power. Found:
+   the row is locked (`item_seq` keeps no gaps), visibility and the
+   session's scopes are checked, and `lifecycle.Mirror` decides.
+5. `lifecycle.Mirror` (pure, `internal/lifecycle/mirror.go`): the order
+   first (a `source_seq` not greater than the last applied is
+   **superseded**, whatever else it says), then the state (one the Type
+   declares, set from any other, outside any transition), then the owned
+   fields the record leaves out, cleared.
+6. Applied: one statement writes the row (record, state, `item_seq`,
+   `content_seq`, `mirror_source_seq`, and `state_entered_at` when the state
+   changed); a **`mirrored`** event records `state`, `from`/`to` when it
+   changed, `field_ids`, `cleared_field_ids` and `source_seq`; the values,
+   cleared ones as null, go to `item_event_values`; an outbox row when the
+   Type listens. **The external ID is never in a payload**: it may be
+   personal data, and lives on the row only.
+
+| | On `MirrorItem` |
+| --- | --- |
+| `request_id` | Claimed first. A replay answers the stored outcome, `APPLIED` or `SUPERSEDED`, whatever was written since. The same key with another record is `IDEMPOTENCY_KEY_REUSED`. |
+| `source_seq` | Under the row lock. Not greater than the last applied: `SUPERSEDED`, no event, no outbox row; only the key's answer is stored. |
+| `etag` | None is sent (no read first). The answer carries the etag; the `mirrored` event changes it (`content.go`: yes). |
+| `item_seq` | +1 per applied write. `SUPERSEDED` answers the Item's current one. |
+| `commit_seq` | A new one per applied write. `SUPERSEDED` answers the commit_seq of the Item's latest event, so a `min_seq` read sees the write that won. |
+
+A stale write is a successful call, never an error: the activity must not
+retry it.
+
+**No other door writes a mirrored Item.** `CreateItem` of a mirrored Type,
+`UpdateItem` (fields, readers, a move), `TransitionItem` and `MigrateItem`
+are `NOT_ALLOWED`, for anyone, its writer included. The kernel's own
+field-less records still land on it (`reaction_applied` when its own
+reaction runs).
+
+**On every read**: `Item.mirror {writer, external_id, source_seq}`,
+through `policy.Project` (a customer's projection leaves it out);
+`Type.mirror {by, state, owns_all}`; `ItemEvent.source_seq` and the
+`MIRRORED` kind; `ItemFilter.external_id` (equality). **A mirrored state
+counts wherever a transition does**: every query that finds an Item's
+latest state entry uses `lifecycle.EntrySQL`, and the relay and the
+reaction runner `lifecycle.EntersState`, so the Inbox's "who put it in its
+state", `state_entered_at`, the workflow's entry and the reactions on
+enter all see it.
+
+**`ListChanges`** (`internal/itemservice/changes.go`): the Items the
+caller can read that changed after a cursor, oldest change first, each
+once with the commit_seq of its latest change, through visibility, the
+session's scopes and `policy.Project`.
+
+- **The cursor is the transaction watermark, not `commit_seq`**, which is
+  no cursor (Write path). A call reads the events whose transaction ID is
+  in [the cursor, `pg_snapshot_xmin` now) and answers the watermark as the
+  next cursor. Every transaction below the watermark has finished, and no
+  later commit can carry one, so every committed event falls in exactly
+  one window: a write still committing is returned by a later call, never
+  skipped. A page too small for the window continues it (the token then
+  holds the window's high end and the last Item).
+- An empty cursor is "from now": no change, only a cursor. A cursor is
+  bound to its caller and namespace (`INVALID_ARGUMENT` on `after`
+  otherwise). Customers, and agents acting for one, are `NOT_ALLOWED`.
+- A long transaction holds the window back, as it holds back `min_seq`
+  (the write path's statement timeout bounds it). Any event counts as a
+  change, the kernel's records included.
+
+**The workflow's side** (`examples/mirror`, a sample for the other
+system, not kernel code): `source_seq` counted in the workflow's state
+before each write and carried across Continue-As-New; `request_id` the
+workflow ID and that number; `SUPERSEDED` success; any refusal
+non-retryable. Its tests run under Temporal's `testsuite`.
+
+**Schema** (migration 00015): `items.mirror_external_id`,
+`items.mirror_source_seq`, the unique index `items_mirror` (nulls not
+distinct); `agent_sessions.started_by` (default `agent`) and
+`token_hash`; an index on `item_events (xid)`.
+
+**Later** (`docs/journal.md`): `pli item mirror` and a scenario scene;
+the reading's sentence for a mirror (a new part and its witness);
+migrating a mirrored Item; `service:<id>`; words for people on
+order_case; Phase M.
 
 ## Out of scope for the spike
 

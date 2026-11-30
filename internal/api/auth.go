@@ -40,11 +40,27 @@ func newAuth(tokens []devtoken.Token, k Kernel) connect.UnaryInterceptorFunc {
 	// servlet filter: it can refuse, or call next with a richer context.
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			p, ok := byToken[bearerToken(req.Header().Get("Authorization"))]
+			token := bearerToken(req.Header().Get("Authorization"))
+			session := req.Header().Get(AgentSessionHeader)
+			p, ok := byToken[token]
+			// An exchanged session's token (Items mirrored from a
+			// workflow): the credential alone, minted by StartAgentSession
+			// for a user's agent. It says the agent, the user and the
+			// session; no header goes with it.
+			if !ok && strings.HasPrefix(token, SessionTokenPrefix) {
+				s, err := k.AgentSession(ctx, item.Principal{AgentSession: token})
+				if err != nil {
+					return nil, apiError(connect.CodeUnauthenticated, "UNAUTHENTICATED", nil)
+				}
+				if session != "" {
+					return nil, badHeaderAlone(AgentSessionHeader)
+				}
+				p := item.Principal{Actor: s.Agent, OnBehalfOf: s.OnBehalfOf, Namespace: s.Namespace, AgentSession: s.ID}
+				return next(context.WithValue(ctx, callerKey{}, p), req)
+			}
 			if !ok {
 				return nil, apiError(connect.CodeUnauthenticated, "UNAUTHENTICATED", nil)
 			}
-			session := req.Header().Get(AgentSessionHeader)
 			starting := strings.HasSuffix(req.Spec().Procedure, "/StartAgentSession")
 			switch {
 			case !item.IsKind(p.Actor, item.KindAgent):

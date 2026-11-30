@@ -2,6 +2,7 @@ package itemservice
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"slices"
@@ -26,6 +27,19 @@ import (
 // write rule with a fresh session it made up.
 func (k *Service) StartAgentSession(ctx context.Context, req StartAgentSessionRequest) (string, error) {
 	p := req.Principal
+	// The token exchange (Items mirrored from a workflow): the user's own
+	// credential started it, so the session acts for a user, and only its
+	// bearer token's hash is kept.
+	startedBy := SessionByAgent
+	if req.TokenHash != nil {
+		if !item.IsKind(p.OnBehalfOf, item.KindUser) {
+			return "", fmt.Errorf("%w: a session is exchanged for a user's own credential only", ErrInvalid)
+		}
+		if len(req.TokenHash) != sha256.Size {
+			return "", fmt.Errorf("%w: a session token's hash is a SHA-256", ErrInvalid)
+		}
+		startedBy = SessionByUser
+	}
 	if !item.IsKind(p.Actor, item.KindAgent) || p.AgentSession != "" ||
 		(p.OnBehalfOf != "" && !item.IsKind(p.OnBehalfOf, item.KindUser, item.KindCustomer)) {
 		return "", fmt.Errorf("%w: a session is started by an agent:, acting for a user:, a customer: or itself, "+
@@ -72,9 +86,9 @@ func (k *Service) StartAgentSession(ctx context.Context, req StartAgentSessionRe
 			return err
 		}
 		_, err := tx.Exec(ctx,
-			`insert into agent_sessions (session, agent, on_behalf_of, namespace_id, scopes, powers)
-			 values ($1, $2, nullif($3, ''), $4, $5, $6)`,
-			session, p.Actor, p.OnBehalfOf, ns, req.Scopes, req.Powers)
+			`insert into agent_sessions (session, agent, on_behalf_of, namespace_id, scopes, powers, started_by, token_hash)
+			 values ($1, $2, nullif($3, ''), $4, $5, $6, $7, $8)`,
+			session, p.Actor, p.OnBehalfOf, ns, req.Scopes, req.Powers, startedBy, req.TokenHash)
 		if err != nil {
 			return fmt.Errorf("start agent session: %w", err)
 		}
@@ -122,15 +136,33 @@ func fitsGrant(ctx context.Context, q policy.Querier, req StartAgentSessionReque
 // p's namespace and belongs to the agent p.Actor; otherwise
 // ErrSessionInvalid. The API calls it to learn the user the agent acts for.
 func (k *Service) AgentSession(ctx context.Context, p item.Principal) (AgentSession, error) {
+	// An exchanged session's bearer token (Items mirrored from a workflow):
+	// with no actor, the session field is that token, and the session is
+	// found by its hash. The API knows nothing else of such a caller.
+	if p.Actor == "" && p.AgentSession != "" {
+		sum := sha256.Sum256([]byte(p.AgentSession))
+		var s AgentSession
+		err := k.pool.QueryRow(ctx,
+			`select session, agent, coalesce(on_behalf_of, ''), namespace_id, scopes, powers, started_by
+			   from agent_sessions where token_hash = $1`, sum[:],
+		).Scan(&s.ID, &s.Agent, &s.OnBehalfOf, &s.Namespace, &s.Scopes, &s.Powers, &s.StartedBy)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return AgentSession{}, ErrSessionInvalid
+		}
+		if err != nil {
+			return AgentSession{}, fmt.Errorf("read agent session: %w", err)
+		}
+		return s, nil
+	}
 	if !item.IsKind(p.Actor, item.KindAgent) || p.AgentSession == "" {
 		return AgentSession{}, ErrSessionInvalid
 	}
 	s := AgentSession{ID: p.AgentSession}
 	err := k.pool.QueryRow(ctx,
-		`select agent, coalesce(on_behalf_of, ''), namespace_id, scopes, powers from agent_sessions
+		`select agent, coalesce(on_behalf_of, ''), namespace_id, scopes, powers, started_by from agent_sessions
 		 where session = $1 and agent = $2 and namespace_id = $3`,
 		p.AgentSession, p.Actor, nsOf(p),
-	).Scan(&s.Agent, &s.OnBehalfOf, &s.Namespace, &s.Scopes, &s.Powers)
+	).Scan(&s.Agent, &s.OnBehalfOf, &s.Namespace, &s.Scopes, &s.Powers, &s.StartedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AgentSession{}, ErrSessionInvalid
 	}
@@ -145,6 +177,9 @@ func (k *Service) AgentSession(ctx context.Context, p item.Principal) (AgentSess
 type caps struct {
 	scopes []uuid.UUID
 	powers []string
+	// exchanged: the user's own credential started the session (the token
+	// exchange). It writes by MirrorItem only.
+	exchanged bool
 }
 
 // loadCaps checks the principal's session (ErrSessionInvalid unless it is
@@ -155,12 +190,13 @@ func loadCaps(ctx context.Context, q policy.Querier, p item.Principal) (*caps, e
 		return nil, nil
 	}
 	c := &caps{}
-	var onBehalfOf string
+	var onBehalfOf, startedBy string
 	err := q.QueryRow(ctx,
-		`select coalesce(on_behalf_of, ''), scopes, powers from agent_sessions
+		`select coalesce(on_behalf_of, ''), scopes, powers, started_by from agent_sessions
 		 where session = $1 and agent = $2 and namespace_id = $3`,
 		p.AgentSession, p.Actor, nsOf(p),
-	).Scan(&onBehalfOf, &c.scopes, &c.powers)
+	).Scan(&onBehalfOf, &c.scopes, &c.powers, &startedBy)
+	c.exchanged = startedBy == SessionByUser
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && onBehalfOf != p.OnBehalfOf) {
 		return nil, ErrSessionInvalid
 	}
@@ -229,6 +265,11 @@ func checkWritePower(ctx context.Context, q policy.Querier, p item.Principal) er
 	}
 	if !item.Writes(c.powers) {
 		return fmt.Errorf("%w: this agent session may only read", ErrForbidden)
+	}
+	// A session the token exchange started writes by MirrorItem only,
+	// which does not come this way (checkMirrorWriter).
+	if c.exchanged {
+		return fmt.Errorf("%w: a session started with the user's own credential writes mirrored Items only", ErrForbidden)
 	}
 	return nil
 }

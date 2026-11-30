@@ -143,6 +143,11 @@ func (k *Service) transition(ctx context.Context, req TransitionRequest, kc *ker
 		if err != nil {
 			return WriteResult{}, err
 		}
+		// A mirrored Item (Items mirrored from a workflow) is written by
+		// MirrorItem only: its source owns the record and the state.
+		if ty.Mirrored() {
+			return WriteResult{}, errMirrored
+		}
 		// Date-time values are stored in one form, whatever offset they
 		// came in. req is this closure's own copy from here on (a struct is
 		// copied on assignment); a value that is no instant is left as it
