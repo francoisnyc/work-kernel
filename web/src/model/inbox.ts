@@ -19,6 +19,7 @@ import {
   type Transition,
   type Type,
 } from "../gen/kernel/v1/kernel_pb";
+import { isAutomatic } from "./people";
 
 // One tab: "Waiting on me", or a role's queue.
 export type InboxTab = { key: string; label: string; waitingOn: string; role?: string };
@@ -186,10 +187,13 @@ export function summaryLine(type: Type | undefined, item: Item, nameOf: NameOf):
   return out;
 }
 
-// "Ana asks", or "You asked for this one".
+// "Ana asks", or "You asked for this one"; for an Item one of the kernel's
+// own actors made, where it comes from: "From Access request (automatic)"
+// (words everywhere).
 export function askedLine(item: Item, principal: string, nameOf: NameOf): string {
   const who = askedBy(item);
-  return who === principal ? "You asked for this one" : `${nameOf(who)} asks`;
+  if (who === principal) return "You asked for this one";
+  return isAutomatic(who) ? `From ${nameOf(who)}` : `${nameOf(who)} asks`;
 }
 
 // The largest unit that fits, rounded down: "3 h". undefined under a second.

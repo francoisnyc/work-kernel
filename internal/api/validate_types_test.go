@@ -130,15 +130,15 @@ states:
 
 // A draft that breaks a registered version reports it there: its source is
 // the version's name in the caller's namespace, with no position. Here a
-// leave balance v2 no longer accepts the vacation request's deduction.
+// leave balance v3 no longer accepts the vacation request's deduction.
 func TestValidateTypes_ARegisteredVersionByName(t *testing.T) {
-	v1 := readType(t, "leave_balance.v1.yaml")
-	v2 := strings.Replace(strings.Replace(v1, "\nversion: 1\n", "\nversion: 2\n", 1), "  vacation_request:deduct: [f_used]\n", "", 1)
-	if !strings.Contains(v2, "\nversion: 2\n") || strings.Contains(v2, "vacation_request:deduct") {
-		t.Fatal("test bug: leave_balance.v1.yaml is not as this test expects")
+	v1 := readType(t, "leave_balance.v2.yaml")
+	v2 := strings.Replace(strings.Replace(v1, "\nversion: 2\n", "\nversion: 3\n", 1), "  vacation_request:deduct: [f_used]\n", "", 1)
+	if !strings.Contains(v2, "\nversion: 3\n") || strings.Contains(v2, "vacation_request:deduct") {
+		t.Fatal("test bug: leave_balance.v2.yaml is not as this test expects")
 	}
 	for who, ns := range map[string]string{"ana": "acme", "bea": "globex"} {
-		ps := problemsAs(t, who, tsrc("leave_balance.v2.yaml", v2))
+		ps := problemsAs(t, who, tsrc("leave_balance.v3.yaml", v2))
 		if len(ps) != 5 {
 			t.Fatalf("as %s: %d problems, want 5:\n%s", who, len(ps), problemLines(ps))
 		}

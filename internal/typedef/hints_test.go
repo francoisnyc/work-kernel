@@ -167,6 +167,11 @@ transitions:
 		"vacation_request@6":  {`"label"`, `"primary"`},
 		"incident@10":         {`"label"`, `"primary"`, `"summary"`, `"due"`},
 		"equipment_request@4": {`"label"`, `"primary"`},
+		// Words everywhere: fulfilment_task@2 and leave_balance@2 add words;
+		// access_request@5 carries the hints of the version before.
+		"fulfilment_task@2": {`"label"`, `"primary"`},
+		"leave_balance@2":   {`"label"`, `"primary"`, `"summary"`},
+		"access_request@5":  {`"label"`, `"primary"`, `"summary"`, `"due"`},
 	}
 	seen := 0
 	for _, ty := range append([]*typedef.Type{bare}, types...) {

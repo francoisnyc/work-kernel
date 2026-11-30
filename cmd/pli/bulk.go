@@ -4,6 +4,12 @@ package main
 // versions, over the existing API (no contract change beyond
 // Type.creatable). Every write is one MigrateItem call: the item service's
 // own write path, one transaction per Item.
+//
+// Words everywhere: a dry run also warns when whom an Item waits on would
+// change (MigrateItem's waits_on_before and waits_on_after). The Item's
+// line gains "warnings", queue_changes counts those Items, and stderr says
+// "warning: n of m Items would change who they wait on". A warning changes
+// no exit status.
 
 import (
 	"context"
@@ -11,6 +17,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -69,6 +76,8 @@ type bulkItem struct {
 	Error     string   `json:"error,omitempty"`
 	ItemSeq   string   `json:"item_seq,omitempty"`
 	CommitSeq string   `json:"commit_seq,omitempty"`
+	// A dry run's words for a change of whom the Item waits on (waitWarnings).
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 type bulkReport struct {
@@ -81,6 +90,37 @@ type bulkReport struct {
 	Refused      int        `json:"refused"`
 	Errors       int        `json:"errors"`
 	More         bool       `json:"more"`
+	// How many Items' warnings say whom they wait on would change.
+	QueueChanges int `json:"queue_changes"`
+}
+
+// waitWarnings words what a migrate would change in whom an Item waits
+// on, from the dry run's waits_on_before and waits_on_after: first what
+// it gains, then what it loses, each in the lists' order. A role reads
+// "would join the desk_agent queue" or "would leave the desk_agent
+// queue"; a person "would wait on user:sam" or "would no longer wait on
+// user:sam". Nil when nothing changes.
+func waitWarnings(before, after []string) []string {
+	var out []string
+	for _, w := range after {
+		if !slices.Contains(before, w) {
+			if role, ok := strings.CutPrefix(w, "role:"); ok {
+				out = append(out, "would join the "+role+" queue")
+			} else {
+				out = append(out, "would wait on "+w)
+			}
+		}
+	}
+	for _, w := range before {
+		if !slices.Contains(after, w) {
+			if role, ok := strings.CutPrefix(w, "role:"); ok {
+				out = append(out, "would leave the "+role+" queue")
+			} else {
+				out = append(out, "would no longer wait on "+w)
+			}
+		}
+	}
+	return out
 }
 
 // typeMigrate migrates every open Item of a Type the caller sees from an
@@ -169,6 +209,13 @@ func (c *cli) typeMigrate(ctx context.Context, args []string) error {
 			line.ItemSeq = strconv.FormatInt(res.Msg.ItemSeq, 10)
 			line.CommitSeq = strconv.FormatInt(res.Msg.CommitSeq, 10)
 		}
+		// A dry run warns when whom the Item waits on would change, refused
+		// or not, so the owner sees it before the real run.
+		if *dryRun && err == nil {
+			if line.Warnings = waitWarnings(res.Msg.WaitsOnBefore, res.Msg.WaitsOnAfter); len(line.Warnings) > 0 {
+				rep.QueueChanges++
+			}
+		}
 		switch line.Outcome {
 		case "MIGRATED":
 			rep.Migrated++
@@ -183,6 +230,9 @@ func (c *cli) typeMigrate(ctx context.Context, args []string) error {
 	}
 	if err := c.printJSON(rep); err != nil {
 		return err
+	}
+	if rep.QueueChanges > 0 {
+		fmt.Fprintf(c.stderr, "warning: %d of %d Items would change who they wait on\n", rep.QueueChanges, len(rep.Items))
 	}
 	if n := rep.Refused + rep.Errors; n > 0 {
 		return fmt.Errorf("NOT_MIGRATED: %d of %d Items were not migrated (refused %d, errors %d)", n, len(rep.Items), rep.Refused, rep.Errors)

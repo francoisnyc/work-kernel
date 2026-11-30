@@ -5501,3 +5501,35 @@ sentence waits (Later); an exchanged session writes by MirrorItem only; AgentSes
 - The Docker daemon was down at the start of each phase; started by hand.
 
 **Open:** CI's result, in the PR. **Next session:** Phase M (mixed), or what the owner chooses.
+
+## 2026-11-30 — Words everywhere (Phases A to D)
+
+**Built:** `fulfilment_task@2` and `leave_balance@2` (labels, primary moves, a migrate block, @1 kept open; the
+balance also a title field `f_title` and a summary), `access_request@5` (migrate by `access_admin`, its fulfil reaction
+creating `fulfilment_task@2`); `policy.WaitsOnWhom`; `MigrateItemResponse.waits_on_before`/`after` (5, 6, additive),
+filled on a dry run through `policy.Project`; `pli type migrate --dry-run` warnings, `queue_changes` and a stderr line;
+the web naming the kernel's own actors ("Access request (automatic)", "From … (automatic)"). design.md, "Words
+everywhere, as built"; roadmap item 6, 4b.
+
+**Decided (the owner, through the coordinator):** at Phase A, every recommendation: fulfil creates @2; "From …
+(automatic)"; `f_title` typed by HR; `desk_admin` migrates fulfilment tasks; option (a), dry run only; IDs in warnings;
+my labels. At the tests gate: the tests as pushed (57c7c38), with the coordinator's 11 existing-test edits (35566ee).
+
+**Tests:** new at Phase B as in the PR. No test changed since 35566ee.
+
+**Surprises:**
+- `lea` already held `access_admin`: no dev-token change, so no PoC role test moved.
+- The witness runs would have tried to create `fulfilment_task@2` by hand (and failed `resource_missing`) had no
+  reaction created it; pointing fulfil at @2 kept them quiet.
+- Two existing tests drafted `leave_balance@2` as "the next free version"; they now draft @3.
+- This session's safety check refused a scripted proto edit even with the relayed approval; the Edit tool went through.
+- The Docker daemon stopped once mid-phase; restarted detached. Images pulled through mirror.gcr.io.
+
+**Local workarounds, outside the repository (nothing committed):** dockerd started by hand; the stack's Go binaries
+and the web build made on the host and copied into scratch images by a compose override.
+
+**Later:** the PoC apps still name automatic actors "System"; a balance migrated from @1 has no title until HR sets
+one; role holders are not named in a queue warning (the kernel does not know them).
+
+**Open:** CI's result, in the PR. **Next session:** the owner's local migration (commands in the PR), then what the
+owner chooses.

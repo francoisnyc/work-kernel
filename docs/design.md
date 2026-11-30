@@ -7252,6 +7252,81 @@ the reading's sentence for a mirror (a new part and its witness);
 migrating a mirrored Item; `service:<id>`; words for people on
 order_case; Phase M.
 
+## Words everywhere, as built (2026-11-30)
+
+After item 6's step 4 the owner migrated their stack and the Inbox read in
+words, but for four things: two Types with no words at all
+(`fulfilment_task`, `leave_balance`), an automatic actor shown by its ID
+("reaction:access_request:fulfil asks"), `access_request` with no
+migrate block, and a migration that changed who waits (sam's and lea's
+queue grew from 8 to 13) while its dry run said only "would migrate".
+The owner's choices at Phase A: all as proposed, with the two response
+fields of option (a), filled on a dry run only.
+
+**The Types in `types/`.** Three new versions; no registered version was
+edited. `pli check` finds on each what it finds on the version before.
+
+- `fulfilment_task@2`: `@1` plus the label "Fulfilment task"; Resource,
+  Assignee; states To do, In progress, Done; moves Start and Finish, both
+  primary; `migrate: role:desk_admin`; `older_versions: [1]`.
+- `leave_balance@2`: `@1` plus the label "Leave balance"; a first field
+  `f_title` ("Balance", a string written by `hr_admin`, optional), so the
+  row's title is the first string that holds a value; Person, Days
+  allowed, Days used; Open, Closed; Close, primary; `summary: [f_owner,
+  f_used, f_allowance]`; `migrate: role:hr_admin`; `older_versions: [1]`.
+  A migrate writes no field, so a balance migrated from `@1` has no title
+  until HR sets one; its summary still names its owner.
+- `access_request@5`: `@4` plus `migrate: role:access_admin` (lea),
+  `older_versions: [1, 2, 3, 4]`, and its `fulfil` reaction creating
+  `fulfilment_task@2` instead of `@1` (a create reaction is exempt from
+  the start block, so `@1` requests in flight go on making `@1` tasks
+  until they are migrated).
+
+**Automatic actors in words** (web only, `web/src/model/people.ts`).
+`personName` takes the Types, and the session passes its own. A reaction
+(`reaction:<type>:<id>`) or a hook (`hook:<type>@v<n>:<id>`) reads as its
+Type's label (the newest version's that has one), else the type ID made
+readable, plus "(automatic)": "Access request (automatic)". The timer is
+"Timer (automatic)", any other `system:` actor "System (automatic)". The
+row's asks line of an Item one of them made says where it comes from:
+"From Access request (automatic)". The PoC apps keep their own wording
+("System").
+
+**Who an Item waits on, as a list** (`policy.WaitsOnWhom`). The Inbox's
+rule, written once more as a list rather than a yes or no, from the same
+pieces (`WaitingMoves`, `NamedEntries`, `WaitsOnRequester`): `role:<name>`
+for each role whose queue holds it (none in a state with a claim), the
+principal ID of each person a waiting move names (`principal:…`) or a
+field entry's field holds (`field:<id>`, one or many), the claimant in a
+claimed state, and the requester in a state that waits on them (not when
+a reaction made it). Sorted, each once. A test holds it to `WaitsOnRole`.
+
+**The dry run's lists** (`kernel.v1.MigrateItemResponse.waits_on_before`
+= 5 and `waits_on_after` = 6, additive; `buf breaking` passes). With
+`validate_only`, whom the Item waits on under its own version and under
+the latest, read from the Item as the caller sees it (`policy.Project`).
+Empty for a migrate that writes. The kernel does not know who holds a
+role: a change of queue reads as a role, not as its holders' names.
+
+**The warning** (`pli type migrate --dry-run`, `cmd/pli/bulk.go`). For
+each Item, first what it gains, then what it loses: "would join the
+desk_agent queue", "would wait on user:sam", "would leave the wait_a
+queue", "would no longer wait on user:bob". The Item's line carries them
+as `warnings`; the report counts those Items in `queue_changes`; stderr
+says "warning: 5 of 9 Items would change who they wait on". A warning
+changes no exit status. People are named by principal ID: pli has no
+names.
+
+**On a local stack** (after `scripts/scenario.sh`): the three Types
+migrated, 6 Items, none refused; HR set two balance titles with `pli item
+update`; the incident dry run to `@10` warned that 5 of 9 would join the
+desk_agent queue, the case the owner met. Screenshots in the PR's
+private Artifact.
+
+**Kernel changes:** `policy.WaitsOnWhom`; the migrate's dry run filling
+the two lists; the two proto fields; pli's warnings; the web's names. No
+schema change, no new dependency, no lifecycle change.
+
 ## Out of scope for the spike
 
 The real UI (the generic web UI and the PoC apps above are
