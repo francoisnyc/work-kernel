@@ -69,6 +69,8 @@ type bulkItem struct {
 	Error     string   `json:"error,omitempty"`
 	ItemSeq   string   `json:"item_seq,omitempty"`
 	CommitSeq string   `json:"commit_seq,omitempty"`
+	// A dry run's words for a change of whom the Item waits on (waitWarnings).
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 type bulkReport struct {
@@ -81,6 +83,18 @@ type bulkReport struct {
 	Refused      int        `json:"refused"`
 	Errors       int        `json:"errors"`
 	More         bool       `json:"more"`
+	// How many Items' warnings say whom they wait on would change.
+	QueueChanges int `json:"queue_changes"`
+}
+
+// waitWarnings words what a migrate would change in whom an Item waits
+// on, from the dry run's waits_on_before and waits_on_after: first what
+// it gains, then what it loses, each in the lists' order. A role reads
+// "would join the desk_agent queue" or "would leave the desk_agent
+// queue"; a person "would wait on user:sam" or "would no longer wait on
+// user:sam". Nil when nothing changes.
+func waitWarnings(before, after []string) []string {
+	return nil // Phase B stub
 }
 
 // typeMigrate migrates every open Item of a Type the caller sees from an
