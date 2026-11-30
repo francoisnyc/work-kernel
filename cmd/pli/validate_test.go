@@ -131,13 +131,13 @@ func TestPli_TypeValidate_FolderTooDeep(t *testing.T) {
 // A problem on a registered version is printed with the version's name and
 // no position.
 func TestPli_TypeValidate_ARegisteredVersion(t *testing.T) {
-	v1, err := os.ReadFile("../../types/leave_balance.v1.yaml")
+	v1, err := os.ReadFile("../../types/leave_balance.v2.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	v2 := strings.Replace(strings.Replace(string(v1), "\nversion: 1\n", "\nversion: 2\n", 1), "  vacation_request:deduct: [f_used]\n", "", 1)
-	dir := tree(t, map[string]string{"leave_balance.v2.yaml": v2})
-	r := pli(t, "ana", "type", "validate", filepath.Join(dir, "leave_balance.v2.yaml"))
+	v2 := strings.Replace(strings.Replace(string(v1), "\nversion: 2\n", "\nversion: 3\n", 1), "  vacation_request:deduct: [f_used]\n", "", 1)
+	dir := tree(t, map[string]string{"leave_balance.v3.yaml": v2})
+	r := pli(t, "ana", "type", "validate", filepath.Join(dir, "leave_balance.v3.yaml"))
 	if r.code != 1 {
 		t.Errorf("exit %d (stderr %q), want 1", r.code, r.stderr)
 	}

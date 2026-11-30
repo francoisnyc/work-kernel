@@ -25,6 +25,11 @@ var typeLabels = map[string]string{
 	"vacation_request/versions/6":  "Vacation request",
 	"incident/versions/10":         "Incident",
 	"equipment_request/versions/4": "Equipment request",
+	// Words everywhere: two new labels, and a version that carries the
+	// label of the version before.
+	"fulfilment_task/versions/2": "Fulfilment task",
+	"leave_balance/versions/2":   "Leave balance",
+	"access_request/versions/5":  "Access request",
 }
 
 func TestListTypes_TheTypesOwnLabel(t *testing.T) {

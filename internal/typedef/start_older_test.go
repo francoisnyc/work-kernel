@@ -273,6 +273,14 @@ func TestOlderVersions_TheRepositoryTypes(t *testing.T) {
 			}
 			continue
 		}
+		// Words everywhere: fulfilment_task@2 and leave_balance@2 keep version
+		// 1 open; access_request@5 keeps versions 1 to 4 open.
+		if wantKept, ok := map[string]string{"fulfilment_task@2": "[1]", "leave_balance@2": "[1]", "access_request@5": "[1 2 3 4]"}[fmt.Sprintf("%s@%d", ty.ID, ty.Version)]; ok {
+			if got := keeps(stored[name(ty.ID, ty.Version)]); fmt.Sprint(got) != wantKept {
+				t.Errorf("%s@%d start.older_versions = %v, want %s", ty.ID, ty.Version, got, wantKept)
+			}
+			continue
+		}
 		if got := keeps(stored[name(ty.ID, ty.Version)]); got != nil {
 			t.Errorf("%s@%d has start.older_versions = %v; only the new latest versions should", ty.ID, ty.Version, got)
 		}
