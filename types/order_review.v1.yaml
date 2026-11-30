@@ -1,0 +1,85 @@
+# An order the assistant keeps, with a person's review above a limit
+# (Items mirrored from a workflow, Phase M: mixed). A workflow on another
+# system owns the order's record: the assistant, acting for the person it
+# works for, sends those fields with MirrorItem. The state is the Type's:
+# the workflow moves it only by the moves whose allowed is mirror, and an
+# approver decides the review under the Type's rules, never the person the
+# order is for. The workflow hears the decision through ListChanges.
+#
+# No presentation hints yet (the owner's decision: no labels on this Type).
+id: order_review
+version: 1
+initial_state: received
+
+# The source's own reference first: a page shows an Item by its first
+# string field.
+fields:
+  - id: f_reference
+    type: string
+  - id: f_total
+    type: int
+  - id: f_carrier
+    type: enum
+    options: [post, courier, pickup]
+  # The approver's: why the order was refused, given in the move.
+  - id: f_reason
+    type: string
+    writable_by: [people]
+
+states:
+  - id: received
+    category: waiting
+  # Nobody decides in three days: the review expires.
+  - id: review
+    category: waiting
+    timer:
+      after: 72h
+      to: expired
+  - id: picking
+    category: active
+  - id: shipped
+    category: done
+  - id: rejected
+    category: canceled
+  - id: expired
+    category: canceled
+  - id: canceled
+    category: canceled
+
+transitions:
+  # The workflow's moves: the assistant, for the person it works for.
+  - from: received
+    to: review
+    allowed: [mirror]
+  - from: received
+    to: picking
+    allowed: [mirror]
+  - from: picking
+    to: shipped
+    allowed: [mirror]
+  - from: received
+    to: canceled
+    allowed: [mirror]
+  - from: picking
+    to: canceled
+    allowed: [mirror]
+  # The approver's: never the person the order is for, nor their agent.
+  - from: review
+    to: picking
+    allowed: ['role:approver']
+    except: [creator]
+  - from: review
+    to: rejected
+    required: [f_reason]
+    given: [f_reason]
+    allowed: ['role:approver']
+    except: [creator]
+  # Expiry: only the timer.
+  - from: review
+    to: expired
+    allowed: ['principal:system:timer']
+
+mirror:
+  by: agent:assistant
+  state: false
+  owns: [f_reference, f_total, f_carrier]

@@ -67,6 +67,7 @@ var (
 	writableByType    = reflect.TypeFor[WritableBy]()
 	fieldType         = reflect.TypeFor[Field]()
 	olderVersionsType = reflect.TypeFor[OlderVersions]()
+	mirrorOwnsType    = reflect.TypeFor[MirrorOwns]() // a list, or the word all
 	linkType          = reflect.TypeFor[LinkType]()
 )
 
@@ -94,6 +95,17 @@ func (w shapeWalker) walk(n *yaml.Node, t reflect.Type, path string) {
 		return
 	case t == writableByType:
 		// Checked by the struct that holds it, which knows its owner.
+		return
+	case t == mirrorOwnsType:
+		// all, or a list of field IDs: checkMirror judges the values.
+		if n.Kind == yaml.MappingNode {
+			w.wrongShape(n, path, "all, or a list of field IDs")
+		}
+		for i, item := range n.Content {
+			if n.Kind == yaml.SequenceNode && resolveAlias(item).Kind != yaml.ScalarNode {
+				w.wrongShape(resolveAlias(item), at(path, i), "a field ID")
+			}
+		}
 		return
 	case t == olderVersionsType:
 		// all, or a list of versions: checkStart judges the values.

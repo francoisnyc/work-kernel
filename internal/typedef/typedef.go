@@ -136,6 +136,10 @@ const (
 	// took part in creating the Item (policy.TookPartInCreation). It is the
 	// only entry `except` takes for now.
 	AllowedCreator = "creator"
+	// AllowedMirror in `allowed` (Items mirrored from a workflow, Phase M)
+	// names the move as the mirror's: the Type's mirror.by, acting for the
+	// Item's bound user, and no one else.
+	AllowedMirror = "mirror"
 )
 
 // The struct tags (the text in backquotes) tell the YAML and JSON libraries
@@ -786,6 +790,11 @@ func (t *Type) checkTransition(r reporter, i int, seen map[string]bool, guards *
 // checkAllowedEntry checks one entry of a transition's allowed list.
 func (t *Type) checkAllowedEntry(r reporter, p, name string, allowed []string, entry string) {
 	if entry == AllowedCreator {
+		return
+	}
+	// mirror (Phase M): the Type's mirror.by, acting for the Item's user.
+	// Stub: read only; where it may stand is checked in Phase C.
+	if entry == AllowedMirror {
 		return
 	}
 	// nobody: no person, agent or customer passes; only a reaction, by
