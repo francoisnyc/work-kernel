@@ -172,6 +172,7 @@ func TestListTypes_EveryVersionInOrder(t *testing.T) {
 		"namespaces/globex/types/note/versions/2",
 		"namespaces/globex/types/note/versions/3",
 		"namespaces/globex/types/order_case/versions/1",
+		"namespaces/globex/types/order_review/versions/1",
 		"namespaces/globex/types/reply/versions/1",
 		"namespaces/globex/types/reply/versions/2",
 		"namespaces/globex/types/reply/versions/3",

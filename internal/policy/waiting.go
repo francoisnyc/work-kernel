@@ -49,7 +49,9 @@ func NamedEntries(tr typedef.Transition) []string {
 	}
 	var named []string
 	for _, e := range tr.Allowed {
-		if e == typedef.AllowedCreator {
+		// The creator, and the mirror (a workflow's move, not a person's
+		// work), are named by no entry a person matches here.
+		if e == typedef.AllowedCreator || e == typedef.AllowedMirror {
 			continue
 		}
 		// CutPrefix returns the rest and whether the prefix was there.
@@ -86,6 +88,7 @@ func WaitingMoves(ty *typedef.Type, state string) []typedef.Transition {
 // customers (never: they take only the creator's moves) are the move's
 // own. The kernel's actors wait on nothing.
 func WaitsOn(ty *typedef.Type, state string, who Who, it ItemFacts) bool {
+	it.Mirror = MirrorOf(ty)
 	if item.IsKernelActor(who.Actor) {
 		return false
 	}
@@ -163,6 +166,7 @@ func MayMove(st typedef.State, tr typedef.Transition, who Who, it ItemFacts) boo
 // none. An agent session's powers and scopes are not its business: the
 // item service checks those on the write.
 func Moves(ty *typedef.Type, state string, who Who, it ItemFacts) []string {
+	it.Mirror = MirrorOf(ty)
 	st, _ := ty.State(state)
 	moves := []string{}
 	for _, tr := range ty.Transitions {
@@ -192,6 +196,7 @@ const (
 // someone else's, not withheld, and is left out; so is every move for a
 // customer. It shares MayMove's pieces, so it cannot disagree with Moves.
 func Withheld(ty *typedef.Type, state string, who Who, it ItemFacts) []item.WithheldMove {
+	it.Mirror = MirrorOf(ty)
 	out := []item.WithheldMove{}
 	if CustomerOf(item.Principal{Actor: who.Actor, OnBehalfOf: who.OnBehalfOf}) != "" {
 		return out

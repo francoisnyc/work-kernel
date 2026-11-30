@@ -28,6 +28,18 @@ var ErrNotMirrored = errors.New("lifecycle: the Type is not mirrored")
 // ErrMirrorState: the state sent is not one of the Type's states.
 var ErrMirrorState = errors.New("lifecycle: a mirror write names a state the Type does not declare")
 
+// ErrMirrorStateIsTheTypes (Phase M): a mirror write sends a state where
+// the Type owns the state; it moves the Item by its mirror moves instead.
+var ErrMirrorStateIsTheTypes = errors.New("lifecycle: a mirror write sends a state, but the state is the Type's")
+
+// NotOwnedError (Phase M): a mirror write sends a field the mirror does
+// not own. Field is the first such, by ID.
+type NotOwnedError struct{ Field string }
+
+func (e *NotOwnedError) Error() string {
+	return "lifecycle: a mirror write sends " + e.Field + ", which the mirror does not own"
+}
+
 // ErrSourceSeq: a mirror write's source_seq is not positive.
 var ErrSourceSeq = errors.New("lifecycle: a mirror write's source_seq must be positive")
 
@@ -72,7 +84,11 @@ type MirrorDecision struct {
 //
 // The order comes first: a source_seq not greater than the last one
 // applied is MirrorSuperseded, whatever else the record says. Then the
-// state must be one the Type declares (ErrMirrorState).
+// record holds only fields the mirror owns (NotOwnedError). Then the
+// state: where the source sets it (mirror.state: true), one the Type
+// declares (ErrMirrorState); where it is the Type's (Phase M), none may be
+// sent (ErrMirrorStateIsTheTypes), and the Item keeps its state, or, on a
+// create, lands in the initial one.
 func Mirror(t *typedef.Type, in MirrorInput) (MirrorDecision, error) {
 	if !t.Mirrored() {
 		return MirrorDecision{}, ErrNotMirrored
@@ -83,21 +99,40 @@ func Mirror(t *typedef.Type, in MirrorInput) (MirrorDecision, error) {
 	if !in.Creating && in.SourceSeq <= in.LastSourceSeq {
 		return MirrorDecision{Outcome: MirrorSuperseded}, nil
 	}
-	st, ok := t.State(in.State)
-	if !ok || in.State == "" {
+	sent := slices.Sorted(slices.Values(in.Sent))
+	for _, f := range sent {
+		if !t.Owned(f) {
+			return MirrorDecision{}, &NotOwnedError{Field: f}
+		}
+	}
+	state := in.State
+	switch {
+	case t.MirrorOwnsState():
+		if state == "" {
+			return MirrorDecision{}, ErrMirrorState
+		}
+	case state != "":
+		return MirrorDecision{}, ErrMirrorStateIsTheTypes
+	case in.Creating:
+		state = t.InitialState
+	default:
+		state = in.Current
+	}
+	st, ok := t.State(state)
+	if !ok {
 		return MirrorDecision{}, ErrMirrorState
 	}
 	d := MirrorDecision{Outcome: MirrorApplied, State: st.ID, Category: st.Category}
 	switch {
 	case in.Creating:
 		d.Entered = true
-	case in.State != in.Current:
+	case state != in.Current:
 		d.Entered, d.From = true, in.Current
 	}
-	// The mirror owns every field (owns: all, the one form in Phase B):
-	// what the Item holds and the record leaves out is cleared.
+	// The record replaces the owned fields: what the Item holds of them
+	// and the record leaves out is cleared. The others are people's.
 	for _, f := range in.Have {
-		if !slices.Contains(in.Sent, f) {
+		if t.Owned(f) && !slices.Contains(in.Sent, f) {
 			d.Clears = append(d.Clears, f)
 		}
 	}

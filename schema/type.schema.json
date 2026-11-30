@@ -47,8 +47,12 @@
       "additionalProperties": false,
       "properties": {
         "by": {"description": "Who keeps the Items: agent:<id>, acting for the user each Item is bound to, or service:<id>.", "$ref": "#/$defs/text"},
-        "state": {"description": "true: the source sets the state; the Type has no transitions, timers or hooks.", "$ref": "#/$defs/flag"},
-        "owns": {"description": "What every write replaces: all, every field (a list of field IDs comes later).", "$ref": "#/$defs/text"}
+        "state": {"description": "true: the source sets the state; the Type has no transitions, timers or hooks. false: the state is the Type's; the mirror moves it only by the moves whose allowed is mirror.", "$ref": "#/$defs/flag"},
+        "owns": {
+          "description": "What every write replaces: all, every field, or a list of field IDs; the other fields follow the Type's rules.",
+          "type": ["string", "number", "boolean", "null", "array"],
+          "items": {"$ref": "#/$defs/text"}
+        }
       }
     },
     "summary": {"description": "A presentation hint: the fields that summarise an Item under its title (a list row, a card), at most 3. It enforces nothing.", "$ref": "#/$defs/texts"}

@@ -151,10 +151,11 @@ func CheckStories(types []*typedef.Type, cat *contracts.Catalog) Report {
 func check(types []*typedef.Type, cat *contracts.Catalog, stories bool) Report {
 	r := Report{Findings: []Finding{}, NotChecked: slices.Clone(notChecked), Assumed: slices.Clone(assumed), stories: stories}
 	for _, ty := range types {
-		// A mirrored Type's source sets its state outside any move
-		// (Items mirrored from a workflow): there is no lifecycle in the
-		// kernel to read, and nobody in it decides.
-		if noLifecycle(ty) || ty.Mirrored() {
+		// A mirrored Type whose source sets its state outside any move
+		// (Items mirrored from a workflow, state: true) has no lifecycle
+		// in the kernel to read, and nobody in it decides. With state:
+		// false (Phase M) the lifecycle is the Type's, and is read.
+		if noLifecycle(ty) || ty.MirrorOwnsState() {
 			continue
 		}
 		c := newTypeCheck(ty, types, cat)

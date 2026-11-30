@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -33,7 +34,18 @@ type ListChangesRequest struct {
 	// now: no change, only a cursor.
 	After    string
 	PageSize int
+	// Phase M: how a workflow hears a person decide. Mine: only the Items
+	// the caller created (this actor, acting for this user). SkipOwn:
+	// leave out an Item whose changes in the window are all the caller's
+	// own (the kernel's are not). Wait: when nothing changed, how long to
+	// wait for a change, at most MaxChangesWait; never on a call from now.
+	Mine    bool
+	SkipOwn bool
+	Wait    time.Duration
 }
+
+// MaxChangesWait is the longest a ListChanges call waits for a change.
+const MaxChangesWait = 30 * time.Second
 
 // Change is one Item that changed, as the caller may see it now, with the
 // commit_seq of its latest change in the window.
@@ -87,19 +99,93 @@ func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (List
 	if err != nil {
 		return ListChangesResult{}, err
 	}
+	if req.Wait < 0 || req.Wait > MaxChangesWait {
+		return ListChangesResult{}, &InvalidError{Path: "wait_seconds",
+			Reason: fmt.Sprintf("a wait is 0 to %d seconds", int(MaxChangesWait/time.Second))}
+	}
+	// Ask; when nothing came and the caller waits, ask again from the new
+	// cursor every changesPoll until something does or the wait is over.
+	// The time is the server's own, not a workflow's: this is no workflow
+	// code.
+	deadline := time.Now().Add(req.Wait)
+	after := req.After
+	for {
+		found, next, err := k.changesOnce(ctx, req, after, limit)
+		if err != nil {
+			return ListChangesResult{}, err
+		}
+		var out []Change
+		var read []*uuid.UUID
+		for _, c := range found {
+			// Visibility, the agent session's scopes, then Project: the
+			// one door out. An Item the caller cannot read is not there.
+			it, policyScope, err := k.visibleItem(ctx, p, c.id)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return ListChangesResult{}, err
+			}
+			ty, err := k.loadType(ctx, k.pool, it.TypeID, it.TypeVersion)
+			if err != nil {
+				return ListChangesResult{}, err
+			}
+			it, ok := policy.Project(p, []uuid.UUID{*it.ScopeID}, it, ty)
+			if !ok {
+				continue
+			}
+			out = append(out, Change{Item: it, CommitSeq: c.commit})
+			read = append(read, policyScope)
+		}
+		// An agent's read is recorded for the write rule, as for any read.
+		if err := recordReads(ctx, k.pool, p, read); err != nil {
+			return ListChangesResult{}, err
+		}
+		res := ListChangesResult{Changes: out, Next: next}
+		left := time.Until(deadline)
+		if len(out) > 0 || req.After == "" || left <= 0 {
+			return res, nil
+		}
+		after = next
+		// A timer, not time.Sleep, so a canceled call stops waiting.
+		t := time.NewTimer(min(changesPoll, left))
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return res, nil
+		case <-t.C:
+		}
+	}
+}
+
+// changesPoll is how often a waiting ListChanges asks again.
+const changesPoll = 500 * time.Millisecond
+
+// windowChange is one Item that changed in a window, before visibility.
+type windowChange struct {
+	id     uuid.UUID
+	commit int64
+	x      int64
+}
+
+// changesOnce reads one window from the cursor after: the Items that
+// changed, each once, not yet checked against the caller (ListChanges
+// does that, and projects them), and the next cursor.
+func (k *Service) changesOnce(ctx context.Context, req ListChangesRequest, after string, limit int) ([]windowChange, string, error) {
+	p := req.Principal
 	key := requestKey("changes", p, nil)
 	// The watermark now: every transaction with an ID below it has
 	// finished, and no later commit can carry one.
 	var now uint64
 	if err := k.pool.QueryRow(ctx, `select pg_snapshot_xmin(pg_current_snapshot())::text::numeric::bigint`).Scan(&now); err != nil {
-		return ListChangesResult{}, fmt.Errorf("read the watermark: %w", err)
+		return nil, "", fmt.Errorf("read the watermark: %w", err)
 	}
-	if req.After == "" {
-		return ListChangesResult{Next: changesToken{Key: key, Lo: now}.encode()}, nil
+	if after == "" {
+		return nil, changesToken{Key: key, Lo: now}.encode(), nil
 	}
-	t, err := decodeChanges(req.After, key)
+	t, err := decodeChanges(after, key)
 	if err != nil {
-		return ListChangesResult{}, err
+		return nil, "", err
 	}
 	hi := t.Hi
 	if hi == 0 {
@@ -114,26 +200,24 @@ func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (List
 		       from item_events e join items i on i.id = e.item_id
 		      where i.namespace_id = $1
 		        and e.xid >= $2::text::xid8 and e.xid < $3::text::xid8
+		        and (not $7 or (i.created_by = $9 and i.created_on_behalf_of is not distinct from nullif($10, '')))
+		        and (not $8 or not (e.actor = $9 and coalesce(e.on_behalf_of, '') = $10))
 		      order by e.item_id, e.item_seq desc
 		 ) latest
 		 where (x, id) > ($4, $5::uuid)
 		 order by x, id
 		 limit $6`,
-		nsOf(p), strconv.FormatUint(t.Lo, 10), strconv.FormatUint(hi, 10), int64(t.AfterXid), t.AfterID, limit+1)
+		nsOf(p), strconv.FormatUint(t.Lo, 10), strconv.FormatUint(hi, 10), int64(t.AfterXid), t.AfterID, limit+1,
+		req.Mine, req.SkipOwn, p.Actor, p.OnBehalfOf)
 	if err != nil {
-		return ListChangesResult{}, fmt.Errorf("read changes: %w", err)
+		return nil, "", fmt.Errorf("read changes: %w", err)
 	}
-	type change struct {
-		id     uuid.UUID
-		commit int64
-		x      int64
-	}
-	found, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (change, error) {
-		var c change
+	found, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (windowChange, error) {
+		var c windowChange
 		return c, r.Scan(&c.id, &c.commit, &c.x)
 	})
 	if err != nil {
-		return ListChangesResult{}, fmt.Errorf("read changes: %w", err)
+		return nil, "", fmt.Errorf("read changes: %w", err)
 	}
 	next := changesToken{Key: key, Lo: hi}
 	if len(found) > limit {
@@ -141,34 +225,7 @@ func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (List
 		last := found[len(found)-1]
 		next = changesToken{Key: key, Lo: t.Lo, Hi: hi, AfterXid: uint64(last.x), AfterID: last.id}
 	}
-	var out []Change
-	var read []*uuid.UUID
-	for _, c := range found {
-		// Visibility, the agent session's scopes, then Project: the one
-		// door out. An Item the caller cannot read is not there.
-		it, policyScope, err := k.visibleItem(ctx, p, c.id)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return ListChangesResult{}, err
-		}
-		ty, err := k.loadType(ctx, k.pool, it.TypeID, it.TypeVersion)
-		if err != nil {
-			return ListChangesResult{}, err
-		}
-		it, ok := policy.Project(p, []uuid.UUID{*it.ScopeID}, it, ty)
-		if !ok {
-			continue
-		}
-		out = append(out, Change{Item: it, CommitSeq: c.commit})
-		read = append(read, policyScope)
-	}
-	// An agent's read is recorded for the write rule, as for any read.
-	if err := recordReads(ctx, k.pool, p, read); err != nil {
-		return ListChangesResult{}, err
-	}
-	return ListChangesResult{Changes: out, Next: next.encode()}, nil
+	return found, next.encode(), nil
 }
 
 // decodeChanges reads a cursor and checks it is this caller's.

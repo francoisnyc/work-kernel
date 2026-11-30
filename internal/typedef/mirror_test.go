@@ -4,12 +4,15 @@
 //
 //   - mirror.by: an agent:<id> or a service:<id> (INVALID_VALUE), required
 //     (REQUIRED).
-//   - mirror.state: true in this phase; mirror.owns: the word all in this
-//     phase (INVALID_VALUE; a list is WRONG_SHAPE until Phase M); owns is
-//     required (REQUIRED).
+//   - mirror.state: true (the source sets the state) or, from Phase M,
+//     false (the Type's); the key is required (INVALID_VALUE without it).
+//     mirror.owns: the word all or, from Phase M, a list of field IDs;
+//     another word is INVALID_VALUE; owns is required (REQUIRED). The
+//     Phase M forms and their checks: mixed_test.go.
 //   - With state: true, nothing moves it but its source (CONFLICT): no
-//     transitions, no timer, no at, no acting timers, no hooks, no frozen
-//     fields, no claim, no requester_only, no migrate block.
+//     transitions, no timer, no at, no acting timers, no frozen fields,
+//     no claim, no requester_only. With either state: no hooks, no
+//     migrate block.
 //   - With owns: all, no one else writes it (CONFLICT): no field
 //     writable_by anyone, no accepts_reactions; and no invariant at all
 //     (READ_NOT_ALLOWED): the source is the truth, and refusing its write
@@ -123,9 +126,7 @@ var mirrorRefusals = []struct {
 	{"a writer with no ID", tmOrder + "mirror: {by: 'agent:', state: true, owns: all}\n", typedef.CodeInvalidValue, "mirror.by"},
 	{"a writer that is no principal", tmOrder + "mirror: {by: assistant, state: true, owns: all}\n", typedef.CodeInvalidValue, "mirror.by"},
 	{"no writer", tmOrder + "mirror: {state: true, owns: all}\n", typedef.CodeRequired, "mirror.by"},
-	{"the state not the source's", tmOrder + "mirror: {by: agent:assistant, state: false, owns: all}\n", typedef.CodeInvalidValue, "mirror.state"},
 	{"no state key", tmOrder + "mirror: {by: agent:assistant, owns: all}\n", typedef.CodeInvalidValue, "mirror.state"},
-	{"owns a list (Phase M)", tmOrder + "mirror: {by: agent:assistant, state: true, owns: [f_ref]}\n", typedef.CodeWrongShape, "mirror.owns"},
 	{"owns another word", tmOrder + "mirror: {by: agent:assistant, state: true, owns: everything}\n", typedef.CodeInvalidValue, "mirror.owns"},
 	{"owns nothing said", tmOrder + "mirror: {by: agent:assistant, state: true}\n", typedef.CodeRequired, "mirror.owns"},
 
@@ -178,6 +179,22 @@ func TestMirror_LoadChecks_FailClosed(t *testing.T) {
 				}
 			}
 			t.Errorf("want %s at %s; got %v", c.code, c.path, ps)
+		})
+	}
+}
+
+// mirrorLoads: forms Phase B refused that Phase M opens; each loads.
+var mirrorLoads = []struct{ name, src string }{
+	{"the state not the source's", tmOrder + "mirror: {by: agent:assistant, state: false, owns: all}\n"},
+	{"owns a list (Phase M)", tmOrder + "mirror: {by: agent:assistant, state: true, owns: [f_ref]}\n"},
+}
+
+func TestMirror_PhaseMForms_Load(t *testing.T) {
+	for _, c := range mirrorLoads {
+		t.Run(c.name, func(t *testing.T) {
+			if _, err := typedef.Parse([]byte(c.src)); err != nil {
+				t.Errorf("want it to load; got %v", err)
+			}
 		})
 	}
 }

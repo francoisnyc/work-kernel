@@ -55,7 +55,7 @@ func typeOut(ns string, t *typedef.Type) *kernelv1.Type {
 		InitialState: t.InitialState, Summary: t.Summary, Label: t.Label, Help: t.Help,
 	}
 	if m := t.Mirror; m != nil {
-		out.Mirror = &kernelv1.TypeMirror{By: m.By, State: m.State, OwnsAll: m.OwnsAll()}
+		out.Mirror = &kernelv1.TypeMirror{By: m.By, State: m.State, OwnsAll: m.OwnsAll(), Owns: slices.Clone(m.Owns)}
 	}
 	for _, f := range t.Fields {
 		out.Fields = append(out.Fields, &kernelv1.Field{

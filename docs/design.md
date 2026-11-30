@@ -7104,7 +7104,9 @@ of 2026-11-29 and the owner's decisions. A workflow on another system owns
 the whole Item; the kernel holds a copy and builds on it. The first writer
 is the owner's assistant, which orchestrates with Temporal and runs as its
 user, on the user's machine. Phase M (mixed: the workflow owns some
-fields, people the rest) comes next, on the same pieces.
+fields, people the rest) is built on the same pieces: "Items mirrored
+from a workflow, mixed, as built (Phase M)" below, which says where this
+section no longer holds.
 
 **Who writes: an agent acting for the Item's user, by the token exchange.**
 A shared credential on every user's machine would let anyone write as the
@@ -7123,8 +7125,9 @@ service, for everyone. So:
   session. With the `Pli-Agent-Session` header too it is
   `INVALID_ARGUMENT` naming the header (in metadata and as a field
   violation); a token never minted is `UNAUTHENTICATED`.
-- **Such a session reads, and writes by `MirrorItem` only.** Every other
-  write is `NOT_ALLOWED` (`checkWritePower`). Its reads stay within its
+- **Such a session reads, and writes by `MirrorItem` only** (and, from
+  Phase M, makes its mirror moves). Every other write is `NOT_ALLOWED`
+  (`checkWritePower`). Its reads stay within its
   scopes, and its reads of narrowing scopes are recorded, as for any agent
   session.
 - The agent's own token still starts sessions (`started_by = 'agent'`)
@@ -7138,8 +7141,8 @@ failing closed, with existing codes:
 | Check | Code |
 | --- | --- |
 | `by` is `agent:<id>` or `service:<id>`; required | `INVALID_VALUE`, `REQUIRED` |
-| `state: true` (the state is the source's; a Type's own state comes later) | `INVALID_VALUE` |
-| `owns: all`, the one form in Phase B; a list is `WRONG_SHAPE` until Phase M | `INVALID_VALUE`, `WRONG_SHAPE`, `REQUIRED` |
+| `state: true` (the state is the source's; Phase M adds `false`, the Type's) | `INVALID_VALUE` |
+| `owns: all`, the one form in Phase B (Phase M adds a list) | `INVALID_VALUE`, `REQUIRED` |
 | no transitions, `timer`, `at`, `acting`, hooks, `frozen`, `claim`, `requester_only` or `migrate` block | `CONFLICT` |
 | no field `writable_by` anyone, no `accepts_reactions` | `CONFLICT` |
 | no invariant at all: the source is the truth, and refusing its write would only make the copy drift | `READ_NOT_ALLOWED` |
@@ -7152,7 +7155,7 @@ load (no transition of the mirrored Type enters the state, and it may not
 consent). **A set reaction aimed at a container is judged only when it
 runs**: at load the container's Type is not known. It is then refused,
 since a mirrored Item consents to nothing. `pli check` reads no lifecycle
-on a mirrored Type: its source sets every state. The reading leaves the
+on a mirrored Type whose source sets every state (`state: true`). The reading leaves the
 `mirror` keys out for now (its sentence needs a new part, and the part a
 witness: Later).
 
@@ -7204,11 +7207,13 @@ retry it.
 `UpdateItem` (fields, readers, a move), `TransitionItem` and `MigrateItem`
 are `NOT_ALLOWED`, for anyone, its writer included. The kernel's own
 field-less records still land on it (`reaction_applied` when its own
-reaction runs).
+reaction runs). (This holds for `owns: all` with `state: true`; Phase M
+opens the fields a list does not own, and moves where the state is the
+Type's.)
 
 **On every read**: `Item.mirror {writer, external_id, source_seq}`,
 through `policy.Project` (a customer's projection leaves it out);
-`Type.mirror {by, state, owns_all}`; `ItemEvent.source_seq` and the
+`Type.mirror {by, state, owns_all}` (Phase M: and `owns`); `ItemEvent.source_seq` and the
 `MIRRORED` kind; `ItemFilter.external_id` (equality). **A mirrored state
 counts wherever a transition does**: every query that finds an Item's
 latest state entry uses `lifecycle.EntrySQL`, and the relay and the
@@ -7250,7 +7255,128 @@ distinct); `agent_sessions.started_by` (default `agent`) and
 **Later** (`docs/journal.md`): `pli item mirror` and a scenario scene;
 the reading's sentence for a mirror (a new part and its witness);
 migrating a mirrored Item; `service:<id>`; words for people on
-order_case; Phase M.
+order_case. (Phase M: built, below.)
+
+## Items mirrored from a workflow, mixed, as built (Phase M) (2026-11-30)
+
+The plan's Phase M (`docs/plans/mirror-from-a-workflow.md`), with the
+owner's amendment: the workflow's writer is an agent acting for its user,
+not a service. The target is **mixed**: the workflow owns the process (its
+fields, and its steps), people own the human part in the kernel (who
+decides, under which rules), and each field has one owner.
+`types/order_review.v1.yaml` is the repository's case: the assistant keeps
+an order's record and moves it; an approver reviews it above a limit.
+
+**The Type format.** `mirror.owns` takes the word `all` or a list of field
+IDs; `mirror.state` is `true` (the source sets the state, as in Phase B)
+or `false` (the state is the Type's); a move's `allowed: [mirror]` names
+it as the mirror's own.
+
+```yaml
+mirror:
+  by: agent:assistant
+  state: false
+  owns: [f_reference, f_total, f_carrier]
+transitions:
+  - {from: received, to: review, allowed: [mirror]}
+  - {from: review, to: picking, allowed: ['role:approver'], except: [creator]}
+```
+
+**One owner per field: the load checks** (`checkMirror`, failing closed,
+existing codes):
+
+| Check | Code |
+| --- | --- |
+| `owns` is a non-empty list of declared fields, each once | `REQUIRED`, `UNKNOWN_FIELD`, `DUPLICATE` |
+| An owned field has no other writer: no `writable_by`, not `frozen`, not a `claim`, not `requester_only`, not in a consent (`accepts_reactions` fields or sets), not in a move's `clears`, `required` or `sets`, not set by an acting timer | `CONFLICT` |
+| No invariant reads an owned field (with `owns: all`, no invariant at all) | `READ_NOT_ALLOWED` |
+| `allowed: mirror` only on a mirrored Type whose state is its own | `INVALID_VALUE` |
+| `mirror` stands alone in `allowed` | `CONFLICT` |
+| With `state: true`: no transitions, timers or claims, as in Phase B; a people's field may be frozen | `CONFLICT` |
+| Whoever owns the state: no hooks, no `migrate` block (later) | `CONFLICT` |
+
+An invariant cannot read `state` at all, so "no invariant over the
+source's state" needs no check of its own. Timers are allowed where the
+state is the Type's: they are the kernel's own moves (`order_review`'s
+review expires after three days).
+
+**`MirrorItem` with a list** (`lifecycle.Mirror` decides): the order
+first, then the record may hold only owned fields (`NotOwnedError`:
+`INVALID_ARGUMENT` at `fields.<id>`, nothing written). Where the state is
+the Type's, the record sends none (`ErrMirrorStateIsTheTypes`:
+`INVALID_ARGUMENT` at `state`); a create lands in the initial state, and a
+later write keeps the state the Item is in. The replace clears only the
+owned fields the record leaves out; the people's fields are kept on the
+row as they are.
+
+**The state is the Type's: the mirror's moves.** `policy.MayTransition`:
+a move whose `allowed` is `mirror` is the mirror's alone
+(`policy.IsMirror`: the Type's `mirror.by`, which created the Item, acting
+for the user the Item is bound to), and the mirror makes no other move
+(`ItemFacts.Mirror`). The item service (`admitMove`) admits the mirror's
+move only in a session the user's own credential started
+(`checkMirrorWriter`): the exchanged session's one new power, on its own
+user's Items only. A mirror move carries no patch (the record is
+MirrorItem's), and a people's move it asks for is `NOT_ALLOWED` before
+what the move requires is judged. People move under the Type's rules as
+anywhere: `except: [creator]` refuses the person the order is for, and
+their assistant. A move the Item no longer has (a person decided first) is
+refused by lifecycle and writes nothing. A mirror move is no person's
+waiting work (`policy.NamedEntries`).
+
+**The other doors.** `UpdateItem` of a field a list owns is
+`FIELD_NOT_WRITABLE`; of a field it does not own, the Type's rules decide.
+With `owns: all`, every field is owned, so `UpdateItem` is `NOT_ALLOWED`
+as in Phase B; readers and placement stay closed; the mirror's writer
+updates nothing. A move's patch naming an owned field is
+`FIELD_NOT_WRITABLE`. A mirror write changes the etag (Phase B's rule): an
+approval sent with an etag read before the workflow changed a total is
+`STALE`.
+
+**Events out: the workflow hears a person decide by asking.** The
+workflow runs on the user's machine, which the kernel can neither reach
+nor authenticate to, so the kernel pushes nothing; its outbound path is
+`ListChanges`' answer, through `policy.Project` as before.
+
+- `ListChangesRequest.mine` (4): only the Items the caller created (this
+  agent, acting for this user): its mirrored Items, the questions it
+  asked.
+- `skip_own` (5): an Item whose changes in the window are all the
+  caller's own is left out; the kernel's own changes (a timer, a reaction)
+  are not the caller's. The `commit_seq` answered is then that of the
+  latest change by someone else.
+- `wait_seconds` (6), 0 to 30 (`INVALID_ARGUMENT` above): when nothing
+  changed, the call asks again every 500 ms on the server until something
+  does or the wait is over. Never on a call from now.
+- No new RPC, no migration. A change is the whole Item as it is now, not
+  each event.
+
+**The workflow's side** (`examples/mirror/follow.go`, a sample, not kernel
+code). A follower workflow per user polls `ListChanges(mine, skip_own,
+wait 25)` from the cursor it keeps in its state, and signals the workflow
+that follows each mirrored Item (`order:<external_id>`, a convention: the
+kernel stores no subscriber) with `{item, commit_seq, state}`, opaque IDs
+only. It moves the cursor on only once every signal is sent, and carries
+it across Continue-As-New: delivery is at least once. A signal to a
+workflow that has finished is dropped; any other failure fails the run
+before the cursor moves. The review workflow mirrors the order, moves it
+to review above its limit, and waits: for one Item, `commit_seq` grows
+with every write (the row lock orders them), so a signal not newer than
+the last one heard is ignored. Approved (`picking`), it ships; rejected
+or expired, it stops. One counter numbers every write, mirror or move,
+for its `request_id`. Its tests run under Temporal's `testsuite`.
+
+**`pli check`** reads the lifecycle of a mirrored Type whose state is its
+own, the mirror a mover acting for the requester.
+
+**Later** (`docs/journal.md`): an approval going stale when the workflow
+changes an owned value after a person read it (the etag protects a screen
+that sends it; no rule makes the approval stale); the reading's words for
+a mirror move (it reads `mirror` as a principal today); `pli item mirror`
+and a scenario scene; hooks on a Type whose state is its own; and free
+text such as `f_reason` reaches the other system's Temporal history when
+the workflow reads the Item: outside the kernel's rule on event payloads,
+for that system to know.
 
 ## Words everywhere, as built (2026-11-30)
 

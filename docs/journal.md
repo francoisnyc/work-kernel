@@ -6,6 +6,22 @@ One entry per session, newest at the bottom.
 
 Ideas noted during the spike, not built yet.
 
+- **Items mirrored from a workflow, Phase M's Later items** (design.md, "Items mirrored from a workflow, mixed, as
+  built (Phase M)"):
+  - **An approval going stale when an owned value changes.** The workflow may change `f_total` after an approver read
+    it; the etag refuses an approval sent with the old one, but no rule makes the approval itself stale (an owned
+    field cannot be frozen: refusing the source's write only makes the copy drift).
+  - **The reading's words for a mirror move.** It reads `allowed: [mirror]` as a principal named `mirror` today; it
+    wants "the assistant, for the person it works for" (with the mirror block's sentence, above).
+  - **`pli item mirror` and a scenario scene**, now with the review: the assistant's moves and an approver's.
+  - **Hooks on a Type whose state is its own.** Refused at load for every mirrored Type; one that writes only people's
+    fields could be allowed.
+  - **Free text reaches the other system's Temporal history.** A workflow that reads the Item after a signal (an
+    approver's `f_reason`) keeps it in its own history: outside the kernel's rule on event payloads, for that system
+    to know. The sample's signals carry opaque IDs and a state name only.
+  - **A push to a reachable subscriber.** Events out are a pull today (the user's machine cannot be reached); a
+    server-side client could take signals pushed through the relay.
+
 - **Items mirrored from a workflow, Phase B's Later items** (design.md, "Items mirrored from a workflow, as built"):
   - **`pli item mirror` and a scenario scene.** MirrorItem and ListChanges have Go and API tests only; scenario.sh
     does not show the assistant's path, nor the exchange from the CLI.
@@ -5533,3 +5549,34 @@ one; role holders are not named in a queue warning (the kernel does not know the
 
 **Open:** CI's result, in the PR. **Next session:** the owner's local migration (commands in the PR), then what the
 owner chooses.
+
+## 2026-11-30 — Items mirrored from a workflow, Phase M: mixed (Phases A to D)
+
+**Built:** `mirror.owns` as a list, `mirror.state: false` (the Type's), `allowed: [mirror]`; the load checks giving each
+field one owner; `lifecycle.Mirror` on owned lists and the Type's own state; MirrorItem refusing unowned fields and a
+state where the Type owns it, keeping people's fields; the mirror's moves (`policy.IsMirror`, `admitMove`: the
+exchanged session's one new power, on its own user's Items); UpdateItem `FIELD_NOT_WRITABLE` on owned fields;
+`ListChanges` `mine`, `skip_own` and `wait_seconds`; `Type.mirror.owns`; `pli check` reading a `state: false` Type;
+`order_review@1`; the sample's follower and review workflows. No migration, no new RPC. CLAUDE.md's mirror line;
+design.md, "Items mirrored from a workflow, mixed, as built (Phase M)".
+
+**Decided (the owner, through the coordinator):** at Phase A, the state is the Type's (T), with `state: true` and a
+list also legal; events out as a pull; the proto, the load checks, the CLAUDE.md line and the recommendations. At
+the tests gate: the tests as pushed (through 17c3793, with the coordinator's bafd8a8), a signal carrying
+`commit_seq` (Item has no `item_seq`), and order_review@1 without a claim.
+
+**Tests:** new at Phase B as in the PR. Changed with the owner's OK, by the coordinator: mirror_test.go (the header;
+lines 126 and 128 now load), parse_dir, types_test, cmd/pli (86 → 87). None changed since.
+
+**Surprises:**
+- `owns` as a struct broke two reflection tests over the Type format; a named string slice, "all" kept beside it, did
+  not.
+- `TestEveryExportedReadCallsProject` reads the source: the wait's refactor moved `policy.Project` into a helper, and
+  it had to come back into `ListChanges` itself.
+- `pli check` saw every state unreachable until the mirror was a mover of its own (the Type's writer, acting for the
+  requester).
+- An invariant cannot read `state`, so one load check of the plan had nothing to check.
+- The classifier refused a scripted edit of the proto; the Edit tool did it. Docker stopped once; restarted by hand.
+
+**Open:** CI's result, in the PR; words everywhere's Type versions on merge (the Type counts). **Next session:** what
+the owner chooses.
