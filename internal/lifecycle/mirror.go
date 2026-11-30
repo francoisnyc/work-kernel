@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/francoisnyc/work-kernel/internal/typedef"
 )
@@ -73,7 +74,35 @@ type MirrorDecision struct {
 // applied is MirrorSuperseded, whatever else the record says. Then the
 // state must be one the Type declares (ErrMirrorState).
 func Mirror(t *typedef.Type, in MirrorInput) (MirrorDecision, error) {
-	return MirrorDecision{}, errors.New("lifecycle: Mirror is not built yet (Phase B: tests first)")
+	if !t.Mirrored() {
+		return MirrorDecision{}, ErrNotMirrored
+	}
+	if in.SourceSeq < 1 {
+		return MirrorDecision{}, ErrSourceSeq
+	}
+	if !in.Creating && in.SourceSeq <= in.LastSourceSeq {
+		return MirrorDecision{Outcome: MirrorSuperseded}, nil
+	}
+	st, ok := t.State(in.State)
+	if !ok || in.State == "" {
+		return MirrorDecision{}, ErrMirrorState
+	}
+	d := MirrorDecision{Outcome: MirrorApplied, State: st.ID, Category: st.Category}
+	switch {
+	case in.Creating:
+		d.Entered = true
+	case in.State != in.Current:
+		d.Entered, d.From = true, in.Current
+	}
+	// The mirror owns every field (owns: all, the one form in Phase B):
+	// what the Item holds and the record leaves out is cleared.
+	for _, f := range in.Have {
+		if !slices.Contains(in.Sent, f) {
+			d.Clears = append(d.Clears, f)
+		}
+	}
+	slices.Sort(d.Clears)
+	return d, nil
 }
 
 // EntersState reports whether an event puts its Item in a state, and
@@ -82,5 +111,26 @@ func Mirror(t *typedef.Type, in MirrorInput) (MirrorDecision, error) {
 // Every reader of "the event that entered the state" asks it, so a
 // mirrored state counts wherever a transition does.
 func EntersState(op string, payload map[string]any) (state string, ok bool) {
-	return "", false
+	key := ""
+	switch op {
+	case "create":
+		key = "state"
+	case "transition", OpMirrored:
+		key = "to"
+	default:
+		return "", false
+	}
+	s, ok := payload[key].(string)
+	if !ok || s == "" {
+		return "", false
+	}
+	return s, true
+}
+
+// EntrySQL is the SQL condition "this event (alias e) entered its Item's
+// state", the same rule as EntersState: a create, a transition, or a
+// mirrored event whose payload has to. The queries that look for an
+// Item's latest entry use it, in place of op in ('create', 'transition').
+func EntrySQL(e string) string {
+	return "(" + e + ".op in ('create', 'transition') or (" + e + ".op = '" + OpMirrored + "' and " + e + ".payload ? 'to'))"
 }
