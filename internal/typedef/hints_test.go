@@ -172,6 +172,9 @@ transitions:
 		"fulfilment_task@2": {`"label"`, `"primary"`},
 		"leave_balance@2":   {`"label"`, `"primary"`, `"summary"`},
 		"access_request@5":  {`"label"`, `"primary"`, `"summary"`, `"due"`},
+		// Ask a person: question@1 and action_approval@1.
+		"question@1":        {`"label"`, `"primary"`, `"summary"`},
+		"action_approval@1": {`"label"`, `"primary"`, `"summary"`},
 	}
 	seen := 0
 	for _, ty := range append([]*typedef.Type{bare}, types...) {

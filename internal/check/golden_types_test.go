@@ -22,6 +22,7 @@ const (
 	whyEquipment      = "intended: the desk agent who took the request fulfils or declines it, a person or an agent holding desk_agent"
 	whyFulfilment     = "intended: a desk agent completes the task; one who also asked for the access may complete their own (the Type does not forbid it)"
 	whyLeaveBalance   = "intended: holders of hr_admin close a balance, their own included"
+	whyQuestion       = "intended: an agent may ask the person it works for; only the person f_to names answers, and must give the answer in the move"
 )
 
 type explained struct {
@@ -108,6 +109,7 @@ var typesFindings = []explained{
 	{"leave_balance", 1, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[0]", "role:hr_admin"}, whyLeaveBalance},
 	{"leave_balance", 2, key{check.CodeAgentDecides, check.SeverityWarning, "transitions[0]", "role:hr_admin"}, whyLeaveBalance},
 	{"leave_balance", 2, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[0]", "role:hr_admin"}, whyLeaveBalance},
+	{"question", 1, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[0]", "field:f_to"}, whyQuestion},
 	{"access_request", 1, key{check.CodeColleagueEditsDraft, check.SeverityWarning, "states[0]", "scope:readers"}, whyDraft},
 	{"access_request", 2, key{check.CodeColleagueEditsDraft, check.SeverityWarning, "states[0]", "scope:readers"}, whyDraft},
 	{"vacation_request", 1, key{check.CodeColleagueEditsDraft, check.SeverityWarning, "states[0]", "scope:readers"}, whyDraft},

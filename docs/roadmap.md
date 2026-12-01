@@ -351,8 +351,9 @@ attack that found it as its test:
       - **PR 1b, the Types and the button. Built** (`docs/design.md`,
         "Words for people, as built", its 1b part): `approval@2`,
         `access_request@2`, `equipment_request@2` and `incident@7` with
-        labels (so "Ask a person" took `approval@3`, and since the
-        Inbox's look, `approval@4`); the existing
+        labels (so "Ask a person" took `approval@3`, then
+        `approval@4`, and in the end a Type of its own,
+        `action_approval@1`); the existing
         transition button reads its label; a journey and a scenario step.
       - **PR 2a, claimed rows and withheld moves. Built** (`docs/design.md`,
         "Claimed rows and withheld moves, as built (Inbox PR 2a)"): a
@@ -382,7 +383,7 @@ attack that found it as its test:
         across pages, role labels, only the claimant releases, an agent
         working for someone on a claimed row, agents' display names. The
         new answers ("Not yet", a refusal reason, the approver's own
-        values) come with "Ask a person" (`question@1`, `approval@4`).
+        values) come with "Ask a person" (`question@1`, `action_approval@1`).
       - **The look. Built** (`docs/design.md`, "The Inbox, the look, as
         built"; brief `docs/plans/inbox-the-look.md`): the mockup's
         styling, words that read ("Approver: you"), dates in words, the
@@ -594,7 +595,7 @@ workflow, mixed, as built"). Later: stale approvals when an owned value
 changes, the reading's words for mirror moves, `pli item mirror` and a
 scenario scene, hooks where the state is the Type's.
 
-### Ask a person: one brick behind every agent's pause (proposed)
+### Ask a person: one brick behind every agent's pause (step 1 built)
 
 Every agent framework now has a way to pause for a person: Google ADK's
 long-running tools and tool confirmation, Pydantic AI's deferred tools
@@ -618,10 +619,26 @@ question or approval):
   fields (amount, target, action), not only in the agent's prose, and the
   agent's text is shown as the agent's. `approval@1` exists, but as the
   child approval of a request (a kernel-written title, the approver, a
-  delegate); it has no such fields, so this is a new version of it
-  (`approval@4`: `approval@2` is the Inbox for people's labels, `approval@3`
-  the Inbox look's Type label) or a Type
-  of its own.
+  delegate); it has no such fields, so this is a Type of its own,
+  `action_approval@1` (the owner's answer, 2026-11-30): a new `approval`
+  version would also govern every access request's approvals, and
+  access_request@1 to @5's `close_on_*` reactions move an approval of any
+  version into `canceled`.
+
+**Step 1 built (2026-11-30)** (design.md, "Ask a person, step 1, as
+built"): the two Types, `question@1` and `action_approval@1`, the Inbox's
+new answers ("Not yet", "Refuse" with a reason, the approver's own
+target and amount) and an agent that asks and waits through what exists
+(a server-run session, `CreateItem`, `ListChanges` with `mine`,
+`skip_own` and a wait). No kernel change but the form's field labels and
+`pli check`'s witness runs. Timers only expire. **The split, agreed at
+its Phase A:** 2. the Temporal adapter and a Go client with replay-safe
+keys; 3. the MCP server, which needs the exchanged session (an assistant
+on the user's machine) to ask; 4. a `service:` principal per
+orchestrator and named principals in the Type format; then Later
+(escalation timers after the effect re-check's follow-up, `find_answer`,
+`pli approve`, cards, the action hook that carries out the approved
+values).
 
 **Two ways in:**
 

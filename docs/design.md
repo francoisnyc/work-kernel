@@ -6549,8 +6549,8 @@ Later, not decided: overdue across pages (a server filter on a state's
 `due`), role labels, only the claimant releases, an agent working for
 someone on a claimed row, agents' display names. The new answers ("Not
 yet", a refusal reason, the approver's own values) come with "Ask a
-person" (`question@1`, `approval@4`: `approval@3` is the Inbox's look,
-the Type's own label).
+person" (`question@1`, and `action_approval@1`, a Type of its own: see
+"The Inbox, the look, as built").
 
 ## pli check, as built (PR 1) (2026-11-28)
 
@@ -6842,7 +6842,12 @@ labels are).
 before with its label, its start block keeping the older versions open
 (`access_request@4`: 1 to 3; `equipment_request@3`: 1 and 2;
 `incident@9`: all; `approval@3` has none, as `approval@2`: only a
-reaction creates an approval). "Ask a person" now takes `approval@4`.
+reaction creates an approval). "Ask a person" takes not `approval@4` but a Type of its own,
+`action_approval@1` (the owner's answer at its Phase A, 2026-11-30). With an
+`approval@4` of another shape, `types/` does not load: access_request@1 to @5's
+`close_on_*` reactions move an approval of any version into `canceled`
+(UNKNOWN_STATE, 15 times), and the latest version's start block and placement
+would also govern every access request's approvals.
 
 **A Type by its label on the screen.** The label of the Item's version;
 when it has none, the label of the newest version of the same Type ID
@@ -7452,6 +7457,96 @@ private Artifact.
 **Kernel changes:** `policy.WaitsOnWhom`; the migrate's dry run filling
 the two lists; the two proto fields; pli's warnings; the web's names. No
 schema change, no new dependency, no lifecycle change.
+
+## Ask a person, step 1, as built (2026-11-30)
+
+The roadmap's "Ask a person", its first step: an agent asks a person a
+question, or for an approval of a step it would take, and waits; a person
+answers in the Inbox under the Type's rules. Two Types and what the
+kernel already had: no kernel, API, schema or Type-format change. The
+owner's answers at Phase A (through the coordinator): the split below, the
+Types as drafted, a Type of its own for the approval, timers that only
+expire, and a server-run agent only.
+
+**`question@1`** (label "Question"). The agent writes `f_question`,
+`f_context`, `f_choices` (up to 10 strings), `f_recommended` and `f_to`
+(whom it asks), all `[people, agents]`. `f_answer` has no `writable_by`:
+people only. `asked` (waiting; a 72 h timer to `expired`), `answered`
+(done; every field frozen), `expired`, `withdrawn`. Answer: `asked ->
+answered`, `allowed: ['field:f_to']`, `required` and `given: [f_answer]`,
+primary. Withdraw: `allowed: [creator]` (the agent, or the person it works
+for). Only `system:timer` expires it. Invariants: a question, someone
+asked, and `f_answer == null || f_choices == null || f_answer in
+f_choices`. `summary: [f_to, f_recommended]`.
+
+**`action_approval@1`** (label "Approval"). The agent proposes `f_action`,
+`f_target`, `f_amount` (an int, required: 0 when there is none) and
+`f_why`. The approver's fields, people only: `f_approved_target`,
+`f_approved_amount`, `f_note`, `f_reason`. `pending` (waiting; 24 h to
+`expired`, which means no), `approved` and `refused` (every field frozen),
+`expired`, `withdrawn`. Every decision is `role:approver` with `except:
+[creator]` (never the person the agent works for):
+
+| Move | Gives, in the move |
+| --- | --- |
+| Approve, `pending -> approved`, primary | `f_approved_target`, `f_approved_amount` |
+| Not yet, `pending -> pending` | `f_note` |
+| Refuse, `pending -> refused` | `f_reason` |
+
+The action uses the approved values, never the proposal: approving a
+proposed 5000 as 500 approves 500. The proposal is not frozen while the
+approval waits (after "Not yet" the agent may revise it). "Not yet" enters
+`pending` again, so the day's expiry starts over. A Type of its own, not
+`approval@4`: access_request@1 to @5's `close_on_*` reactions move an
+approval of any version into `canceled`, so an `approval@4` of another
+shape does not load, and the latest version's start block and placement
+would govern every access request's approvals.
+
+**People only decide, by the given fields.** `allowed` has no "people"
+entry; instead every decision gives a field closed to agents, so an agent
+is refused `FIELD_NOT_WRITABLE` even when it holds `approver`, and `pli
+check` finds no AGENT_DECIDES. A value someone planted does not count: the
+move must give it (`MISSING_FIELDS` otherwise).
+
+**How an agent asks and waits, today.** An agent that runs as a server
+starts a session with its own token (`StartAgentSession`, acting for its
+user, with `create` and `transition:*`); on the stack, triage-bot for ana.
+It asks with `CreateItem`, its `request_id` from its run and pause (a
+replay finds the same Item; the same key with another question is
+`IDEMPOTENCY_KEY_REUSED`); it waits with `ListChanges` (`mine`,
+`skip_own`, `wait_seconds` up to 30), whose answers are the Items as the
+agent may see them now (`policy.Project`); it reads the answer or the
+approved values there or with `GetItem`. Its own writes do not wake it.
+The token exchange's session (an assistant on the user's machine) writes
+by `MirrorItem` only, so it cannot ask yet: the MCP step decides.
+
+**The Inbox.** Nothing new on the screen but one word change: a question
+reads "Asked: you", an approval waits in the approvers' tab; both are
+marked "Agent request · for {person}", and the panel shows the agent's
+fields under "What the agent wrote", as plain text. Approve is the main
+move; "Not yet" and "Refuse" are under "⋯". **The form a move asks its
+required fields in now labels each input by the field's label** (its ID
+when it has none: `FieldInput`'s `byLabel`, used by `TransitionPanel`);
+the item page's form keeps IDs. The approver types the approved values
+(no prefill from the proposal).
+
+**`pli check`'s witness runs give what a move must give.** A move's patch
+in a witness run now holds every `given` field, even one an earlier step
+wrote (question@1's invariant reads `f_answer`, so the create writes it):
+before, the run was refused `MISSING_FIELDS` and the finding read false.
+
+**Tests:** item service 26 (`ask_test.go`), workflow 4 (the timers under
+the testsuite, "Not yet" restarting the day), API 4, web 8 (fixtures read
+from the Type files), e2e 2 (`inbox-ask.spec.ts`). Seven existing tests
+gained the two Types (counts, version and label lists, hints, and
+question@1's REQUESTER_DECIDES explained as intended).
+
+**Later** (`docs/journal.md`): the split's next steps (the Temporal
+adapter and Go client; the MCP server and the exchanged session; a
+`service:` principal); `pli check` and a frozen first state; "only the
+asked person writes the answer"; `allowed` naming people only; `mine`
+across runs of one agent; `Transition.given` in `GetType`; choices as
+buttons; escalation timers.
 
 ## Out of scope for the spike
 

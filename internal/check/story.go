@@ -322,7 +322,10 @@ func (c *typeCheck) story(f Finding, cd cand) string {
 			}
 			var vals []string
 			for i, fd := range c.ty.Fields {
-				if s.written[fd.ID] || !(slices.Contains(tr.Required, fd.ID) || slices.Contains(tr.Given, fd.ID)) {
+				// A field the move must give is in its patch even when an
+				// earlier step wrote it: only the move's own patch gives it.
+				given := slices.Contains(tr.Given, fd.ID)
+				if (s.written[fd.ID] && !given) || !(slices.Contains(tr.Required, fd.ID) || given) {
 					continue
 				}
 				if !c.mayWrite(a.before, fd, mw, facts) {
