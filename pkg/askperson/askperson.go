@@ -312,3 +312,15 @@ func (c *Client) Withdraw(ctx context.Context, requestID, item string) error {
 	}
 	return err
 }
+
+// Changes is one ListChanges call for the follower: the Items this agent
+// created for its user that someone else changed after the cursor (empty:
+// from now), waiting up to waitSeconds (at most 30) for one.
+func (c *Client) Changes(ctx context.Context, after string, waitSeconds int32) (*kernelv1.ListChangesResponse, error) {
+	res, err := c.Kernel.ListChanges(ctx, connect.NewRequest(&kernelv1.ListChangesRequest{
+		Parent: c.Parent, After: after, Mine: true, SkipOwn: true, WaitSeconds: waitSeconds}))
+	if err != nil {
+		return nil, kernelError(err)
+	}
+	return res.Msg, nil
+}
