@@ -128,7 +128,7 @@ func (k *Service) ListEvents(ctx context.Context, req ListEventsRequest) (ListEv
 		return ListEventsResult{}, err
 	}
 	key := requestKey("events", req.Principal, req.ItemID)
-	after, err := decodeToken(req.PageToken, key)
+	after, err := decodeToken(req.PageToken, key, legacyRequestKey("events", req.Principal, req.ItemID))
 	if err != nil {
 		return ListEventsResult{}, err
 	}

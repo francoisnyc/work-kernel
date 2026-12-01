@@ -146,12 +146,13 @@ func (k *Service) searchQuery(ctx context.Context, req SearchRequest) (itemQuery
 	}
 	// The order is part of what a token is bound to: a token of one order
 	// names a place that means nothing in another.
-	key := requestKey("search", req.Principal, struct {
+	params := struct {
 		Query   string
 		Filter  Filter
 		OrderBy *OrderBy
-	}{strings.TrimSpace(req.Query), req.Filter, req.OrderBy})
-	after, err := decodeToken(req.PageToken, key)
+	}{strings.TrimSpace(req.Query), req.Filter, req.OrderBy}
+	key := requestKey("search", req.Principal, params)
+	after, err := decodeToken(req.PageToken, key, legacyRequestKey("search", req.Principal, params))
 	if err != nil {
 		return itemQuery{}, err
 	}

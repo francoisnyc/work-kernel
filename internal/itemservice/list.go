@@ -100,12 +100,13 @@ func (k *Service) listQuery(ctx context.Context, req ListRequest) (itemQuery, er
 	} else if err := checkInSession(ctx, k.pool, req.Principal, nil); err != nil {
 		return itemQuery{}, err
 	}
-	key := requestKey("list", req.Principal, struct {
+	params := struct {
 		Container *uuid.UUID
 		Filter    Filter
 		OrderBy   *OrderBy
-	}{req.ContainerID, req.Filter, req.OrderBy})
-	after, err := decodeToken(req.PageToken, key)
+	}{req.ContainerID, req.Filter, req.OrderBy}
+	key := requestKey("list", req.Principal, params)
+	after, err := decodeToken(req.PageToken, key, legacyRequestKey("list", req.Principal, params))
 	if err != nil {
 		return itemQuery{}, err
 	}

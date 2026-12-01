@@ -183,7 +183,7 @@ func (k *Service) changesOnce(ctx context.Context, req ListChangesRequest, after
 	if after == "" {
 		return nil, changesToken{Key: key, Lo: now}.encode(), nil
 	}
-	t, err := decodeChanges(after, key)
+	t, err := decodeChanges(after, key, legacyRequestKey("changes", p, nil))
 	if err != nil {
 		return nil, "", err
 	}
@@ -228,15 +228,16 @@ func (k *Service) changesOnce(ctx context.Context, req ListChangesRequest, after
 	return found, next.encode(), nil
 }
 
-// decodeChanges reads a cursor and checks it is this caller's.
-func decodeChanges(token, key string) (changesToken, error) {
+// decodeChanges reads a cursor and checks it is this caller's (key, or the
+// legacy key).
+func decodeChanges(token, key, legacy string) (changesToken, error) {
 	bad := &InvalidError{Path: "after", Reason: "not a cursor of this caller"}
 	b, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {
 		return changesToken{}, bad
 	}
 	var t changesToken
-	if err := json.Unmarshal(b, &t); err != nil || t.Key != key || t.Lo == 0 {
+	if err := json.Unmarshal(b, &t); err != nil || (t.Key != key && t.Key != legacy) || t.Lo == 0 {
 		return changesToken{}, bad
 	}
 	return t, nil
