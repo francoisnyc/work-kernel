@@ -463,8 +463,23 @@ func TestFollowWorkflow_AnAskNobodyWaitsOn_IsDropped(t *testing.T) {
 	if err := e.GetWorkflowError(); !errors.As(err, &can) {
 		t.Fatalf("workflow error = %v, want Continue-As-New: a signal to nobody is dropped", err)
 	}
-	if len(*got) != 2 {
-		t.Errorf("signals = %+v, want both tried", *got)
+	if len(f.asked) != 1 || f.asked[0].After != "c0" {
+		t.Errorf("polls = %v, want one, from c0", f.asked)
+	}
+	want := []sent{
+		{"ask:" + itemN(1), askworkflow.Heard{Item: itemN(1), CommitSeq: 3, State: "answered"}},
+		{"ask:" + itemN(2), askworkflow.Heard{Item: itemN(2), CommitSeq: 4, State: "answered"}},
+	}
+	if !slices.Equal(*got, want) {
+		t.Errorf("signals = %+v, want both tried: %+v", *got, want)
+	}
+	// The dropped signal does not hold the cursor back.
+	var next askworkflow.FollowInput
+	if err := converter.GetDefaultDataConverter().FromPayloads(can.Input, &next); err != nil {
+		t.Fatalf("decode the next run's input: %v", err)
+	}
+	if next.After != "c1" {
+		t.Errorf("next run's cursor = %q, want c1: past the dropped signal", next.After)
 	}
 }
 
