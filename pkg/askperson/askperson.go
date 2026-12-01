@@ -34,15 +34,15 @@ package askperson
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	kernelv1 "github.com/francoisnyc/work-kernel/gen/kernel/v1"
 	"github.com/francoisnyc/work-kernel/gen/kernel/v1/kernelv1connect"
 )
-
-// errNotBuilt is what every stub returns until the step is built.
-var errNotBuilt = errors.New("askperson: not built yet")
 
 // AgentSessionHeader carries the agent session's ID on every call (the
 // kernel's api.AgentSessionHeader, spelled out: this package does not
@@ -61,7 +61,14 @@ type Kernel interface {
 // Dial returns a kernel client that calls as an agent: its own token, and
 // the session's ID in the AgentSessionHeader.
 func Dial(hc connect.HTTPClient, baseURL, token, session string, opts ...connect.ClientOption) kernelv1connect.ItemServiceClient {
-	return nil
+	auth := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			req.Header().Set("Authorization", "Bearer "+token)
+			req.Header().Set(AgentSessionHeader, session)
+			return next(ctx, req)
+		}
+	})
+	return kernelv1connect.NewItemServiceClient(hc, baseURL, append([]connect.ClientOption{connect.WithInterceptors(auth)}, opts...)...)
 }
 
 // Question is what an agent asks. To is whom it asks (user:<id>); question@1
@@ -97,6 +104,20 @@ const (
 	TimedOut  Outcome = "timed_out" // the workflow's own timeout withdrew it (askworkflow only)
 )
 
+// outcomes maps the two Types' states to outcomes. Both Types name their
+// states this way; a state not here is still waiting.
+var outcomes = map[string]Outcome{
+	"answered": Answered, "approved": Approved, "refused": Refused,
+	"expired": Expired, "withdrawn": Withdrawn,
+}
+
+func outcomeOf(state string) Outcome {
+	if o, ok := outcomes[state]; ok {
+		return o
+	}
+	return Waiting
+}
+
 // Answer is a question's outcome; Text is set when it was answered.
 type Answer struct {
 	Item    string
@@ -117,10 +138,11 @@ type Decision struct {
 
 // Approved says whether the step may go ahead: only an approval does.
 // Expired, refused and withdrawn are all no.
-func (d Decision) Approved() bool { return false }
+func (d Decision) Approved() bool { return d.Outcome == Approved }
 
 // RefusedError is a kernel refusal: the request is wrong, and asking again
-// will not help. Code is the API's reason (IDEMPOTENCY_KEY_REUSED, ...).
+// will not help. Code is the API's reason (IDEMPOTENCY_KEY_REUSED, ...),
+// or the connect code when the error carries none.
 type RefusedError struct {
 	Code string
 	Err  error
@@ -133,8 +155,32 @@ func (e *RefusedError) Unwrap() error { return e.Err }
 // expired, or was withdrawn): nothing was written.
 var ErrAlreadyDecided = errors.New("askperson: already decided")
 
+// kernelError makes a refusal a *RefusedError and leaves anything else (the
+// network, a timeout, the server down) as it is, for the caller to retry.
+func kernelError(err error) error {
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		return err
+	}
+	switch ce.Code() {
+	case connect.CodeInvalidArgument, connect.CodeNotFound, connect.CodePermissionDenied,
+		connect.CodeFailedPrecondition, connect.CodeAlreadyExists, connect.CodeUnauthenticated:
+	default:
+		return err
+	}
+	code := ce.Code().String()
+	for _, d := range ce.Details() {
+		if v, e := d.Value(); e == nil {
+			if info, ok := v.(*errdetails.ErrorInfo); ok && info.Reason != "" {
+				code = info.Reason
+			}
+		}
+	}
+	return &RefusedError{Code: code, Err: err}
+}
+
 // RequestID is the key of one pause of one run: "<run>:<pause>".
-func RequestID(run, pause string) string { return "" }
+func RequestID(run, pause string) string { return run + ":" + pause }
 
 // Client asks, reads and withdraws, as one agent session.
 type Client struct {
@@ -146,32 +192,123 @@ type Client struct {
 
 // New returns a client for the namespace, asking with question@1 and
 // action_approval@1.
-func New(k Kernel, namespace string) *Client { return &Client{Kernel: k} }
+func New(k Kernel, namespace string) *Client {
+	parent := "namespaces/" + namespace
+	return &Client{Kernel: k, Parent: parent,
+		QuestionType: parent + "/types/question/versions/1",
+		ApprovalType: parent + "/types/action_approval/versions/1"}
+}
 
 // AskQuestion creates the question (or finds the one this key created) and
 // returns its name.
 func (c *Client) AskQuestion(ctx context.Context, requestID string, q Question) (string, error) {
-	return "", errNotBuilt
+	f := map[string]any{"f_question": q.Text, "f_to": q.To}
+	if q.Context != "" {
+		f["f_context"] = q.Context
+	}
+	if len(q.Choices) > 0 {
+		choices := make([]any, len(q.Choices))
+		for i, ch := range q.Choices {
+			choices[i] = ch
+		}
+		f["f_choices"] = choices
+	}
+	if q.Recommended != "" {
+		f["f_recommended"] = q.Recommended
+	}
+	return c.create(ctx, requestID, c.QuestionType, f)
 }
 
 // AskApproval creates the approval (or finds the one this key created) and
 // returns its name.
 func (c *Client) AskApproval(ctx context.Context, requestID string, a Approval) (string, error) {
-	return "", errNotBuilt
+	f := map[string]any{"f_action": a.Action, "f_target": a.Target,
+		"f_amount": strconv.FormatInt(a.Amount, 10)} // an int travels as a string
+	if a.Why != "" {
+		f["f_why"] = a.Why
+	}
+	return c.create(ctx, requestID, c.ApprovalType, f)
+}
+
+func (c *Client) create(ctx context.Context, requestID, typ string, f map[string]any) (string, error) {
+	fields, err := structpb.NewStruct(f)
+	if err != nil {
+		return "", err
+	}
+	res, err := c.Kernel.CreateItem(ctx, connect.NewRequest(&kernelv1.CreateItemRequest{
+		Parent: c.Parent, RequestId: requestID, Type: typ, Fields: fields}))
+	if err != nil {
+		return "", kernelError(err)
+	}
+	return res.Msg.GetItem().GetName(), nil
 }
 
 // ReadAnswer reads a question as the agent may see it (GetItem, projected).
 func (c *Client) ReadAnswer(ctx context.Context, item string) (Answer, error) {
-	return Answer{}, errNotBuilt
+	it, err := c.get(ctx, item)
+	if err != nil {
+		return Answer{}, err
+	}
+	a := Answer{Item: it.Name, Outcome: outcomeOf(it.State)}
+	if a.Outcome == Answered {
+		a.Text = str(it, "f_answer")
+	}
+	return a, nil
 }
 
 // ReadDecision reads an approval as the agent may see it.
 func (c *Client) ReadDecision(ctx context.Context, item string) (Decision, error) {
-	return Decision{}, errNotBuilt
+	it, err := c.get(ctx, item)
+	if err != nil {
+		return Decision{}, err
+	}
+	d := Decision{Item: it.Name, Outcome: outcomeOf(it.State), Note: str(it, "f_note")}
+	switch d.Outcome {
+	case Approved:
+		d.Target = str(it, "f_approved_target")
+		d.Amount = num(it, "f_approved_amount")
+	case Refused:
+		d.Reason = str(it, "f_reason")
+	}
+	return d, nil
+}
+
+func (c *Client) get(ctx context.Context, item string) (*kernelv1.Item, error) {
+	res, err := c.Kernel.GetItem(ctx, connect.NewRequest(&kernelv1.GetItemRequest{Name: item}))
+	if err != nil {
+		return nil, kernelError(err)
+	}
+	return res.Msg.GetItem(), nil
+}
+
+// str is a string field's value, "" when it is not set.
+func str(it *kernelv1.Item, id string) string {
+	return it.GetFields().GetFields()[id].GetStringValue()
+}
+
+// num is an int field's value: an int travels as a string (int64 does not
+// fit a JSON number); a plain number is taken too. 0 when not set.
+func num(it *kernelv1.Item, id string) int64 {
+	v := it.GetFields().GetFields()[id]
+	if s := v.GetStringValue(); s != "" {
+		n, _ := strconv.ParseInt(s, 10, 64)
+		return n
+	}
+	return int64(v.GetNumberValue())
 }
 
 // Withdraw withdraws a question or an approval that still waits. A decided
 // one is ErrAlreadyDecided.
 func (c *Client) Withdraw(ctx context.Context, requestID, item string) error {
-	return errNotBuilt
+	_, err := c.Kernel.TransitionItem(ctx, connect.NewRequest(&kernelv1.TransitionItemRequest{
+		Name: item, RequestId: requestID, ToState: "withdrawn"}))
+	if err == nil {
+		return nil
+	}
+	err = kernelError(err)
+	var refused *RefusedError
+	if errors.As(err, &refused) && refused.Code == "NO_TRANSITION" {
+		return ErrAlreadyDecided
+	}
+	return err
 }
