@@ -646,9 +646,14 @@ named pause, and `pkg/askperson/askworkflow`, the Temporal adapter
 (`Question`, `Approval`): a child workflow per ask named after its Item,
 signaled by one follower per (agent, user) that long-polls `ListChanges`.
 Cancel and the workflow's own timeout withdraw; expiry is no. No kernel
-change; the worker keeps one stable agent session until the session
-leaves the idempotency key and the cursor (journal, Later). Next: step 3,
-the MCP server.
+change.
+
+**Then, a small kernel step (2026-12-01)** (design.md, "Session out of
+keys and cursors, as built"): the agent session left the idempotency key,
+the `ListChanges` cursor and the page tokens, which bind to the agent and
+its person; a replay is answered only past the session's own checks. A
+worker or a mirror may start a new session; a stable one is allowed but
+no longer required. Next: step 3, the MCP server.
 
 **Two ways in:**
 

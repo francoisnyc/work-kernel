@@ -206,7 +206,12 @@ client → item service (Go, stateless)
 
 - Same idempotency key again → return the stored result, write nothing. Keys
   are scoped by `(namespace_id, actor, effective_user, key)`, so two clients
-  never collide. The effective user is the person an agent acts for (a
+  never collide. The agent session is not part of the key or of the request:
+  the same agent acting for the same person replays a write from any of its
+  sessions. A replay is answered only past the checks the caller's session
+  would run before a fresh write (its kind, a write power, the Item inside
+  its scopes); otherwise it gets that write's refusal, NOT_FOUND for an Item
+  outside the scopes. The effective user is the person an agent acts for (a
   user or a customer), else the actor itself (Jira part 2, step 4a; it was
   `(namespace_id, actor, key)`, under which one agent acting for two people
   had the second person's write refused as a reuse of the first's key).
@@ -958,7 +963,7 @@ and its scope: the insert already holds those key locks.)
   or under `order_by` on (the field's value, id) with the Items without a
   value last (under `waiting_since`, on (`state_entered_at`, id)), never
   an offset. A page token is bound to its request (filters, words,
-  container), its caller and its namespace: used with anything else it is
+  container), its caller (the agent and the person it acts for, not the agent session) and its namespace: used with anything else it is
   `INVALID_ARGUMENT` (decided in Step 0, part 2).
 - A filter with one value (one Type, one state) is `=` in SQL, which walks
   the index in order and reads one page. Several values are `= any(...)`,
@@ -7240,7 +7245,7 @@ session's scopes and `policy.Project`.
   skipped. A page too small for the window continues it (the token then
   holds the window's high end and the last Item).
 - An empty cursor is "from now": no change, only a cursor. A cursor is
-  bound to its caller and namespace (`INVALID_ARGUMENT` on `after`
+  bound to its caller (the agent and the person it acts for, not the agent session) and namespace (`INVALID_ARGUMENT` on `after`
   otherwise). Customers, and agents acting for one, are `NOT_ALLOWED`.
 - A long transaction holds the window back, as it holds back `min_seq`
   (the write path's statement timeout bounds it). Any event counts as a
@@ -7369,7 +7374,10 @@ to review above its limit, and waits: for one Item, `commit_seq` grows
 with every write (the row lock orders them), so a signal not newer than
 the last one heard is ignored. Approved (`picking`), it ships; rejected
 or expired, it stops. One counter numbers every write, mirror or move,
-for its `request_id`. Its tests run under Temporal's `testsuite`.
+for its `request_id`. Its tests run under Temporal's `testsuite`. The
+`request_id`s and the follower's cursor hold across the assistant's
+sessions (for the same user): a stable session is allowed but no longer
+required ("Session out of keys and cursors, as built").
 
 **`pli check`** reads the lifecycle of a mirrored Type whose state is its
 own, the mirror a mover acting for the requester.
@@ -7628,16 +7636,15 @@ keeps the ask waiting (the Type restarts its day); with `ReturnOnNotYet`
 it returns `not_yet` and the note, and asking again with the same pause
 resumes on the same Item, where a pending Item counts as waiting.
 
-**Auth: a stable session.** The worker calls with the agent's own token and
-a session started once by `StartAgentSession` (acting for one user, with
-`read`, `create` and `transition:*`), its ID in the worker's config: one
-(agent, user) per worker. Today the session is part of the create's
-idempotency hash and of the `ListChanges` cursor, so a worker that started
-a new session would be refused `IDEMPOTENCY_KEY_REUSED` on a replayed ask
-and its follower's cursor would be refused; leaving the session out of
-both is its own small step (journal, Later). The MCP server and the
-exchanged session (step 3) and a `service:` principal with many users per
-worker (step 4) come later.
+**Auth: a session per worker.** The worker calls with the agent's own token
+and a session started by `StartAgentSession` (acting for one user, with
+`read`, `create` and `transition:*`): one (agent, user) per worker. Since
+the session left the idempotency key and the cursor ("Session out of keys
+and cursors, as built"), a worker that starts a new session finds its
+asks again and continues its follower's cursor; a stable session ID in
+the worker's config is allowed but no longer required. The MCP server and
+the exchanged session (step 3) and a `service:` principal with many users
+per worker (step 4) come later.
 
 **Gaps.**
 
@@ -7658,6 +7665,45 @@ worker (step 4) come later.
 under the testsuite with a fake kernel, end to end 2 (the testsuite's
 workflow, real activities, the real `ListChanges`, a person deciding over
 the API). No existing test changed.
+
+## Session out of keys and cursors, as built (2026-12-01)
+
+A small kernel step, found by "Ask a person, step 2". No API, proto,
+schema or dependency change. The owner's answers at Phase A (through the
+coordinator): bind to the agent and its person, a replay gate for agents,
+a legacy fallback.
+
+**What a key and a cursor bind to.** An idempotency key, a `ListChanges`
+cursor and the page tokens of `SearchItems`, `ListItems` and
+`ListItemEvents` bind to the namespace, the agent and the person it acts
+for, never the agent session. The session is blanked before hashing, not
+tagged out of the encoding, so a request or a token without a session
+hashes exactly as before. A worker or a mirror that restarts in a new
+session replays its writes and continues its cursor.
+
+**The replay gate.** Scope and power checks run inside a write, after
+its key is claimed, so a replay skipped them; under one session that was
+harmless, across sessions it would answer a narrower session about an
+Item outside its scopes. Before a stored result goes back to an agent,
+the checks a fresh write's session would make run first, with the same
+refusals: the stored Item inside the session's scopes (`NOT_FOUND`,
+checked first), then the session's kind and a write power
+(`PERMISSION_DENIED`): `MirrorItem`, and the mirror's own move, only from
+a session the user's own credential started; every other write only from
+one the agent's token started, with a write power. Per-transition powers
+are not checked again: the answer tells no more than reading the Item
+would. A user's replay is not gated (Later: one who has since lost
+access). Mirror and agent-token sessions of one agent and person share
+keys; the operation is part of the hash, and the gate keeps each kind to
+its own writes.
+
+**Rows and cursors from before.** A stored hash or a cursor made before
+the change names its session. It is still accepted when it matches the
+caller's current session, as before, and only then (journal, Later:
+remove the fallback).
+
+**Tests:** 14 in `internal/itemservice/session_keys_test.go`, 2 through
+the API in `pkg/askperson/session_test.go`. No existing test changed.
 
 ## Out of scope for the spike
 
