@@ -255,7 +255,7 @@ func (k *Service) ApproveWiden(ctx context.Context, req ApproveWidenRequest) err
 		return fmt.Errorf("%w: an approval is given by a user, for an agent session, with an idempotency key "+
 			"and the audience the user was shown", ErrInvalid)
 	}
-	hash, err := requestHash("approve_widen", req)
+	hash, err := requestHashes("approve_widen", req)
 	if err != nil {
 		return err
 	}

@@ -87,7 +87,7 @@ func (k *Service) update(ctx context.Context, req UpdateRequest, kc *kernelCause
 			return WriteResult{}, err
 		}
 	}
-	hash, err := requestHash("update", req)
+	hash, err := requestHashes("update", req)
 	if err != nil {
 		return WriteResult{}, err
 	}

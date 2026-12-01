@@ -57,7 +57,7 @@ func (in *Internal) HookRan(ctx context.Context, req HookRanRequest) (WriteResul
 	if req.Principal, err = k.inItemsNamespace(ctx, req.Principal, req.ItemID); err != nil {
 		return WriteResult{}, err
 	}
-	hash, err := requestHash("hook_ran", req)
+	hash, err := requestHashes("hook_ran", req)
 	if err != nil {
 		return WriteResult{}, err
 	}
@@ -194,7 +194,7 @@ func (in *Internal) ReactionApplied(ctx context.Context, req ReactionAppliedRequ
 	if err != nil {
 		return WriteResult{}, fmt.Errorf("read the undo: %w", err)
 	}
-	hash, err := requestHash("reaction_applied", req)
+	hash, err := requestHashes("reaction_applied", req)
 	if err != nil {
 		return WriteResult{}, err
 	}

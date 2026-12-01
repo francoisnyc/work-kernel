@@ -193,7 +193,7 @@ func (k *Service) recordCauseRefusal(ctx context.Context, ns string, ty *typedef
 	itemID uuid.UUID, causeSeq int64) error {
 	p := item.Principal{Actor: fmt.Sprintf("%s:%s:%s", item.KindHook, ty.ID, h.ID), Namespace: ns}
 	key := fmt.Sprintf("%s:%s:%s:%d", ReasonCauseNotConfirmed, itemID, h.ID, causeSeq)
-	hash, err := requestHash(ReasonCauseNotConfirmed, key)
+	hash, err := requestHashes(ReasonCauseNotConfirmed, key)
 	if err != nil {
 		return err
 	}

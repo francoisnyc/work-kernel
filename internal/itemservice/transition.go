@@ -95,7 +95,7 @@ func (k *Service) transition(ctx context.Context, req TransitionRequest, kc *ker
 	if err != nil {
 		return WriteResult{}, holdUnknown, err
 	}
-	hash, err := requestHash("transition", req)
+	hash, err := requestHashes("transition", req)
 	if err != nil {
 		return WriteResult{}, holdUnknown, err
 	}

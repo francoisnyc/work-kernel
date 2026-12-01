@@ -105,7 +105,7 @@ func (k *Service) Mirror(ctx context.Context, req MirrorRequest) (WriteResult, e
 	if fields == nil {
 		fields = map[string]any{}
 	}
-	hash, err := requestHash("mirror", req)
+	hash, err := requestHashes("mirror", req)
 	if err != nil {
 		return WriteResult{}, err
 	}

@@ -321,7 +321,7 @@ func (k *Service) writeRecord(ctx context.Context, tg trigger, outcome, reason s
 		key = fmt.Sprintf("%s:%s:%s:%s:done", tg.key(), tg.req.SourceID, tg.causation(), part)
 		parts = append(parts, part)
 	}
-	hash, err := requestHash("reaction_record", parts)
+	hash, err := requestHashes("reaction_record", parts)
 	if err != nil {
 		return err
 	}
@@ -560,7 +560,7 @@ func (in *Internal) ReactCreate(ctx context.Context, req ReactionRunRequest) (Re
 				Member string
 			}{req, memberPart(member)}
 		}
-		hash, err := requestHash("react_create", hashed)
+		hash, err := requestHashes("react_create", hashed)
 		if err != nil {
 			return WriteResult{}, err
 		}
