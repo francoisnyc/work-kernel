@@ -30,6 +30,17 @@ Ideas noted during the spike, not built yet.
   - **The two e2e journeys** were not run in the session's sandbox (the compose images cannot download modules
     there); CI runs them.
 
+- **Ask a person, step 2's Later items** (the Temporal adapter and Go client, `pkg/askperson`):
+  - **Leave the agent session out of the idempotency key and the ListChanges cursor** (its own small step).
+    `item.Principal.AgentSession` is in the create's request hash (`requestHash`) and in the cursor's key
+    (`requestKey`), so a worker that restarts with a new session is refused `IDEMPOTENCY_KEY_REUSED` on a replayed
+    ask, and its follower's cursor is "not a cursor of this caller". Until then a worker reuses one session ID from
+    its config.
+  - **Revising a proposal after "Not yet"** (`UpdateItem` of the proposal, with `edit_fields`): the adapter only
+    waits again.
+  - **A payload codec for the answer in Temporal history.** The answer and the approved values reach the workflow
+    through `policy.Project`, then sit in its history, outside the kernel.
+
 - **Items mirrored from a workflow, Phase M's Later items** (design.md, "Items mirrored from a workflow, mixed, as
   built (Phase M)"):
   - **An approval going stale when an owned value changes.** The workflow may change `f_total` after an approver read
