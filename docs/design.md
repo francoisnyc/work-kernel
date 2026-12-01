@@ -7548,6 +7548,117 @@ asked person writes the answer"; `allowed` naming people only; `mine`
 across runs of one agent; `Transition.given` in `GetType`; choices as
 buttons; escalation timers.
 
+## Ask a person, step 2, as built: the Temporal adapter and Go client (2026-12-01)
+
+The split's second step: a Go client that asks with replay-safe keys, and
+a Temporal adapter through which a workflow asks a person and gets the
+answer back. No kernel, API, proto, schema or dependency change. The
+owner's answers at Phase A (through the coordinator): the packages, the
+API, a follower plus signal with a child per ask, one (agent, user) per
+worker on a stable session, and the gaps below.
+
+**Two packages.** `pkg/askperson`, a plain client with no Temporal import,
+and `pkg/askperson/askworkflow`, the adapter. Both import only
+`gen/kernel/v1`, connect (and its error details) and the Temporal SDK,
+never `internal/`, so they can move out of the repository (track 3's
+shared approvals package); only their tests use `internal/`.
+
+```go
+// package askperson
+func Dial(hc connect.HTTPClient, baseURL, token, session string, opts ...connect.ClientOption) kernelv1connect.ItemServiceClient
+func New(k Kernel, namespace string) *Client // question@1, action_approval@1
+func RequestID(run, pause string) string     // "<run>:<pause>"
+func (c *Client) AskQuestion(ctx, requestID string, q Question) (item string, err error)
+func (c *Client) AskApproval(ctx, requestID string, a Approval) (item string, err error)
+func (c *Client) ReadAnswer(ctx, item string) (Answer, error)
+func (c *Client) ReadDecision(ctx, item string) (Decision, error)
+func (c *Client) Withdraw(ctx, requestID, item string) error // ErrAlreadyDecided when decided
+func (c *Client) Changes(ctx, after string, waitSeconds int32) (*kernelv1.ListChangesResponse, error)
+
+// package askworkflow
+func Question(ctx workflow.Context, pause string, q askperson.Question, o Options) (askperson.Answer, error)
+func Approval(ctx workflow.Context, pause string, a askperson.Approval, o Options) (askperson.Decision, error)
+type Options struct{ Timeout time.Duration; ReturnOnNotYet bool }
+func Register(r Registry, c *askperson.Client)
+```
+
+An `Outcome` is `waiting`, `answered`, `approved`, `refused`, `not_yet`,
+`expired`, `withdrawn` or `timed_out`, and comes back with a nil error:
+expired is no, and `Decision.Approved()` is the only yes. A `Decision`
+carries the approver's target and amount, never the proposal, and the
+note or the reason. A kernel refusal is a `*RefusedError` with the API's
+reason (`IDEMPOTENCY_KEY_REUSED`, ...), final in an activity
+(non-retryable); anything else is retried.
+
+**Replay-safe keys.** A pause is a name the author gives, not a counter, so
+a redeploy that adds an ask earlier in the code still finds its Items. The
+key is `<workflow ID>:<pause>`: a retried activity, a replay or a second
+run of the workflow finds the same Item; the same pause with another
+question is a final error. A withdrawal's key is the ask's with
+`:withdraw`.
+
+**How the answer comes back: a follower and a child per ask.**
+
+1. `Question` (or `Approval`) creates the Item in an activity.
+2. It runs the child `WaitWorkflow` with the ID `ask:<item name>`. The
+   child reads the Item once (an answer given before it started is not
+   lost), then waits for the signal `askperson-changed`.
+3. One `FollowWorkflow` per (agent, user) long-polls
+   `ListChanges(mine, skip_own, 25 s)` and signals `ask:<item>` for every
+   question or approval that changed: the Item, the change's
+   `commit_seq` and the state, no field value. It moves its cursor on only
+   once the signals are sent (at least once), drops a signal to a
+   workflow that is not running, and carries the cursor across
+   Continue-As-New, as the mirror's follower does.
+4. On a signal newer than the last one heard, the child reads the Item
+   again and goes by what it reads; an older or repeated one is ignored.
+
+The kernel sees one long poll per follower, however many workflows wait
+(a waiting `ListChanges` re-reads Postgres every 500 ms), and no activity
+holds a worker slot while a person thinks. Workflow code does no I/O: the
+child's ID comes from the activity's recorded result.
+
+**Cancel, timeout, "Not yet".** A canceled workflow cancels the child,
+withdraws the Item on a disconnected context, and returns the canceled
+error; a person who decided first makes the withdrawal a no-op
+(`ErrAlreadyDecided`), and the workflow is still canceled. `Timeout`, a
+workflow timer shorter than the Type's expiry, withdraws the same way and
+returns `timed_out` (or what a person decided just before). "Not yet"
+keeps the ask waiting (the Type restarts its day); with `ReturnOnNotYet`
+it returns `not_yet` and the note, and asking again with the same pause
+resumes on the same Item, where a pending Item counts as waiting.
+
+**Auth: a stable session.** The worker calls with the agent's own token and
+a session started once by `StartAgentSession` (acting for one user, with
+`read`, `create` and `transition:*`), its ID in the worker's config: one
+(agent, user) per worker. Today the session is part of the create's
+idempotency hash and of the `ListChanges` cursor, so a worker that started
+a new session would be refused `IDEMPOTENCY_KEY_REUSED` on a replayed ask
+and its follower's cursor would be refused; leaving the session out of
+both is its own small step (journal, Later). The MCP server and the
+exchanged session (step 3) and a `service:` principal with many users per
+worker (step 4) come later.
+
+**Gaps.**
+
+- The answer, the approved values and the note reach the workflow through
+  `policy.Project` and then sit in its history, outside the kernel (a
+  payload codec is Later).
+- A workflow ID reused for a new run finds the first run's Items and
+  their answers: put something run-specific in the pause.
+- `mine` matches the agent and its user, not the run: the follower hears
+  other runs' asks, and their signals are dropped.
+- Revising a proposal after "Not yet" is Later; the adapter only waits
+  again.
+- The workflows and activities register under their Go names: a worker
+  that also runs `examples/mirror`'s `FollowWorkflow` needs its own task
+  queue.
+
+**Tests:** client 15 against the real API (testcontainers), adapter 19
+under the testsuite with a fake kernel, end to end 2 (the testsuite's
+workflow, real activities, the real `ListChanges`, a person deciding over
+the API). No existing test changed.
+
 ## Out of scope for the spike
 
 The real UI (the generic web UI and the PoC apps above are

@@ -640,6 +640,16 @@ orchestrator and named principals in the Type format; then Later
 `pli approve`, cards, the action hook that carries out the approved
 values).
 
+**Step 2 built (2026-12-01)** (design.md, "Ask a person, step 2, as
+built"): `pkg/askperson`, a Go client whose keys come from the run and a
+named pause, and `pkg/askperson/askworkflow`, the Temporal adapter
+(`Question`, `Approval`): a child workflow per ask named after its Item,
+signaled by one follower per (agent, user) that long-polls `ListChanges`.
+Cancel and the workflow's own timeout withdraw; expiry is no. No kernel
+change; the worker keeps one stable agent session until the session
+leaves the idempotency key and the cursor (journal, Later). Next: step 3,
+the MCP server.
+
 **Two ways in:**
 
 1. **An MCP server** with `ask_person` and `request_approval`: each creates
@@ -667,7 +677,7 @@ values).
    says of `intake:`), and a Type-format change with it: today
    `writable_by` takes `people`, `agents` and `role:<name>`, never a named
    principal, and `principal:` in `allowed` names a person.
-3. **Clients with replay-safe idempotency keys:** Go first, then Python
+3. **Clients with replay-safe idempotency keys:** Go first (built, step 2: `pkg/askperson`), then Python
    generated from the Connect API.
 
 So this pulls three unbuilt pieces of the kernel into the six weeks, each
