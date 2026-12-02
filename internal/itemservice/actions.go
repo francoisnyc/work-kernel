@@ -68,7 +68,7 @@ func (in *Internal) HookFailed(ctx context.Context, req HookFailedRequest) (Writ
 	if req.Principal, err = k.inItemsNamespace(ctx, req.Principal, req.ItemID); err != nil {
 		return WriteResult{}, err
 	}
-	hash, err := requestHash("hook_failed", req)
+	hash, err := requestHashes("hook_failed", req)
 	if err != nil {
 		return WriteResult{}, err
 	}

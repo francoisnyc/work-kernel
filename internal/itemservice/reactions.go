@@ -113,7 +113,7 @@ func (in *Internal) React(ctx context.Context, req ReactRequest) (ReactResult, e
 		return ReactResult{}, fmt.Errorf("read link: %w", err)
 	}
 	key := fmt.Sprintf("%s:%s:%d:%s", r.ID, req.SourceID, h.requestedSeq, target)
-	hash, err := requestHash("react", req)
+	hash, err := requestHashes("react", req)
 	if err != nil {
 		return ReactResult{}, err
 	}
@@ -396,7 +396,7 @@ func (in *Internal) Undo(ctx context.Context, req UndoRequest) (UndoResult, erro
 		return UndoResult{}, err // no committed deduction: nothing to do, nothing written
 	}
 	key := resv.key + ":" + r.ID
-	hash, err := requestHash("undo", req)
+	hash, err := requestHashes("undo", req)
 	if err != nil {
 		return UndoResult{}, err
 	}
@@ -529,7 +529,7 @@ func (in *Internal) ReactionFailed(ctx context.Context, req ReactionFailedReques
 	if req.Principal, err = k.inItemsNamespace(ctx, req.Principal, req.SourceID); err != nil {
 		return WriteResult{}, err
 	}
-	hash, err := requestHash("reaction_failed", req)
+	hash, err := requestHashes("reaction_failed", req)
 	if err != nil {
 		return WriteResult{}, err
 	}

@@ -104,7 +104,7 @@ func (k *Service) Migrate(ctx context.Context, req MigrateRequest) (MigrateResul
 	if req.IdempotencyKey == "" {
 		return MigrateResult{}, fmt.Errorf("%w: a migrate takes an idempotency key", ErrInvalid)
 	}
-	hash, err := requestHash("migrate", struct {
+	hash, err := requestHashes("migrate", struct {
 		ItemID      uuid.UUID
 		TypeID      string
 		TypeVersion int

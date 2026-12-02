@@ -44,7 +44,7 @@ var deadlockRetries atomic.Int64
 // the key, so a rejected request can be retried with the same key.
 //
 // apply is a function value, like passing a lambda to a template method.
-func (k *Service) write(ctx context.Context, p item.Principal, key, hash string,
+func (k *Service) write(ctx context.Context, p item.Principal, key string, hash reqHash,
 	apply func(tx pgx.Tx) (WriteResult, error)) (WriteResult, error) {
 
 	var res WriteResult
@@ -71,13 +71,17 @@ func (k *Service) write(ctx context.Context, p item.Principal, key, hash string,
 			`insert into idempotency (namespace_id, actor, effective_user, key, request_hash, result)
 			 values ($1, $2, $5, $3, $4, '{}')
 			 on conflict (namespace_id, actor, effective_user, key) do nothing`,
-			nsOf(p), p.Actor, key, hash, user)
+			nsOf(p), p.Actor, key, hash.now, user)
 		if err != nil {
 			return fmt.Errorf("claim idempotency key: %w", err)
 		}
 		if tag.RowsAffected() == 0 {
-			res, err = storedResult(ctx, tx, nsOf(p), p.Actor, user, key, hash)
-			return err
+			if res, err = storedResult(ctx, tx, nsOf(p), p.Actor, user, key, hash); err != nil {
+				return err
+			}
+			// The key is the agent's and its person's, whatever the
+			// session: the answer goes back only past the session's checks.
+			return k.replayGate(ctx, tx, p, hash.op, res)
 		}
 
 		if err := callTestHook(ctx, tx, "write"); err != nil {
@@ -130,7 +134,7 @@ func keyUser(p item.Principal) string {
 
 // storedResult returns the result recorded for an actor's idempotency key, or
 // ErrIdempotencyKeyReuse if the key was used with a different request.
-func storedResult(ctx context.Context, tx pgx.Tx, ns, actor, user, key, hash string) (WriteResult, error) {
+func storedResult(ctx context.Context, tx pgx.Tx, ns, actor, user, key string, hash reqHash) (WriteResult, error) {
 	var (
 		storedHash string
 		res        WriteResult
@@ -143,7 +147,7 @@ func storedResult(ctx context.Context, tx pgx.Tx, ns, actor, user, key, hash str
 	if err != nil {
 		return WriteResult{}, fmt.Errorf("read idempotency record: %w", err)
 	}
-	if storedHash != hash {
+	if !hash.matches(storedHash) {
 		return WriteResult{}, ErrIdempotencyKeyReuse
 	}
 	return res, nil

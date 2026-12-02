@@ -59,8 +59,22 @@ type pageToken struct {
 }
 
 // requestKey fingerprints what a token is bound to: the kind of read, its
-// parameters (page size and token aside), the caller and the namespace.
+// parameters (page size and token aside), the caller (the agent and the
+// person it acts for, not the agent session) and the namespace.
 func requestKey(read string, p item.Principal, params any) string {
+	return tokenKey(read, p, "", params)
+}
+
+// legacyRequestKey is requestKey as it was before the session left it: a
+// token made then names its session, and still holds from that session
+// only (journal, Later: remove the fallback).
+func legacyRequestKey(read string, p item.Principal, params any) string {
+	return tokenKey(read, p, p.AgentSession, params)
+}
+
+// tokenKey keeps the Session field, blank in requestKey, so the key of a
+// caller without a session is what it always was.
+func tokenKey(read string, p item.Principal, session string, params any) string {
 	b, _ := json.Marshal(struct {
 		Read      string
 		Actor     string
@@ -68,7 +82,7 @@ func requestKey(read string, p item.Principal, params any) string {
 		Session   string
 		Namespace string
 		Params    any
-	}{read, p.Actor, p.OnBehalfOf, p.AgentSession, nsOf(p), params})
+	}{read, p.Actor, p.OnBehalfOf, session, nsOf(p), params})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:16])
 }
@@ -78,9 +92,9 @@ func encodeToken(t pageToken) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// decodeToken reads a token and checks it belongs to this request; an empty
-// token is the first page (nil).
-func decodeToken(token, key string) (*pageToken, error) {
+// decodeToken reads a token and checks it belongs to this request (key, or
+// the legacy key); an empty token is the first page (nil).
+func decodeToken(token, key, legacy string) (*pageToken, error) {
 	if token == "" {
 		return nil, nil
 	}
@@ -90,7 +104,7 @@ func decodeToken(token, key string) (*pageToken, error) {
 		return nil, bad
 	}
 	var t pageToken
-	if err := json.Unmarshal(b, &t); err != nil || t.Request != key {
+	if err := json.Unmarshal(b, &t); err != nil || (t.Request != key && t.Request != legacy) {
 		return nil, bad
 	}
 	return &t, nil

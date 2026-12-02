@@ -202,7 +202,7 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 			return WriteResult{}, err
 		}
 	}
-	hash, err := requestHash("create", req)
+	hash, err := requestHashes("create", req)
 	if err != nil {
 		return WriteResult{}, err
 	}
@@ -411,9 +411,16 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 	return forCaller(req.Principal, res), err
 }
 
-// requestHash fingerprints a request. encoding/json writes map keys in sorted
-// order, so equal requests always produce the same bytes.
+// requestHash fingerprints a request, its agent session left out (see
+// withoutSession). encoding/json writes map keys in sorted order, so equal
+// requests always produce the same bytes.
 func requestHash(op string, req any) (string, error) {
+	return rawHash(op, withoutSession(req))
+}
+
+// rawHash fingerprints a request as it is, session included: the hash
+// before the session left it (legacyHash).
+func rawHash(op string, req any) (string, error) {
 	b, err := json.Marshal(struct {
 		Op      string `json:"op"`
 		Request any    `json:"request"`

@@ -240,7 +240,7 @@ func (in *Internal) ResolveHold(ctx context.Context, req ResolveHoldRequest) (Wr
 	if req.Principal, err = k.inItemsNamespace(ctx, req.Principal, req.ItemID); err != nil {
 		return WriteResult{}, err
 	}
-	hash, err := requestHash("resolve_hold", req)
+	hash, err := requestHashes("resolve_hold", req)
 	if err != nil {
 		return WriteResult{}, err
 	}

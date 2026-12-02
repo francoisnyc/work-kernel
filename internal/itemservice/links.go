@@ -112,7 +112,7 @@ func (k *Service) linkWrite(ctx context.Context, req LinkRequest, add bool) (Wri
 	if add {
 		op, opName = lifecycle.OpLinkAdded, "link"
 	}
-	hash, err := requestHash(opName, req)
+	hash, err := requestHashes(opName, req)
 	if err != nil {
 		return WriteResult{}, err
 	}

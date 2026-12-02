@@ -356,7 +356,7 @@ func (in *Internal) ReactSet(ctx context.Context, req ReactionRunRequest) (React
 	target := *tg.container
 
 	key := fmt.Sprintf("%s:%s:%s:set", tg.key(), req.SourceID, tg.causation())
-	hash, err := requestHash("react_set", req)
+	hash, err := requestHashes("react_set", req)
 	if err != nil {
 		return ReactionOutcome{}, err
 	}
@@ -562,7 +562,7 @@ func (in *Internal) ActAt(ctx context.Context, req ActAtRequest) (ActAtResult, e
 	p := item.Principal{Actor: timerActor, Namespace: ns}
 	stamp, _ := typedef.FormatDateTime(req.Instant)
 	key := lifecycle.TimerAtKey(req.ItemID.String(), req.Timer, req.EnteredSeq, stamp)
-	hash, err := requestHash("act_at", req)
+	hash, err := requestHashes("act_at", req)
 	if err != nil {
 		return ActAtResult{}, err
 	}

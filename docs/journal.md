@@ -31,11 +31,14 @@ Ideas noted during the spike, not built yet.
     there); CI runs them.
 
 - **Ask a person, step 2's Later items** (the Temporal adapter and Go client, `pkg/askperson`):
-  - **Leave the agent session out of the idempotency key and the ListChanges cursor** (its own small step).
-    `item.Principal.AgentSession` is in the create's request hash (`requestHash`) and in the cursor's key
-    (`requestKey`), so a worker that restarts with a new session is refused `IDEMPOTENCY_KEY_REUSED` on a replayed
-    ask, and its follower's cursor is "not a cursor of this caller". Until then a worker reuses one session ID from
-    its config.
+  - ~~Leave the agent session out of the idempotency key and the ListChanges cursor~~: done 2026-12-01 (design.md,
+    "Session out of keys and cursors, as built").
+- **Session out of keys and cursors's Later items:**
+  - **Remove the legacy fallback.** A stored hash or a cursor made before the change (with the session in it) is
+    still accepted from that same session (`reqHash.legacy`, `legacyRequestKey`). Once no such row or cursor can
+    be replayed (no in-flight retry or follower predates the change), drop both.
+  - **The replay gate for users who lost access.** A user's replay returns the stored answer even about an Item
+    they can no longer see; only agents' replays are gated today. Gate users too, or decide it does not matter.
   - **Revising a proposal after "Not yet"** (`UpdateItem` of the proposal, with `edit_fields`): the adapter only
     waits again.
   - **A payload codec for the answer in Temporal history.** The answer and the approved values reach the workflow
@@ -5670,3 +5673,33 @@ changed since the gate but the tightening. The client gained `Changes` (for the 
 
 **Open:** CI's result, in the PR. **Next session:** step 3, the MCP server and the exchanged session, or the small
 kernel step that takes the session out of keys and cursors.
+
+## 2026-12-01 — Session out of keys and cursors (Phases A to D)
+
+**Built:** the agent session left the idempotency hash and the read cursors (`ListChanges`, and the page tokens of
+Search, List and ListEvents): blanked before hashing (`withoutSession`, `tokenKey`), not tagged out, so requests
+without a session hash as before. A replay gate for agents (`replayGate`): the stored Item inside the session's
+scopes (else NOT_FOUND), then the session's kind and a write power, as a fresh write. A legacy fallback for hashes
+and cursors made before, from their own session only. No API, proto, schema or dependency change. design.md,
+"Session out of keys and cursors, as built"; the roadmap.
+
+**Decided (the owner, through the coordinator):** at Phase A, bind to (namespace, agent, person); blank, don't tag;
+all page tokens too; the gate (kind, write power, scopes); mirror and agent-token sessions share keys; the legacy
+fallback; agents only (users to Later); the design.md wording; askperson and mirror docs only. At the tests gate:
+the tests (d95e8aa).
+
+**Tests:** new: 14 kernel (`session_keys_test.go`), 2 through the API (`pkg/askperson/session_test.go`). No
+existing test changed.
+
+**Surprises:**
+- A `json:"-"` tag on `Principal.AgentSession` would have changed every stored hash, users' and the kernel's
+  included: the field's empty value is part of the encoding. An existing guard test
+  (`TestContentSeq_ARequestWithoutIt_HashesAsBefore`) caught it in a Phase A experiment; blanking keeps it.
+- A replay skipped the session's checks all along (they run inside the write, after the key is claimed); harmless
+  while a key was the session's, not once it is the agent's.
+- An exchanged session may make the mirror's own moves (`admitMove`), so the gate looks at the Item's Type for a
+  replayed transition.
+- The sandbox's Docker daemon stopped once; restarted by hand (nothing committed).
+
+**Open:** CI's result, in the PR. **Next session:** step 3 of "Ask a person", the MCP server and the exchanged
+session.
