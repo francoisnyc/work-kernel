@@ -44,6 +44,20 @@ Ideas noted during the spike, not built yet.
   - **A payload codec for the answer in Temporal history.** The answer and the approved values reach the workflow
     through `policy.Project`, then sit in its history, outside the kernel.
 
+- **Ask a person, step 3's Later items** (the MCP server, design.md, "Ask a person, step 3, as built"):
+  - **MCP tasks.** An ask as an MCP task (call now, fetch later), so Claude Code tracks a long wait in the
+    background. Claude Code 2.1.334 holds client code for tasks in both protocol versions (2025-11-25's
+    `execution.taskSupport` and `tasks/*`; 2026-07-28's `io.modelcontextprotocol/tasks` extension), but no tool call
+    was driven end to end here. Verify on a real session, then add `tasks/get`, `tasks/result`, `tasks/cancel`.
+  - **`list_my_asks`:** the assistant's open asks, for a session that lost their items.
+  - **Revising a proposal after "Not yet"** from the assistant (`UpdateItem` stays refused to an exchanged session).
+  - **The reading's words for `exchanged`** ("the assistant on its person's machine may ask and withdraw"): a new
+    part and its witness; left out with a reason today.
+  - **Private asks:** a question or approval readable only by its user and the person it names (the owner's option
+    B, 2026-12-02, its own decision).
+  - **2026-07-28 (`server/discover`, stateless).** The server answers `-32601`, so Claude Code falls back to
+    `initialize` at 2025-11-25.
+
 - **Items mirrored from a workflow, Phase M's Later items** (design.md, "Items mirrored from a workflow, mixed, as
   built (Phase M)"):
   - **An approval going stale when an owned value changes.** The workflow may change `f_total` after an approver read
@@ -5703,3 +5717,41 @@ existing test changed.
 
 **Open:** CI's result, in the PR. **Next session:** step 3 of "Ask a person", the MCP server and the exchanged
 session.
+
+## 2026-12-02 — Ask a person, step 3: the MCP server (Phases A to D)
+
+**Built:** the Type key `exchanged: [create, withdraw]` (its load checks; `typedef.IsWithdraw`); `question@2` and
+`action_approval@2` (@1 plus the key and `start.older_versions: [1]`); the kernel rule: a session the user's own
+credential started creates where a Type says `create`, and withdraws what this agent asked for this person where it
+says `withdraw`, nothing else (`checkWritePowerAllowing`, `exchangedWithdraw`, the replay gate's `exchangedMay`);
+`pkg/askperson/askmcp` and `cmd/ori-mcp`, a hand-written MCP subset over stdio with four tools; the dev-tokens grant
+for `agent:assistant` (ana). No API, proto, schema or dependency change. design.md, "Ask a person, step 3, as
+built"; README, "Ask a person from Claude Code"; the roadmap.
+
+**Decided (the owner, through the coordinator):** at Phase A, the rule as a Type's consent on new versions (a
+registered version never changes), the tools, stdio, plain tools first, no dependency, the package layout, sign-in
+by `ORI_TOKEN_FILE` and the exchange, the key, `to` defaulting to the user, `list_my_asks` Later. At the tests gate:
+the tests, eight existing-test edits (035a44f, the coordinator's), MCP tasks Later. In Phase C, one test fixed to
+what the namespace's visibility gives (814ab95).
+
+**Tests:** new: typedef 5, item service 17, the server 18 (the built binary over stdio, a testcontainers kernel).
+Eight existing tests follow the two new versions.
+
+**What I verified about Claude Code 2.1.334** (`claude mcp list` against a logging stub server): it sends
+`server/discover` first (`_meta` protocol version 2026-07-28, client capabilities roots and elicitation, no tasks);
+when that fails, `initialize` at protocolVersion 2025-11-25, then `notifications/initialized` and `tools/list`. Its
+bundle holds task client code for both versions; the 2026-07-28 path strips 2025-11-25's `execution` and `tasks`.
+
+**Surprises:**
+- An ask is readable by every member of its namespace, like any top-level Item, and so by their assistants: one
+  approved test expected another user's assistant to see nothing. The owner chose to fix the test to "no more than
+  its person" (814ab95, the coordinator's); private asks are Later. The server shows an assistant only its own asks.
+- `askperson.Dial` always sends the session header, which an exchanged session's bearer token refuses: `askmcp`
+  has its own client.
+- A withdrawal's key cannot be "the ask's key plus `:withdraw`" after a restart (the item alone does not give the
+  ask's arguments): it has the general form over its own arguments.
+- `TestOlderVersions_TheRepositoryTypes` also pins which versions carry `start.older_versions`: an eighth edit.
+- The sandbox had no Docker daemon: started `dockerd` by hand (nothing committed).
+
+**Open:** CI's result, in the PR. **Next session:** step 4, a
+`service:` principal per orchestrator, or MCP tasks once verified.

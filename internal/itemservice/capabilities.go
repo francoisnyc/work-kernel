@@ -259,6 +259,15 @@ func checkInSession(ctx context.Context, q policy.Querier, p item.Principal, id 
 
 // checkWritePower is ErrForbidden for a session with no write power.
 func checkWritePower(ctx context.Context, q policy.Querier, p item.Principal) error {
+	return checkWritePowerAllowing(ctx, q, p, false)
+}
+
+// checkWritePowerAllowing is checkWritePower, except that a session the
+// token exchange started passes where exchangedMay says the Type lets it
+// make this write (Ask a person, step 3: exchanged: [create, withdraw]).
+// Otherwise such a session writes by MirrorItem only, which does not come
+// this way (checkMirrorWriter).
+func checkWritePowerAllowing(ctx context.Context, q policy.Querier, p item.Principal, exchangedMay bool) error {
 	c, err := loadCaps(ctx, q, p)
 	if err != nil || c == nil {
 		return err
@@ -266,10 +275,9 @@ func checkWritePower(ctx context.Context, q policy.Querier, p item.Principal) er
 	if !item.Writes(c.powers) {
 		return fmt.Errorf("%w: this agent session may only read", ErrForbidden)
 	}
-	// A session the token exchange started writes by MirrorItem only,
-	// which does not come this way (checkMirrorWriter).
-	if c.exchanged {
-		return fmt.Errorf("%w: a session started with the user's own credential writes mirrored Items only", ErrForbidden)
+	if c.exchanged && !exchangedMay {
+		return fmt.Errorf("%w: a session started with the user's own credential writes mirrored Items, "+
+			"and creates and withdraws only what a Type's exchanged allows", ErrForbidden)
 	}
 	return nil
 }

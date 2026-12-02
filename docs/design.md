@@ -7136,8 +7136,9 @@ service, for everyone. So:
   `INVALID_ARGUMENT` naming the header (in metadata and as a field
   violation); a token never minted is `UNAUTHENTICATED`.
 - **Such a session reads, and writes by `MirrorItem` only** (and, from
-  Phase M, makes its mirror moves). Every other write is `NOT_ALLOWED`
-  (`checkWritePower`). Its reads stay within its
+  Phase M, makes its mirror moves; from "Ask a person, step 3", creates
+  and withdraws where a Type's `exchanged` allows). Every other write is
+  `NOT_ALLOWED` (`checkWritePower`). Its reads stay within its
   scopes, and its reads of narrowing scopes are recorded, as for any agent
   session.
 - The agent's own token still starts sessions (`started_by = 'agent'`)
@@ -7325,8 +7326,9 @@ a move whose `allowed` is `mirror` is the mirror's alone
 for the user the Item is bound to), and the mirror makes no other move
 (`ItemFacts.Mirror`). The item service (`admitMove`) admits the mirror's
 move only in a session the user's own credential started
-(`checkMirrorWriter`): the exchanged session's one new power, on its own
-user's Items only. A mirror move carries no patch (the record is
+(`checkMirrorWriter`): the exchanged session's power here, on its own
+user's Items only ("Ask a person, step 3" adds a create and a withdrawal
+where a Type's `exchanged` allows). A mirror move carries no patch (the record is
 MirrorItem's), and a people's move it asks for is `NOT_ALLOWED` before
 what the move requires is judged. People move under the Type's rules as
 anywhere: `except: [creator]` refuses the person the order is for, and
@@ -7525,8 +7527,9 @@ replay finds the same Item; the same key with another question is
 `skip_own`, `wait_seconds` up to 30), whose answers are the Items as the
 agent may see them now (`policy.Project`); it reads the answer or the
 approved values there or with `GetItem`. Its own writes do not wake it.
-The token exchange's session (an assistant on the user's machine) writes
-by `MirrorItem` only, so it cannot ask yet: the MCP step decides.
+The token exchange's session (an assistant on the user's machine) wrote
+by `MirrorItem` only, so it could not ask: step 3 lets it, with
+`question@2` and `action_approval@2` ("Ask a person, step 3, as built").
 
 **The Inbox.** Nothing new on the screen but one word change: a question
 reads "Asked: you", an approval waits in the approvers' tab; both are
@@ -7690,7 +7693,9 @@ refusals: the stored Item inside the session's scopes (`NOT_FOUND`,
 checked first), then the session's kind and a write power
 (`PERMISSION_DENIED`): `MirrorItem`, and the mirror's own move, only from
 a session the user's own credential started; every other write only from
-one the agent's token started, with a write power. Per-transition powers
+one the agent's token started, with a write power, except a create or a
+withdrawal a Type's `exchanged` lets the user's session make ("Ask a
+person, step 3, as built"), judged as a fresh one would be. Per-transition powers
 are not checked again: the answer tells no more than reading the Item
 would. A user's replay is not gated (Later: one who has since lost
 access). Mirror and agent-token sessions of one agent and person share
@@ -7704,6 +7709,138 @@ remove the fallback).
 
 **Tests:** 14 in `internal/itemservice/session_keys_test.go`, 2 through
 the API in `pkg/askperson/session_test.go`. No existing test changed.
+
+## Ask a person, step 3, as built: the MCP server (2026-12-02)
+
+The split's third step: Claude Code, and any agent that speaks MCP, asks a
+person a question or for an approval through a server on the user's
+machine, and gets the answer. The server is the user's assistant: it signs
+in by the token exchange, as the mirror's assistant does. A Type-format
+key and the kernel rule it opens; no API, proto, schema or dependency
+change. The owner's answers at Phase A (through the coordinator): the
+rule as a Type's consent, on new versions (a registered version never
+changes), the four tools over stdio, a hand-written protocol subset, the
+key below, and MCP tasks Later.
+
+**The key.** A Type consents to the assistant on the user's machine with
+
+```yaml
+exchanged: [create, withdraw]
+```
+
+`create`: a session the user's own credential started (the token
+exchange) may create Items of the Type, within its grant and the Type's
+rules (the agent-closed fields stay closed: `FIELD_NOT_WRITABLE`).
+`withdraw`: it may make a **withdraw move** on an Item this agent created
+for this person, with no fields. A withdraw move (`typedef.IsWithdraw`) is
+allowed to `creator` alone, gives, requires, clears and sets nothing, and
+enters a state whose category is `canceled`: nothing else is, so the key
+never opens a decision. Load checks, failing closed: not on a mirrored
+Type (`CONFLICT`: its Items are `MirrorItem`'s); each value `create` or
+`withdraw` (`INVALID_VALUE`); `withdraw` only with a withdraw move
+(`REQUIRED`). In the JSON Schema and `pli fmt`'s key order (after
+`mirror`); the reading leaves it out with a reason (its sentence needs a
+part and a witness), and `pli check` reads nothing of it.
+
+**`question@2` and `action_approval@2`** are @1 plus the key and
+`start.older_versions: [1]`, so @1 stays creatable (`pkg/askperson` and the
+Temporal adapter keep asking with @1).
+
+**The rule** (`checkWritePowerAllowing`). Everything else stays refused to
+an exchanged session, as before (`NOT_ALLOWED`): `UpdateItem` (so no
+revising a proposal), `MigrateItem`, links, readers and placement, any
+other move (it never answers, approves, says "Not yet" or refuses, though
+it held `approver`), a Type without the key (`question@1`, a mirrored Type
+by `CreateItem`), and a withdrawal of what another agent, the person, or
+the same assistant for another person asked. A read-only grant writes
+nothing. The replay gate judges a replayed create or transition the same
+way (`exchangedMay`): a key an agent-token session of the same agent and
+person used for another Type or move is refused to the exchanged one.
+
+**The server** (`pkg/askperson/askmcp`, `cmd/ori-mcp`). Newline-delimited
+JSON-RPC on stdio, the subset of MCP 2025-11-25 a tools-only server needs,
+written with the standard library: `initialize` (always answers
+2025-11-25), `ping`, `tools/list`, `tools/call`; notifications are read and
+ignored; anything else is `-32601`, `server/discover` included (Claude Code
+2.1.334 tries it first, for 2026-07-28, and falls back to `initialize`); an
+unknown tool is `-32602`. Each request runs in its own goroutine, so a
+waiting `check_answer` holds up nothing else. Like `pkg/askperson`, it
+imports no `internal/`.
+
+| Tool | Arguments | Answer (`structuredContent`, also as JSON text) |
+| --- | --- | --- |
+| `ask_person` | `question`; `context`, `choices` (up to 10), `recommended`, `to` (default: the user) | `{item, kind: question, outcome: waiting}`, at once |
+| `request_approval` | `action`, `target`, `amount` (an integer); `why` | `{item, kind: approval, outcome: waiting}`, at once |
+| `check_answer` | `item`; `wait_seconds` 0 to 50 | `outcome` (`waiting`, `answered`, `approved`, `refused`, `not_yet`, `expired`, `withdrawn`) and `answer`, `approved_target`, `approved_amount`, `note` or `reason` |
+| `withdraw` | `item` | the outcome after: `withdrawn`, or the decision a person made first |
+
+`check_answer` and `withdraw` read the Item first and answer `NOT_FOUND`
+unless this assistant asked it for this user (its creator and the person
+it was created for), whatever else the user may read. `check_answer`
+takes a `ListChanges` cursor, reads the Item, and while it waits long-polls
+`ListChanges(mine, skip_own)`, at most 25 s a call, reading again when the
+Item changed; it returns at a decision, or at the end of the wait with
+where the ask stands. An approval waiting with a note is `not_yet`. Every
+value comes from the kernel's answers (`policy.Project`); a refusal is
+`isError` with the kernel's reason (`NOT_FOUND`, `INVALID_ARGUMENT`, ...).
+A long wait (hours) is the agent's to pace: the ask returns at once, and
+`check_answer` can be called again later; the server keeps no state but
+its session.
+
+**Sign-in on the machine.** `ORI_URL`, `ORI_NAMESPACE`, `ORI_AGENT`
+(`agent:<id>`) and `ORI_TOKEN_FILE`, a file holding the user's own token;
+`ORI_TOKEN` is refused, so the token is never inline in `.mcp.json`. At
+start the server exchanges it (`StartAgentSession` with `agent`, the
+namespace, `read`, `create`, `transition:*`, within the user's grant to
+the assistant) and keeps the session's token in memory only, sending it
+alone as the bearer (no `Pli-Agent-Session` header, which the exchange
+refuses: `askmcp` has its own client for that). When the kernel answers
+`UNAUTHENTICATED` or `SESSION_INVALID`, it exchanges again, once, and
+calls again. A restart starts a new session; keys and cursors bind to the
+agent and its person ("Session out of keys and cursors, as built"), so
+nothing is lost. The dev-tokens example grants `agent:assistant` for ana
+`read`, `create` and `transition:*`.
+
+**Idempotency.** An LLM agent has no run or pause to name an ask by, and
+an MCP request's ID changes on a retry. The key is
+`mcp:<instance>:<sha256 of the tool and its arguments as canonical JSON>`
+(`RequestKey`; `encoding/json` sorts a map's keys, and writes 5000 the
+same as an int or a float). The instance is `ORI_MCP_INSTANCE`, else
+random per process. So a retried or looping call gets the same Item; the
+same instance after a restart finds it too; a new process asks afresh, and
+last week's approval is never replayed as today's. A withdrawal's key has
+the same form over its own arguments (`withdraw`, the item), not the ask's
+key plus `:withdraw` as Phase A said: the ask's key is not known from the
+item alone after a restart. Either form is safe: withdrawing twice changes
+nothing.
+
+**Gaps.**
+
+1. The person the assistant works for never decides its approval
+   (`except: [creator]`): from Claude Code, another approver does.
+2. Answers come from the Inbox only. MCP elicitation (the user answering
+   inside Claude Code) would have the assistant write the answer, which
+   the kernel refuses; it stays out.
+3. The key is read by no sentence of the reading and by nothing in
+   `pli check` (Later: its part and witness).
+4. Revising a proposal after "Not yet" is Later: `UpdateItem` stays
+   refused to the assistant.
+5. The person's answer, note or reason reaches the agent's transcript,
+   outside the kernel, as it reaches a workflow's history in step 2.
+
+And: an ask is as visible as any Item in its namespace, so another
+person, and their assistant acting for them, can read it (no more than
+that person); the server shows an assistant only its own asks. Private
+asks are Later, a decision of their own. **MCP tasks are Later**: Claude Code 2.1.334
+holds client code for tasks in both protocol versions, but no tool call
+was driven end to end; the server targets 2025-11-25 without them.
+
+**Tests:** typedef 5 (`exchanged_test.go`, the load checks), item service
+17 (`exchanged_ask_test.go`, negative first), the server 18
+(`pkg/askperson/askmcp`: configuration and keys, and the built binary over
+stdio against a testcontainers kernel). Eight existing tests gained the
+two new versions (counts, version and label lists, hints, older versions,
+and `question@2`'s REQUESTER_DECIDES explained as @1's).
 
 ## Out of scope for the spike
 

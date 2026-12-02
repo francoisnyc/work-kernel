@@ -81,7 +81,7 @@ func (k *Service) write(ctx context.Context, p item.Principal, key string, hash 
 			}
 			// The key is the agent's and its person's, whatever the
 			// session: the answer goes back only past the session's checks.
-			return k.replayGate(ctx, tx, p, hash.op, res)
+			return k.replayGate(ctx, tx, p, hash, res)
 		}
 
 		if err := callTestHook(ctx, tx, "write"); err != nil {

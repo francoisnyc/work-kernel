@@ -1,0 +1,129 @@
+# action_approval@2 (Ask a person, step 3): @1, and an assistant on the user's
+# machine (a session the user's own credential started, the token
+# exchange) may ask: it creates Items of this Type and withdraws the ones
+# it created, and nothing else. It never answers or decides: the answer
+# and the decision fields stay closed to agents, and every other move
+# stays refused to it. start.older_versions keeps @1 open.
+#
+# action_approval@1 (Ask a person, step 1): an agent asks a person to
+# approve a step it would take. What is approved lives in structured
+# fields, not only in the agent's prose: the agent proposes an action, a
+# target and an amount (0 when there is none); the approver gives the
+# approved target and amount in the move itself, and the action uses
+# those, never the proposal. Approving a proposed 5000 as 500 approves 500.
+#
+#   - People only decide: every decision gives a field closed to agents
+#     (no writable_by), so no agent decides, even one holding approver.
+#   - Never the person the agent works for (except: [creator]).
+#   - "Not yet" is a move of its own (pending -> pending) with a note; it
+#     enters pending again, so the day's expiry starts over.
+#   - A refusal gives its reason, in the move.
+#   - Everything is frozen once decided. The proposal is not frozen while
+#     it waits: after "Not yet" the agent may revise it, and only the
+#     approved values count.
+#   - Nobody deciding in a day expires it, which means no.
+#
+# A Type of its own, not a version of approval: approval@1 to @3 are the
+# child approval of an access request, whose reactions move every version
+# of approval into canceled.
+id: action_approval
+version: 2
+label: Approval
+initial_state: pending
+
+fields:
+  - id: f_action
+    type: string
+    writable_by: [people, agents]
+    label: Action
+  - id: f_target
+    type: string
+    writable_by: [people, agents]
+    label: Target
+  - id: f_amount
+    type: int
+    writable_by: [people, agents]
+    label: Amount
+  - id: f_why
+    type: string
+    writable_by: [people, agents]
+    label: Why
+  # The approver's: closed to agents, given in the move.
+  - id: f_approved_target
+    type: string
+    label: Approved target
+  - id: f_approved_amount
+    type: int
+    label: Approved amount
+  - id: f_note
+    type: string
+    label: Note
+  - id: f_reason
+    type: string
+    label: Reason
+
+states:
+  - id: pending
+    category: waiting
+    timer:
+      after: 24h
+      to: expired
+    label: Waiting for a decision
+  - id: approved
+    category: done
+    frozen: [f_action, f_target, f_amount, f_why, f_approved_target, f_approved_amount, f_note, f_reason]
+    label: Approved
+  - id: refused
+    category: done
+    frozen: [f_action, f_target, f_amount, f_why, f_approved_target, f_approved_amount, f_note, f_reason]
+    label: Refused
+  - id: expired
+    category: canceled
+    label: Expired
+  - id: withdrawn
+    category: canceled
+    label: Withdrawn
+
+transitions:
+  - from: pending
+    to: approved
+    required: [f_approved_target, f_approved_amount]
+    given: [f_approved_target, f_approved_amount]
+    allowed: ['role:approver']
+    except: [creator]
+    label: Approve
+    primary: true
+  - from: pending
+    to: pending
+    required: [f_note]
+    given: [f_note]
+    allowed: ['role:approver']
+    except: [creator]
+    label: Not yet
+  - from: pending
+    to: refused
+    required: [f_reason]
+    given: [f_reason]
+    allowed: ['role:approver']
+    except: [creator]
+    label: Refuse
+  - from: pending
+    to: withdrawn
+    allowed: [creator]
+    label: Withdraw
+  - from: pending
+    to: expired
+    allowed: ['principal:system:timer']
+
+invariants:
+  - id: action_missing
+    rule: 'f_action != null && f_target != null && f_amount != null'
+
+placement_writable_by: [kernel]
+
+start:
+  older_versions: [1]
+
+exchanged: [create, withdraw]
+
+summary: [f_action, f_target, f_amount]

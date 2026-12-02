@@ -63,3 +63,12 @@ grants:
     namespace: acme
     scopes: [namespaces/acme]
     powers: [read, create, comment, "transition:*"]
+  # ana lets her assistant (ori-mcp on her machine, Ask a person step 3)
+  # read, ask and withdraw. It has no token of its own: it exchanges ana's
+  # for a session (the token exchange), which creates and withdraws only
+  # what a Type's exchanged allows.
+  - agent: "agent:assistant"
+    user: "user:ana"
+    namespace: acme
+    scopes: [namespaces/acme]
+    powers: [read, create, "transition:*"]

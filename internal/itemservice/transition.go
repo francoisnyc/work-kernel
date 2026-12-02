@@ -445,6 +445,19 @@ func (k *Service) admitMove(ctx context.Context, tx pgx.Tx, req TransitionReques
 	if err != nil {
 		return p, err
 	}
+	if exchangedWithdraw(ty, it, p, req.ToState, len(req.Fields) > 0) {
+		// Ask a person, step 3: the assistant withdraws what it asked.
+		// Visibility and the session's scopes first, as admit; then a
+		// write power, which an exchanged session passes for this move
+		// only. Who may make it is still policy's (allowed: [creator]).
+		if err := checkVisible(ctx, tx, p, it.ScopeID); err != nil {
+			return p, err
+		}
+		if err := checkInSession(ctx, tx, p, &req.ItemID); err != nil {
+			return p, err
+		}
+		return p, checkWritePowerAllowing(ctx, tx, p, true)
+	}
 	if !ty.Mirrored() || ty.Mirror.State || p.Actor != ty.Mirror.By {
 		return admit(ctx, tx, p, req.ItemID, it, kc)
 	}
@@ -501,4 +514,21 @@ func authorize(ctx context.Context, tx pgx.Tx, p item.Principal, ty *typedef.Typ
 		return fmt.Errorf("%w: %s may not move this Item from %q to %q: someone else has claimed it", ErrForbidden, p.Actor, from, to)
 	}
 	return nil
+}
+
+// exchangedWithdraw reports whether a move to `to` is one a session the
+// user's own credential started may make on this Item (Ask a person, step
+// 3): the Type says exchanged: [withdraw], the move into `to` is a withdraw
+// (typedef.IsWithdraw: allowed to creator alone, giving nothing, into a
+// canceled state), it carries no fields, and the Item was created by this
+// agent for this person. Anything else goes the usual way, where such a
+// session is refused. The session's kind is checked by the caller.
+func exchangedWithdraw(ty *typedef.Type, it lockedItem, p item.Principal, to string, fields bool) bool {
+	if fields || !ty.Exchanges(typedef.ExchangedWithdraw) || !item.IsKind(p.Actor, item.KindAgent) ||
+		it.CreatedBy != p.Actor || it.CreatedOnBehalfOf != p.OnBehalfOf || p.OnBehalfOf == "" {
+		return false
+	}
+	return slices.ContainsFunc(ty.Transitions, func(tr typedef.Transition) bool {
+		return tr.To == to && ty.IsWithdraw(tr)
+	})
 }
