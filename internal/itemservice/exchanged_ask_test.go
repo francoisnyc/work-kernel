@@ -28,7 +28,10 @@
 //     Type, a mirrored Type.
 //  5. It withdraws only what it created: not triage-bot's ask for the same
 //     person, not one the person asked, not one another assistant asked.
-//  6. Another user's assistant sees nothing of it.
+//  6. Another user's assistant gets no more than its person: it reads what
+//     that person reads, cannot withdraw it, and sees it in no "mine"
+//     change. (An Item at a namespace's top is every member's to read;
+//     making asks private is a later decision, the owner, 2026-12-02.)
 //  7. A read-only session writes nothing; a customer cannot exchange.
 //  8. A replay is answered only where a fresh write would be: a key an
 //     agent-token session used for another Type or move is refused.
@@ -45,6 +48,7 @@ package itemservice_test
 import (
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -287,35 +291,40 @@ func TestExchangedAsk_AnotherAssistantNeitherWithdrawsNorAnswers(t *testing.T) {
 	}
 }
 
-// --- 6. Another user's assistant sees nothing ---
+// --- 6. Another user's assistant gets no more than its person ---
 
-func TestExchangedAsk_AnotherUsersAssistantSeesNothing(t *testing.T) {
+func TestExchangedAsk_AnotherUsersAssistantGetsNoMoreThanItsPerson(t *testing.T) {
 	w := newExWorld(t)
 	ctx := testCtx(t)
 	from, err := w.k.ListChanges(ctx, itemservice.ListChangesRequest{Principal: w.forSam})
 	if err != nil {
 		t.Fatalf("ListChanges from now: %v", err)
 	}
-	// ana's assistant asks lea: nothing of it is sam's.
+	// ana's assistant asks lea: sam may read it, as any member may read an
+	// Item at the namespace's top; his assistant reads no more than he does.
 	res, err := w.create(t, w.forAna, "question", 2, exQuestion(w.lea.Actor))
 	if err != nil {
 		t.Fatalf("the assistant for ana asks lea: %v", err)
 	}
-	if _, err := w.k.Get(ctx, w.forSam, res.ItemID); !errors.Is(err, itemservice.ErrNotFound) {
-		t.Errorf("GetItem by sam's assistant: err = %v, want ErrNotFound", err)
+	asSam, errSam := w.k.Get(ctx, w.sam, res.ItemID)
+	asForSam, errForSam := w.k.Get(ctx, w.forSam, res.ItemID)
+	if errSam != nil || errForSam != nil || asSam.State != asForSam.State ||
+		fmt.Sprint(asSam.Fields) != fmt.Sprint(asForSam.Fields) {
+		t.Errorf("sam's assistant reads other than sam: sam %v %v (err %v), assistant %v %v (err %v)",
+			asSam.State, asSam.Fields, errSam, asForSam.State, asForSam.Fields, errForSam)
 	}
-	if err := w.move(t, w.forSam, res.ItemID, "withdrawn", nil); !errors.Is(err, itemservice.ErrNotFound) {
-		t.Errorf("withdraw by sam's assistant: err = %v, want ErrNotFound", err)
+	exForbidden(t, "sam's assistant withdraws ana's assistant's question (not its creator)",
+		w.move(t, w.forSam, res.ItemID, "withdrawn", nil))
+	if got := w.state(t, res.ItemID); got != "asked" {
+		t.Errorf("after sam's assistant's withdraw, state = %q, want asked", got)
 	}
-	for _, mine := range []bool{true, false} {
-		ch, err := w.k.ListChanges(ctx, itemservice.ListChangesRequest{Principal: w.forSam, After: from.Next, Mine: mine})
-		if err != nil {
-			t.Fatalf("ListChanges (mine %v) by sam's assistant: %v", mine, err)
-		}
-		for _, c := range ch.Changes {
-			if c.Item.ID == res.ItemID {
-				t.Errorf("ListChanges (mine %v) by sam's assistant returns ana's assistant's question", mine)
-			}
+	ch, err := w.k.ListChanges(ctx, itemservice.ListChangesRequest{Principal: w.forSam, After: from.Next, Mine: true})
+	if err != nil {
+		t.Fatalf("ListChanges (mine) by sam's assistant: %v", err)
+	}
+	for _, c := range ch.Changes {
+		if c.Item.ID == res.ItemID {
+			t.Errorf("ListChanges (mine) by sam's assistant returns ana's assistant's question")
 		}
 	}
 }
