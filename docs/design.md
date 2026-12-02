@@ -7829,8 +7829,9 @@ nothing.
    outside the kernel, as it reaches a workflow's history in step 2.
 
 And: an ask is as visible as any Item in its namespace, so another
-person, and their assistant acting for them, can read it; the server shows
-an assistant only its own asks. **MCP tasks are Later**: Claude Code 2.1.334
+person, and their assistant acting for them, can read it (no more than
+that person); the server shows an assistant only its own asks. Private
+asks are Later, a decision of their own. **MCP tasks are Later**: Claude Code 2.1.334
 holds client code for tasks in both protocol versions, but no tool call
 was driven end to end; the server targets 2025-11-25 without them.
 

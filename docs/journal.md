@@ -53,6 +53,8 @@ Ideas noted during the spike, not built yet.
   - **Revising a proposal after "Not yet"** from the assistant (`UpdateItem` stays refused to an exchanged session).
   - **The reading's words for `exchanged`** ("the assistant on its person's machine may ask and withdraw"): a new
     part and its witness; left out with a reason today.
+  - **Private asks:** a question or approval readable only by its user and the person it names (the owner's option
+    B, 2026-12-02, its own decision).
   - **2026-07-28 (`server/discover`, stateless).** The server answers `-32601`, so Claude Code falls back to
     `initialize` at 2025-11-25.
 
@@ -5729,7 +5731,8 @@ built"; README, "Ask a person from Claude Code"; the roadmap.
 **Decided (the owner, through the coordinator):** at Phase A, the rule as a Type's consent on new versions (a
 registered version never changes), the tools, stdio, plain tools first, no dependency, the package layout, sign-in
 by `ORI_TOKEN_FILE` and the exchange, the key, `to` defaulting to the user, `list_my_asks` Later. At the tests gate:
-the tests, eight existing-test edits (035a44f, the coordinator's), MCP tasks Later.
+the tests, eight existing-test edits (035a44f, the coordinator's), MCP tasks Later. In Phase C, one test fixed to
+what the namespace's visibility gives (814ab95).
 
 **Tests:** new: typedef 5, item service 17, the server 18 (the built binary over stdio, a testcontainers kernel).
 Eight existing tests follow the two new versions.
@@ -5741,8 +5744,8 @@ bundle holds task client code for both versions; the 2026-07-28 path strips 2025
 
 **Surprises:**
 - An ask is readable by every member of its namespace, like any top-level Item, and so by their assistants: one
-  approved test expected another user's assistant to see nothing. Raised with the owner; the server shows an
-  assistant only its own asks.
+  approved test expected another user's assistant to see nothing. The owner chose to fix the test to "no more than
+  its person" (814ab95, the coordinator's); private asks are Later. The server shows an assistant only its own asks.
 - `askperson.Dial` always sends the session header, which an exchanged session's bearer token refuses: `askmcp`
   has its own client.
 - A withdrawal's key cannot be "the ask's key plus `:withdraw`" after a restart (the item alone does not give the
@@ -5750,5 +5753,5 @@ bundle holds task client code for both versions; the 2026-07-28 path strips 2025
 - `TestOlderVersions_TheRepositoryTypes` also pins which versions carry `start.older_versions`: an eighth edit.
 - The sandbox had no Docker daemon: started `dockerd` by hand (nothing committed).
 
-**Open:** the owner's answer on the visibility test; CI's result, in the PR. **Next session:** step 4, a
+**Open:** CI's result, in the PR. **Next session:** step 4, a
 `service:` principal per orchestrator, or MCP tasks once verified.
