@@ -653,7 +653,16 @@ keys and cursors, as built"): the agent session left the idempotency key,
 the `ListChanges` cursor and the page tokens, which bind to the agent and
 its person; a replay is answered only past the session's own checks. A
 worker or a mirror may start a new session; a stable one is allowed but
-no longer required. Next: step 3, the MCP server.
+no longer required.
+
+**Step 3 built (2026-12-02)** (design.md, "Ask a person, step 3, as
+built"): `ori-mcp`, an MCP server over stdio on the user's machine
+(`ask_person`, `request_approval`, `check_answer`, `withdraw`), signing in
+by the token exchange. A Type consents with `exchanged: [create,
+withdraw]` (`question@2`, `action_approval@2`): the user's session asks
+and withdraws its own asks, and nothing else. MCP tasks wait until
+verified with Claude Code end to end. Next: step 4, a `service:`
+principal.
 
 **Two ways in:**
 

@@ -405,6 +405,33 @@ take a fraction of a second; it needs no stack. Stories complement the
 scenario, which runs the real stack. The grammar is in `docs/design.md`,
 "Ventoux V5, as built".
 
+## Ask a person from Claude Code
+
+`ori-mcp` is an MCP server (stdio) that lets Claude Code, or any agent that
+speaks MCP, ask a person a question or for an approval, and read the answer.
+It runs on your machine as your assistant (`agent:assistant`): it exchanges
+your token for a session, so it may ask, read and withdraw its own asks, and
+never answer or approve them. A person answers in the [web UI](#the-web-ui)'s
+Inbox. Build it, put your dev token in a file, and add it to the project's
+`.mcp.json`:
+
+```sh
+go build -o bin/ori-mcp ./cmd/ori-mcp
+printf 'dev-ana-not-a-secret\n' > ~/.ori-token && chmod 600 ~/.ori-token
+```
+
+```json
+{"mcpServers": {"ori": {"command": "/path/to/work-kernel/bin/ori-mcp", "env": {
+  "ORI_URL": "http://localhost:8080", "ORI_NAMESPACE": "acme",
+  "ORI_AGENT": "agent:assistant", "ORI_TOKEN_FILE": "/home/you/.ori-token"}}}}
+```
+
+The token goes in the file, never in `.mcp.json` (`ORI_TOKEN` is refused).
+Your user must grant the assistant `read`, `create` and `transition:*` (the
+example file does so for ana). The tools are `ask_person`,
+`request_approval`, `check_answer` (waits up to 50 s) and `withdraw`; see
+`docs/design.md`, "Ask a person, step 3, as built".
+
 ## Reset
 
 ```sh
