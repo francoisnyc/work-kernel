@@ -384,6 +384,11 @@ type Type struct {
 	// workflow on another system owns the Items, and only MirrorItem writes
 	// them. nil for every other Type.
 	Mirror *Mirror `yaml:"mirror" json:"mirror,omitempty"`
+	// Exchanged (Ask a person, step 3; see exchanged.go): what a session
+	// the user's own credential started (the token exchange, an assistant
+	// on the user's machine) may do with Items of this Type: create, and
+	// withdraw the Items it created. Empty: nothing but read.
+	Exchanged []string `yaml:"exchanged" json:"exchanged,omitempty"`
 	// Summary (a presentation hint) names the fields that summarise an
 	// Item under its title (a list row, a card): at most 3. Empty: none.
 	Summary []string `yaml:"summary" json:"summary,omitempty"`

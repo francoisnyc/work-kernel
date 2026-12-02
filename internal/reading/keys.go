@@ -115,9 +115,14 @@ var LeftOut = map[string]string{
 	// sets its state and every field; no one else changes it") needs a new
 	// part, and a new part needs a witness in witness_test.go, an existing
 	// test. Until the owner agrees that edit, the keys are left out.
-	"mirror.by":         "not read yet: its sentence waits for a witness (Phase B)",
-	"mirror.state":      "not read yet: its sentence waits for a witness (Phase B)",
-	"mirror.owns":       "not read yet: its sentence waits for a witness (Phase B)",
+	"mirror.by":    "not read yet: its sentence waits for a witness (Phase B)",
+	"mirror.state": "not read yet: its sentence waits for a witness (Phase B)",
+	"mirror.owns":  "not read yet: its sentence waits for a witness (Phase B)",
+	// Ask a person, step 3: who on the user's machine may ask. Its sentence
+	// ("the assistant on its person's machine may create it, and withdraw
+	// what it created") would need a new part and its witness; until then
+	// the key is left out, as the mirror's are.
+	"exchanged":         "not read yet: its sentence waits for a part and a witness (Ask a person, step 3)",
 	"version":           "the reading's heading names it",
 	"fields[].id":       "the field list at the top names it",
 	"fields[].type":     "the field list at the top: a field's type is checked on every write, which is no rule of the Type's to read",
