@@ -606,6 +606,8 @@ func (t *Type) check() error {
 	t.checkMigrate(r)
 	// A mirrored Type: nothing but its source moves or writes it.
 	t.checkMirror(r)
+	// Who on the user's machine may ask (Ask a person, step 3).
+	t.checkExchanged(r)
 	// Clears name fields, and may not sit on a held transition.
 	t.checkClears(r)
 	// Computed effects: the same, and each expression compiles to a value
