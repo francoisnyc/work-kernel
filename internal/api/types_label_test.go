@@ -33,6 +33,9 @@ var typeLabels = map[string]string{
 	// Ask a person: two Types of their own.
 	"question/versions/1":        "Question",
 	"action_approval/versions/1": "Approval",
+	// Ask a person, step 3: @2 adds exchanged.
+	"question/versions/2":        "Question",
+	"action_approval/versions/2": "Approval",
 }
 
 func TestListTypes_TheTypesOwnLabel(t *testing.T) {
