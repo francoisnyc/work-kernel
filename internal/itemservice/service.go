@@ -320,7 +320,9 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 		// An agent session creates only with the create power: another
 		// write power is not enough. Before the agent write rule, which an
 		// approval would not get past.
-		if err := checkWritePower(ctx, tx, req.Principal); err != nil {
+		// A session the user's own credential started creates only where
+		// the Type says exchanged: [create] (Ask a person, step 3).
+		if err := checkWritePowerAllowing(ctx, tx, req.Principal, ty.Exchanges(typedef.ExchangedCreate)); err != nil {
 			return WriteResult{}, err
 		}
 		if err := checkCreatePower(ctx, tx, req.Principal); err != nil {

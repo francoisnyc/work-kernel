@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/francoisnyc/work-kernel/internal/item"
+	"github.com/francoisnyc/work-kernel/internal/typedef"
 )
 
 // The agent session is not part of an idempotency key or of the request
@@ -22,6 +23,11 @@ import (
 // and the hash a write stored before the session left it.
 type reqHash struct {
 	op, now, legacy string
+	// to and fields: a transition's target state and whether it carried
+	// fields, which the replay gate needs to judge an exchanged session's
+	// withdrawal. Not part of the hash.
+	to     string
+	fields bool
 }
 
 // requestHashes is requestHash with the legacy hash and the operation.
@@ -34,7 +40,11 @@ func requestHashes(op string, req any) (reqHash, error) {
 	if err != nil {
 		return reqHash{}, err
 	}
-	return reqHash{op: op, now: now, legacy: legacy}, nil
+	h := reqHash{op: op, now: now, legacy: legacy}
+	if tr, ok := req.(TransitionRequest); ok {
+		h.to, h.fields = tr.ToState, len(tr.Fields) > 0
+	}
+	return h, nil
 }
 
 // matches reports whether a stored hash is this request's. A hash stored
@@ -84,7 +94,8 @@ func withoutSession(req any) any {
 // first), and the session's kind and a write power. A replay writes
 // nothing, so this is about what the answer tells: never anything the
 // session could not read. Other principals pass.
-func (k *Service) replayGate(ctx context.Context, tx pgx.Tx, p item.Principal, op string, res WriteResult) error {
+func (k *Service) replayGate(ctx context.Context, tx pgx.Tx, p item.Principal, h reqHash, res WriteResult) error {
+	op := h.op
 	if !item.IsKind(p.Actor, item.KindAgent) {
 		return nil
 	}
@@ -104,7 +115,35 @@ func (k *Service) replayGate(ctx context.Context, tx pgx.Tx, p item.Principal, o
 	if mirrors {
 		return checkMirrorWriter(ctx, tx, p)
 	}
-	return checkWritePower(ctx, tx, p)
+	// What a Type's exchanged lets a session the user's own credential
+	// started do, judged as a fresh write would (Ask a person, step 3).
+	exchangedMay, err := k.exchangedMay(ctx, tx, p, h, res.ItemID)
+	if err != nil {
+		return err
+	}
+	return checkWritePowerAllowing(ctx, tx, p, exchangedMay)
+}
+
+// exchangedMay reports whether a fresh write like the replayed one would
+// pass an exchanged session's check: a create of a Type that says
+// exchanged: [create], or a withdrawal exchangedWithdraw admits.
+func (k *Service) exchangedMay(ctx context.Context, tx pgx.Tx, p item.Principal, h reqHash, id uuid.UUID) (bool, error) {
+	if (h.op != "create" && h.op != "transition") || id == uuid.Nil {
+		return false, nil
+	}
+	var it lockedItem
+	if err := tx.QueryRow(ctx, `select type_id, type_version, created_by, coalesce(created_on_behalf_of, '')
+		  from items where id = $1`, id).Scan(&it.TypeID, &it.TypeVersion, &it.CreatedBy, &it.CreatedOnBehalfOf); err != nil {
+		return false, fmt.Errorf("read the replayed Item: %w", err)
+	}
+	ty, err := k.loadType(ctx, tx, it.TypeID, it.TypeVersion)
+	if err != nil {
+		return false, err
+	}
+	if h.op == "create" {
+		return ty.Exchanges(typedef.ExchangedCreate), nil
+	}
+	return exchangedWithdraw(ty, it, p, h.to, h.fields), nil
 }
 
 // mirrorMoves reports whether p is the mirror whose moves the Item's Type
