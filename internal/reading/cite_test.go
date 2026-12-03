@@ -98,6 +98,9 @@ func elements(ty *typedef.Type) []string {
 	if ty.Migrate != nil {
 		add("migrate")
 	}
+	if len(ty.Readers) > 0 {
+		add("readers")
+	}
 	sort.Strings(out)
 	return out
 }
