@@ -5809,3 +5809,38 @@ end 7, check 4, web 10 (11 Go tests passed from the start as guards). No test ch
 - The sandbox had no Docker daemon again: started `dockerd` by hand (nothing committed).
 
 **Open:** CI's result, in the PR. **Next session:** the Later items above, or MCP tasks once verified.
+
+## 2026-12-03 — Private asks (Phases A and B)
+
+**Phase A (questions).** The owner's answers, as the coordinator relayed them: a question is read by whoever asked
+and by `f_to`, an approval by whoever asked and the holders of `approver`, nobody else (no admin or auditor);
+agents strict (an agent reads a private ask only as part of its creator); a Type key `readers: [creator,
+'field:<id>', 'role:<name>']` judged at every read, beside the scope test (mechanism A), per version:
+`question@4` and `action_approval@4`, with @1 to @3 still creatable. Re-pointing `f_to` away from yourself and
+creating inside a private Item are refused; the `ListChanges` cursor fix is in this step.
+
+**Phase B (the failing tests, pushed; nothing implemented).** Stubs: the key parsed and stored (`typedef`), in the
+JSON Schema and `pli fmt`'s order, excused in the reading's key list; `policy.ReadersCondition` ("true"),
+`policy.Reads` (true), `ReaderRulesOf`, `ReadersArgs`. The two @4 Type files pass `pli fmt --check`; `pli check`
+finds on them what it finds on @3. New tests: typedef 5, policy 2, item service 12 and the property test, API 1,
+client 2, check 2. 15 fail for the right reason (the rule is not there); the rest are guards that pass.
+
+**Existing tests that fail until the coordinator's edits (9):** the Type counts and lists gained two versions
+(`TestPli_Types`, `TestParseDir_ReadsTheRepositorysTypes`, `TestListTypes_EveryVersionInOrder`,
+`TestListTypes_TheTypesOwnLabel`, `TestTypeLabel_TheRepositoryTypes`, `TestHints_AbsentStoresNothingNew`,
+`TestOlderVersions_TheRepositoryTypes`, `TestServices_TheRepositorysTypes`, `TestTypesCleanOrExplained`).
+
+**Surprises:**
+- A role's queue (`waiting_on: role:approver`) is read by anyone, holder or not: sam found ana's approval there.
+- An outsider's write is told apart from "not there" today (`FORBIDDEN`): the tests ask for the answer an Item
+  that does not exist gets, call by call, whoever asks.
+- The reading already has a section "Who sees it" on every Type (customers, placement). A second section "Who
+  reads it" would sit beside it: no reading test is written until the owner chooses (Open).
+- No program in the repository asks with `WithVersions` but tests: "the dev worker moves to @4" is `ori-mcp`
+  (`askmcp/kernel.go`, @2 today) and the documents.
+- The sandbox had no Docker daemon again: started `dockerd` by hand (nothing committed).
+
+**Open:** the reading's section (one "Who reads it", or sentences in "Who sees it"); whether a create that would
+hide the Item from its maker is refused like the re-pointing (the property test accepts either).
+**Next session:** Phase C, after the coordinator's existing-test edits: the load checks, the rule in
+`seeCondition`, `pageSQL` and `Project`, the two refusals, the cursor, `ori-mcp` on @4, the docs.
