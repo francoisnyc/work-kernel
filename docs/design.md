@@ -513,6 +513,17 @@ client → item service (Go, stateless)
   The rule is about Item data: `WhoAmI` carries none (the caller's own
   principal, roles and session) and is the one read answered to a principal
   that does not pass through `Project` (the owner's reading, 2026-11-26).
+- **Readers a Type declares (private asks).** A Type version may say
+  `readers: [creator, 'field:<id>', 'role:<name>']`. The rule joins the scope
+  test, the customer rule and the service rule in every read (`seeCondition`,
+  `pageSQL`) and in `policy.Project`; it only narrows. `creator` is the Item's
+  effective creator, as a whole (the person an agent acted for and their
+  agents, or the service). `field:` and `role:` match a person acting as
+  themselves; roles and the field are read at each read. A write that would
+  hide the Item from its maker is `ErrInvalid`; a create inside, or a move
+  into, such an Item is refused. Until `question@1`–`@3` and
+  `action_approval@1`–`@3` are closed, an ask is private only when the asker
+  names @4.
 - **History on the way out.** Event payloads keep opaque container IDs
   (`container_id`, `container_from`, `container_to`) for audit and replay.
   Anything that later exposes history or Watch to a principal passes each such

@@ -57,6 +57,7 @@ worker); the **item service** is the one program that reads and writes Items.
 - Every write takes an idempotency key and returns `commit_seq`.
 - A mirrored Item's owned fields are written only by `MirrorItem`, by its Type's `mirror.by` acting for the Item's bound user in a session started with that user's credential; its order is the source's `source_seq`, and an older one writes nothing (`SUPERSEDED`). Its other fields, and its state when the Type owns it, follow the Type's rules; the mirror moves it only by moves whose `allowed` is `mirror`. Each field has one owner.
 - A service (`service:<id>`) acts as itself, for nobody, with its token alone: no session, no role. It is closed by default: it creates Items only of a Type whose `services` names it, writes only fields whose `writable_by` names it, makes only moves whose `allowed` lets it in (by name, as creator, or by a `field:` that holds it), and reads only the Items it created.
+- A Type version's `readers` (`creator`, `field:<id>`, `role:<name>`) says who may read its Items, on top of their scope: it only narrows, and is judged at every read, never kept. `field:` and `role:` match people only, so an agent reads such an Item only as part of its creator. Anyone else is answered `NOT_FOUND` on every path, and nothing is created inside such an Item.
 - Lifecycle logic lives in one pure function in `internal/lifecycle/`, used by
   both the item service and the Temporal workflow. No lifecycle logic anywhere else.
 - No personal data (names, emails, free text) in `item_events.payload` —
