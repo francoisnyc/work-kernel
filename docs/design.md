@@ -7651,7 +7651,7 @@ and cursors, as built"), a worker that starts a new session finds its
 asks again and continues its follower's cursor; a stable session ID in
 the worker's config is allowed but no longer required. The MCP server and
 the exchanged session (step 3) and a `service:` principal with many users
-per worker (step 4) come later.
+per worker (step 4, "Ask a person, step 4, as built") came after.
 
 **Gaps.**
 
@@ -7845,6 +7845,110 @@ was driven end to end; the server targets 2025-11-25 without them.
 stdio against a testcontainers kernel). Eight existing tests gained the
 two new versions (counts, version and label lists, hints, older versions,
 and `question@2`'s REQUESTER_DECIDES explained as @1's).
+
+## Ask a person, step 4, as built: a service principal (2026-12-03)
+
+The split's fourth step: an orchestrator or worker runs as itself, a
+service (`service:<id>`), not as an agent acting for one user. One worker
+asks people on behalf of a process and serves many people. A new principal
+kind and a Type-format change; no API, proto, schema or dependency change.
+The owner's answers at Phase A (through the coordinator): a kind of its
+own, closed by default, named in the Type (option A), reads R1, no roles,
+the service as creator, new versions of the two Types, `WithVersions`,
+the Inbox badge and `SERVICE_DECIDES`; the CLAUDE.md rule and the "Who is
+calling" line at the tests gate.
+
+**What a service is, rule by rule.**
+
+| Rule | A service |
+| --- | --- |
+| Credential | A dev-token entry (`principal: service:<id>`), its token alone: no session, no grant, no powers. A `Pli-Agent-Session` header with it is `INVALID_ARGUMENT`; it never starts or exchanges a session. |
+| Acting for | Nobody, and nobody acts for it: `Principal.Valid` refuses a session, an `on_behalf_of`, and a service as anyone's `on_behalf_of`. |
+| Roles | None. The dev-token file refuses roles on a service, and `policy.Roles` answers none whatever the table says (as for a customer). |
+| Reads (R1) | Only the Items it created, for nobody, in scopes `VisibleCondition` allows: `policy.ServiceCondition` joins the scope test and the customer rule in every read (Get, Search, List, Count, history, links, rollups, ListChanges), and `policy.Project` hides anything else. A write on another's Item is `NOT_FOUND`. |
+| Creates | Only a Type whose `services` lists it (`NOT_ALLOWED` otherwise), within the Type's rules (start block, fields); no readers of its own; in a container only one it sees. |
+| Fields | Neither `people` nor `agents`: it writes a field only where `writable_by` names it (`FIELD_NOT_WRITABLE` otherwise), on create, update and in a move's patch. |
+| Moves | Never by an empty `allowed`, a role, `nobody` or the mirror's move; by `principal:service:<id>`, as `creator`, or by a `field:` that holds it. `except: [creator]` keeps it from what it created. |
+| Never | Links, migrations, readers or placement changes, `MirrorItem` (refused in this step, though `mirror.by` may name a service). |
+| Customers | It acts for none and sees no portal; a customer sees nothing it asked. |
+| Events | `actor = service:<id>`, `on_behalf_of` and `agent_session` empty. A kernel write it causes records no person. |
+| `mine`, `skip_own` | `mine`: the Items it created, for nobody; `skip_own`: its own events. |
+| Keys, cursors | Bound to (namespace, service): no session, so no replay gate. |
+| Principal fields | May hold a service (a question asked of a service; a `field:` that names the one that moves). |
+
+**The Type format (option A, by name).**
+
+```yaml
+services: [service:ask-worker]           # it may create Items of the Type
+fields:
+  - {id: f_question, writable_by: [people, agents, 'service:ask-worker']}
+transitions:
+  - {from: open, to: done, allowed: ['principal:service:ask-worker']}
+```
+
+Load checks, failing closed: each `services` entry is `service:<id>`
+(`INVALID_VALUE`), once (`DUPLICATE`); not on a mirrored Type
+(`CONFLICT`); a service named in a field's `writable_by` or by
+`principal:service:` in `allowed` must be listed in `services`
+(**`UNKNOWN_SERVICE`**, a new code: under R1 a service the key does not
+list could never use the entry). A field whose `writable_by` names only a
+service is not people's (`PeopleWrite`); a mirror-owned field names none.
+`start.allowed` takes no service: `services` is how a Type lets one
+create. In the JSON Schema and `pli fmt`'s key order (after `exchanged`);
+the reading leaves `services` out with a reason, and does not yet word a
+service in `writable_by`.
+
+**The creator and "the requester".** The service itself: `created_by =
+service:<id>`, no `created_on_behalf_of`. `allowed: [creator]` (withdraw)
+is the service alone; `except: [creator]` excludes only the service, so
+the approver is anyone holding `approver` (gap 1).
+
+**`question@3` and `action_approval@3`** are @2 plus `services:
+['service:ask-worker']`, the service on every field @2 opens to agents
+(the asker's), and `start.older_versions: [1, 2]`. The answer and the
+approver's fields stay people's. They keep `exchanged`, so the assistant
+asks with @3 too.
+
+**The packages.** `askperson.Dial(hc, url, token, "")` sends no session
+header: a service's token alone. `askperson.New(k, ns,
+askperson.WithVersions(3, 3))` asks with the @3 versions; existing
+callers stay on @1. `askworkflow` and `ori-mcp` are unchanged: one
+`FollowWorkflow` per service follows every ask it made, whoever it asked.
+The dev stack's service is `service:ask-worker` ("Ask worker").
+
+**Audit and readings.** The history shows `actor = service:ask-worker`
+(the web names it by its `display_name`, now allowed on a service). The
+Inbox marks a row a service created, or put in its state, "Service
+request · Ask worker", in the row and the panel; an agent's request keeps
+its badge. **`pli check`: `SERVICE_DECIDES`** (WARNING), a service moving
+into a decision state: from the Item it creates, along the moves it may
+make itself, writing itself into the principal fields it may write. A
+move whose `allowed` names it, or `creator`, is the Type's intent. The two
+@3 Types have none: every decision gives a field the service may not
+write.
+
+**Gaps (journal, Later).**
+
+1. A person whose process the service runs may approve that process's
+   request: `except: [creator]` excludes only the service (`field:` in
+   `except` is Later).
+2. `MirrorItem` by a service is refused, though `mirror.by` may name one.
+3. A service reads and moves only what it created: an orchestrator moving
+   a case people created waits.
+4. A hook's `creator` is the service: "email the requester" finds nobody.
+5. Revoking a service is a dev-token edit; real sign-on brings its
+   credential.
+6. `question@3` names the dev stack's worker; another deployment's service
+   needs its own version.
+7. `SERVICE_DECIDES` follows the service's own moves only, not what
+   people do to the Item in between; it writes no witness run.
+
+**Tests:** item 3, devtoken 4, typedef 5, policy 3, item service 20
+(`service_ask_test.go`, negative first), API 7, the client and the
+Temporal end to end 7, check 4, web 10. Nine existing tests gained the @3
+versions and the dev stack's service, one followed `exchanged` from @2 on,
+and the problem codes gained `UNKNOWN_SERVICE` (the coordinator's commits,
+owner-approved).
 
 ## Out of scope for the spike
 

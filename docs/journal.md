@@ -58,6 +58,23 @@ Ideas noted during the spike, not built yet.
   - **2026-07-28 (`server/discover`, stateless).** The server answers `-32601`, so Claude Code falls back to
     `initialize` at 2025-11-25.
 
+- **Ask a person, step 4's Later items** (a service principal, design.md, "Ask a person, step 4, as built"):
+  - **`field:` in `except`.** `except: [creator]` excludes only the service, so a person whose process the service
+    runs may approve that process's request; `except: ['field:f_for']` would keep them out.
+  - **`MirrorItem` by a service.** Refused in this step, though `mirror.by` may name a service (the load check
+    accepts it).
+  - **A service reading or moving others' Items.** R1 lets it read and move only what it created; an orchestrator
+    that moves a case people created needs a Type-named read rule.
+  - **A hook's `creator` when a service asked:** "email the requester" finds a service, not a person.
+  - **A service's credential.** Revoking one is a dev-token edit today; real sign-on brings a service credential.
+  - **Named services and shared Types.** `question@3` names the dev stack's `service:ask-worker`; another
+    deployment's service needs its own version (option B, a class consent, was the alternative).
+  - **`SERVICE_DECIDES` along people's moves.** The check follows the service's own moves from its create, not what
+    people do to the Item in between, and writes no witness run for it.
+  - **The reading's words for a service:** the `services` key (left out with a reason) and a `service:<id>` entry in
+    `writable_by` (not worded yet): a part and its witness.
+  - **A service acting for a person** (an assertion of whom it asks for) stays out: its own decision.
+
 - **Items mirrored from a workflow, Phase M's Later items** (design.md, "Items mirrored from a workflow, mixed, as
   built (Phase M)"):
   - **An approval going stale when an owned value changes.** The workflow may change `f_total` after an approver read
@@ -5755,3 +5772,40 @@ bundle holds task client code for both versions; the 2026-07-28 path strips 2025
 
 **Open:** CI's result, in the PR. **Next session:** step 4, a
 `service:` principal per orchestrator, or MCP tasks once verified.
+
+## 2026-12-03 — Ask a person, step 4: a service principal (Phases A to D)
+
+**Built:** `service:<id>`, a principal kind of its own (`item.KindService`): its token alone, no session, no grant,
+no role, acting for nobody. Closed by default: the Type key `services` (who may create), `service:<id>` in
+`writable_by` and `principal:service:<id>` in `allowed`, with their load checks and a new code, `UNKNOWN_SERVICE`;
+`policy.MayWriteField` and `MayTransition` let a service in only by name, as creator or by a `field:` holding it;
+R1, a service reads only the Items it created (`policy.ServiceCondition` in every read, `policy.Project` as the
+gate); the item service refuses it links, migrations, readers and placement, and `MirrorItem`. `question@3` and
+`action_approval@3` name the dev stack's `service:ask-worker` ("Ask worker"). `askperson.Dial` sends no session
+header for an empty session; `askperson.WithVersions`. `pli check`'s `SERVICE_DECIDES`. The Inbox's "Service request
+· Ask worker". No API, proto, schema or dependency change. design.md, "Ask a person, step 4, as built"; the README's
+dev tokens; the roadmap.
+
+**Decided (the owner, through the coordinator):** at Phase A, a kind of its own, option A (named in the Type), R1,
+no roles, the service as creator, @3 versions, `WithVersions`, the badge and `SERVICE_DECIDES`, `MirrorItem`
+refused for now. At the tests gate: the tests; nine existing-test edits (0bde1f9), `exchanged_test` from @2 on
+(80bb08d), the CLAUDE.md rule and the "Who is calling" line (b7bae8d), `UNKNOWN_SERVICE`'s case and design.md row
+(6a0588e), all the coordinator's commits.
+
+**Tests:** new: item 3, devtoken 4, typedef 5, policy 3, item service 20, API 7, the client and the Temporal end to
+end 7, check 4, web 10 (11 Go tests passed from the start as guards). No test changed in Phase C.
+
+**Surprises:**
+- Most of the "agent or not" branches in the item service default to "a person", so a valid service was open
+  everywhere the moment `KindOf` knew it: the read rule had to join `seeCondition` (one place) and `Project`, and
+  `authorize`'s fast path for an empty `allowed` had to skip services.
+- Update and Transition check the customer rule under the lock but read visibility only by scope: a service needed
+  the same item-level check, or another's Item answered `FORBIDDEN` instead of `NOT_FOUND`.
+- A principal field held only users and agents: asking a service a question (`f_to`) needed services there too.
+- Declaring `UNKNOWN_SERVICE` breaks two tests that read every code until design.md and `problems_test` list it:
+  the coordinator pushed those right after the declaration.
+- `SERVICE_DECIDES` sits apart from the search over people and agents (whose requester is a person): a search of
+  the service's own moves. Following what people do in between is Later.
+- The sandbox had no Docker daemon again: started `dockerd` by hand (nothing committed).
+
+**Open:** CI's result, in the PR. **Next session:** the Later items above, or MCP tasks once verified.
