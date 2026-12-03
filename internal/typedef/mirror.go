@@ -249,7 +249,7 @@ func (t *Type) checkMirror(r reporter) {
 			"%s: %s is the mirror's (%s writes it): it has one owner", how, id, m.By)
 	}
 	for i, f := range t.Fields {
-		if t.Owned(f.ID) && (f.WritableBy != WritableByAnyone || len(f.WritableByRoles) > 0 || f.WritableByPeople || f.WritableByAgents) {
+		if t.Owned(f.ID) && (f.WritableBy != WritableByAnyone || len(f.WritableByRoles) > 0 || f.WritableByPeople || f.WritableByAgents || len(f.WritableByServices) > 0) {
 			two(at("fields", i, "writable_by"), "writable_by", f.ID)
 		}
 	}

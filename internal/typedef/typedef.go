@@ -489,12 +489,13 @@ func (t *Type) problems() Problems {
 // PeopleWrite reports whether any person (a user or a customer) may write
 // the field on the public door, roles aside: when its writable_by lists
 // people, or lists nothing at all (the default: closed to agents, open to
-// people). A kernel field is no one's.
+// people). A list that names only agents, roles or services is not
+// people's. A kernel field is no one's.
 func (f Field) PeopleWrite() bool {
 	if f.WritableBy == WritableByKernel {
 		return false
 	}
-	return f.WritableByPeople || (len(f.WritableByRoles) == 0 && !f.WritableByAgents)
+	return f.WritableByPeople || (len(f.WritableByRoles) == 0 && !f.WritableByAgents && len(f.WritableByServices) == 0)
 }
 
 // Field returns the field with the given ID. The second value reports
@@ -617,6 +618,8 @@ func (t *Type) check() error {
 	t.checkMirror(r)
 	// Who on the user's machine may ask (Ask a person, step 3).
 	t.checkExchanged(r)
+	// Which services the Type names (Ask a person, step 4).
+	t.checkServices(r)
 	// Clears name fields, and may not sit on a held transition.
 	t.checkClears(r)
 	// Computed effects: the same, and each expression compiles to a value
@@ -850,10 +853,12 @@ func (t *Type) checkAllowedEntry(r reporter, p, name string, allowed []string, e
 		return
 	}
 	// A principal entry names a typed principal ID that may act.
+	// (A service, service:<id>, is checkServices's: its form, and that the
+	// Type lists it.)
 	if strings.HasPrefix(entry, AllowedPrincipalPrefix) &&
-		!item.IsKind(who, item.KindUser, item.KindAgent, item.KindSystem, item.KindHook) {
-		r.fail(CodeInvalidValue, p, "Write principal: followed by user:<id>, agent:<id>, system:<id> or hook:<type>:<hook-id>",
-			"transition %s: allowed entry %q must name user:<id>, agent:<id>, system:<id> "+
+		!item.IsKind(who, item.KindUser, item.KindAgent, item.KindSystem, item.KindHook, item.KindService) {
+		r.fail(CodeInvalidValue, p, "Write principal: followed by user:<id>, agent:<id>, service:<id>, system:<id> or hook:<type>:<hook-id>",
+			"transition %s: allowed entry %q must name user:<id>, agent:<id>, service:<id>, system:<id> "+
 				"or hook:<type>:<hook-id>", name, entry)
 		return
 	}
