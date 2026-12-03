@@ -418,6 +418,7 @@ func Register(r worker.Registry, k *itemservice.Service, opts WorkerOptions) {
 	r.RegisterActivityWithOptions(a.AfterReactionFailed, activity.RegisterOptions{Name: ActivityAfterReactionFailed})
 	r.RegisterActivityWithOptions(a.RunEnrich, activity.RegisterOptions{Name: ActivityRunEnrich})
 	r.RegisterActivityWithOptions(a.EnrichFallback, activity.RegisterOptions{Name: ActivityEnrichFallback})
+	r.RegisterActivityWithOptions(a.EnrichGaveUp, activity.RegisterOptions{Name: ActivityEnrichGaveUp})
 	r.RegisterActivityWithOptions(a.RunCheck, activity.RegisterOptions{Name: ActivityRunCheck})
 	r.RegisterActivityWithOptions(a.ResolveHold, activity.RegisterOptions{Name: ActivityResolveHold})
 	r.RegisterActivityWithOptions(a.RunAction, activity.RegisterOptions{Name: ActivityRunAction})

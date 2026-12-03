@@ -164,6 +164,17 @@ func (a *Activities) EnrichFallback(ctx context.Context, in HookInput) error {
 	return a.writeFields(ctx, c, in.IdempotencyKey, c.hook.Fallback)
 }
 
+// EnrichGaveUp records that an enrich hook with no fallback gave up: a
+// hook_failed event under the hook's own key, so a write the hook made
+// after all, or a second record, is a no-op.
+//
+// STUB (ticket triage, Phase B): not built. Errors are values in Go: the
+// stub says so by returning one, where Java would throw
+// UnsupportedOperationException.
+func (a *Activities) EnrichGaveUp(ctx context.Context, in HookFailedInput) error {
+	return errors.New("workflow: EnrichGaveUp is not built yet")
+}
+
 func (a *Activities) writeFields(ctx context.Context, c hookCall, key string, fields map[string]any) error {
 	_, err := a.Items.Internal().Update(ctx, itemservice.UpdateRequest{
 		IdempotencyKey: key, Principal: c.principal, ItemID: c.id, Fields: fields, Attribution: c.attr,

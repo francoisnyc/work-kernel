@@ -46,6 +46,12 @@ const (
 	ActivityRunCheck       = "RunCheck"       // runs a check and resolves its hold
 	ActivityResolveHold    = "ResolveHold"    // resolves a hold as error when its check cannot
 
+	// ActivityEnrichGaveUp records that an enrich hook with no fallback
+	// gave up (hook_failed under the hook's own key), which settles what
+	// was owed for its entry. STUB (ticket triage, Phase B): declared for
+	// the tests; the workflow does not call it yet.
+	ActivityEnrichGaveUp = "EnrichGaveUp"
+
 	// Action hooks (Step 7): a side effect on entering a state, keyed by the
 	// entry, never dropped.
 	ActivityRunAction  = "RunAction"  // runs an action hook and writes back what it made
@@ -119,6 +125,14 @@ const versionCanceledHoldNotAllowed = "canceled-hold-not-allowed"
 // nothing else happens), which no recorded history with a migrated event
 // can reach: until this step a migrate was refused while a run was alive.
 const versionMigrateReloads = "migrate-reloads"
+
+// versionEnrichGaveUpRecorded is the GetVersion change ID of the ticket
+// triage step: an enrich hook with no fallback that gives up has the item
+// service record it (ActivityEnrichGaveUp). Version 1 is that;
+// DefaultVersion is the old rule (nothing is called, nothing recorded),
+// which runs started before the change keep. STUB (Phase B): declared,
+// not yet asked for.
+const versionEnrichGaveUpRecorded = "enrich-gave-up-recorded"
 
 // MaxRetryInterval caps the pause between two attempts of an activity. A
 // hook gives up when its next attempt cannot start within its budget, so it
