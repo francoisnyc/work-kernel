@@ -1095,6 +1095,7 @@ stage 3 then also runs with every registered version, and adds
 | `UNKNOWN_LINK` | 2 | Names a link the Type cannot read |
 | `UNKNOWN_HOOK` | 2 | Names a hook the Type does not declare |
 | `UNKNOWN_REACTION` | 2, 3 | Names a reaction that does not exist (or reaches nothing) |
+| `UNKNOWN_SERVICE` | 2 | Names a service (in writable_by, or principal:service: in allowed) that the Type's services does not list |
 | `UNKNOWN_ACTION` | 2 | A hook's action is not in the catalogue (`contracts/`, `ListActions`) |
 | `ACTION_ARITY` | 2 | A hook's reads or writes do not match its action's |
 | `ACTION_KIND` | 2 | A hook of a kind its action does not serve (a check naming an enrich action) |
