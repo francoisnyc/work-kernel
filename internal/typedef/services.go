@@ -12,3 +12,9 @@ package typedef
 
 // ServicePrefix starts a service principal's ID: service:<id>.
 const ServicePrefix = "service:"
+
+// CodeUnknownService: a writable_by entry service:<id>, or an allowed
+// entry principal:service:<id>, names a service the Type's `services`
+// does not list. A service reads only the Items it created, so one the
+// key does not list could never use the entry.
+const CodeUnknownService Code = "UNKNOWN_SERVICE"
