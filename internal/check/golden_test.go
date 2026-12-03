@@ -94,7 +94,7 @@ var bakeoffRows = []row{
 		finding: ptr(key{check.CodeAgentDecides, check.SeverityWarning, "transitions[6]", "guard:f_amount > 0, guard:f_amount >= 1000, role:finance"})},
 	{file: "temporal-bakeoff/results/attacks-review-kernel.md", attempt: "a colleague with no part in it reads ana's purchase (and its history)", result: "FAIL",
 		dir: camundaDir, id: "purchase", version: 1,
-		why: "who reads an Item is its scope's readers, data in Postgres, not the Type: the report's NotChecked line 'who reads it: scopes decide, not the Type'"},
+		why: "who reads an Item is its scope's readers, data in Postgres, not the Type: the report's NotChecked line 'who reads it: scopes decide, and a Type's readers (read, not checked)'"},
 
 	// Refused rows that a finding could contradict.
 	{file: "temporal-bakeoff/results/attacks-kernel.md", attempt: "the owner approves her own request (fay asks for the ledger, which she owns)", result: "PASS (refused)",
@@ -198,7 +198,7 @@ func TestBakeoffMatch(t *testing.T) {
 
 	// 3. The "who reads" row is explained by a NotChecked line the report
 	// does print.
-	if !slices.Contains(reports[camundaDir].NotChecked, "who reads it: scopes decide, not the Type") {
+	if !slices.Contains(reports[camundaDir].NotChecked, "who reads it: scopes decide, and a Type's readers (read, not checked)") {
 		t.Errorf("NotChecked %q: no 'who reads' line", reports[camundaDir].NotChecked)
 	}
 
