@@ -102,7 +102,12 @@ test("kim, a customer: her portal, her incident, its replies, and nothing else",
   await page.goto(`/#/items/${idOf(leesIncident)}`);
   await expect(page.getByRole("alert")).toContainText("NOT_FOUND");
 
-  // sam sees it all: the goals, the note, the reply.
+  // sam sees it all: the goals, the note, the reply. The worker creates the
+  // goals a moment after the incident, and a page reads its Items once, on
+  // load: both goals are there before sam opens it.
+  await expect
+    .poll(async () => (await sam.listItems({ parent: incident, pageSize: 50 })).items.filter((i) => i.type === type("sla_goal", 3)).length, { timeout: 30_000 })
+    .toBe(2);
   await actAs(page, "sam");
   await page.goto(`/#/items/${incidentId}`);
   const all = page.getByRole("list", { name: "Contained Items" }).getByRole("listitem");

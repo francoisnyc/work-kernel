@@ -98,6 +98,12 @@ func TestE2E_At_ContinueAsNew_KeepsTheTimer(t *testing.T) {
 	id := s.newLap(in(time.Hour), nil)
 	s.move(id, "active") // event 2: the timer is armed, an hour away
 	first := s.waitRunning(id)
+	// The run has read the end once before the end moves. A run is RUNNING
+	// before its first read of the Item: an end moved in that gap is read
+	// once, not twice.
+	eventually(t, 15*time.Second, "the first run read the end once", func() bool {
+		return activityCounts(t, id, first)[wf.ActivityLoadInstant] >= 1
+	})
 	end := in(12 * time.Second)
 	s.setEnd(id, end) // event 3: re-armed
 	s.waitDelivered(id)
