@@ -302,9 +302,10 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 		if err := checkVisible(ctx, tx, req.Principal, scopeID); err != nil {
 			return WriteResult{}, err
 		}
-		// A customer, and a service, create only in a container they see
-		// by their own rule, not the scope's alone.
-		if req.ContainerID != nil && (policy.CustomerOf(req.Principal) != "" || policy.ServiceOf(req.Principal) != "") {
+		// Anyone creates only in a container they see by every rule, not
+		// the scope's alone: a customer's, a service's, and the readers
+		// its Type version declares.
+		if req.ContainerID != nil {
 			if err := k.checkSeesInTx(ctx, tx, req.Principal, *req.ContainerID); err != nil {
 				return WriteResult{}, err
 			}
@@ -373,6 +374,13 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 		}
 		bump, err := decideContent(ty, "create", payload)
 		if err != nil {
+			return WriteResult{}, err
+		}
+		// A create that would hide the Item from its maker is refused, as a
+		// narrowing that does is (private asks): the readers its Type
+		// version declares must admit the one creating it.
+		if err := k.checkStillReads(ctx, tx, req.Principal, lockedItem{TypeID: ty.ID, TypeVersion: ty.Version,
+			CreatedBy: owner.Actor, CreatedOnBehalfOf: owner.OnBehalfOf}, fields); err != nil {
 			return WriteResult{}, err
 		}
 		// A row inserted in this transaction is locked until commit, so no
@@ -465,7 +473,11 @@ func (k *Service) Get(ctx context.Context, p item.Principal, id uuid.UUID) (item
 		return item.Item{}, err
 	}
 	// The scope was found readable; Project is still the one door out.
-	it, ok := policy.Project(p, []uuid.UUID{*it.ScopeID}, it, ty)
+	reader, err := k.asReader(ctx, p)
+	if err != nil {
+		return item.Item{}, err
+	}
+	it, ok := policy.Project(reader, []uuid.UUID{*it.ScopeID}, it, ty)
 	if !ok {
 		return item.Item{}, ErrNotFound
 	}

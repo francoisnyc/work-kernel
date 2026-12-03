@@ -595,6 +595,16 @@ func (k *Service) move(ctx context.Context, tx pgx.Tx, p item.Principal, id uuid
 		if err := checkVisible(ctx, tx, p, target); err != nil {
 			return uuid.Nil, err
 		}
+		// The destination's own rules too, then: nothing is moved into
+		// an Item whose Type version declares readers (private asks).
+		if err := k.checkSeesInTx(ctx, tx, p, *to); err != nil {
+			return uuid.Nil, err
+		}
+		if private, err := k.privateItem(ctx, tx, *to); err != nil {
+			return uuid.Nil, err
+		} else if private {
+			return uuid.Nil, fmt.Errorf("%w: nothing is moved into an Item whose Type declares readers", ErrForbidden)
+		}
 		var cycle bool
 		err := tx.QueryRow(ctx,
 			`with recursive up (id, container_id) as (

@@ -110,6 +110,19 @@ func Project(p item.Principal, visible []uuid.UUID, it item.Item, ty ...*typedef
 	if !serviceSees(p, it) {
 		return item.Item{}, false
 	}
+	// A Type version's readers (readers.go). The roles are the ones the
+	// item service read for this request; without them no role admits.
+	// The kernel's own actors (a hook reading its input) are not subject
+	// to it, as they are not to visibility.
+	if len(ty) == 1 && !item.IsKernelActor(p.Actor) {
+		var roles []string
+		if p.Roles != nil {
+			roles = *p.Roles
+		}
+		if !Reads(p, roles, it, ty[0]) {
+			return item.Item{}, false
+		}
+	}
 	if CustomerOf(p) != "" {
 		if len(ty) != 1 {
 			return item.Item{}, false

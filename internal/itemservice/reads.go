@@ -371,7 +371,7 @@ func (k *Service) pageSQL(ctx context.Context, q itemQuery) (string, pgx.NamedAr
 		args["after_at"], args["after_id"] = q.after.CreatedAt, q.after.ID
 		conds = append(conds, "(m.created_at, m.id) < (@after_at, @after_id)")
 	}
-	conds = append(conds, policy.VisibleCondition, policy.ServiceCondition("m"))
+	conds = append(conds, policy.VisibleCondition, policy.ServiceCondition("m"), policy.ReadersCondition("m"))
 
 	with := ""
 	if len(ctes) > 0 {

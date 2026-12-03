@@ -228,10 +228,15 @@ func parseOrigin(kind, o string) (typeID string, version int, name string, ok bo
 // human at the root of the cause: the cause's on_behalf_of, else its actor if
 // that is a user, else nobody. That is attribution only, never checked: a
 // hook must not fail because that human has since lost access.
-func admit(ctx context.Context, tx pgx.Tx, p item.Principal, id uuid.UUID, it lockedItem,
+func (k *Service) admit(ctx context.Context, tx pgx.Tx, p item.Principal, id uuid.UUID, it lockedItem,
 	kc *kernelCause) (item.Principal, error) {
 	if kc == nil {
 		if err := checkVisible(ctx, tx, p, it.ScopeID); err != nil {
+			return p, err
+		}
+		// The readers its Type version declares: as the scope, before
+		// any other check (private asks).
+		if err := k.checkReads(ctx, tx, p, it); err != nil {
 			return p, err
 		}
 		// Outside an agent session's scopes the Item does not exist for it;

@@ -144,7 +144,11 @@ func (k *Service) ListEvents(ctx context.Context, req ListEventsRequest) (ListEv
 	if err != nil {
 		return ListEventsResult{}, err
 	}
-	if _, ok := policy.Project(req.Principal, []uuid.UUID{*it.ScopeID}, it, ty); !ok {
+	reader, err := k.asReader(ctx, req.Principal)
+	if err != nil {
+		return ListEventsResult{}, err
+	}
+	if _, ok := policy.Project(reader, []uuid.UUID{*it.ScopeID}, it, ty); !ok {
 		return ListEventsResult{}, ErrNotFound
 	}
 

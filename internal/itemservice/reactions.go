@@ -538,7 +538,7 @@ func (in *Internal) ReactionFailed(ctx context.Context, req ReactionFailedReques
 		if err != nil {
 			return WriteResult{}, err
 		}
-		recorded, err := admit(ctx, tx, req.Principal, req.SourceID, it, kc)
+		recorded, err := k.admit(ctx, tx, req.Principal, req.SourceID, it, kc)
 		if err != nil {
 			return WriteResult{}, err
 		}

@@ -31,9 +31,11 @@ func customerPower(p string) bool {
 }
 
 // seeCondition is "may the principal read the Item row alias m (with its
-// scope row s)": the scope test, the customer rule and the service rule.
+// scope row s)": the scope test, the customer rule, the service rule and
+// the readers the Item's Type version declares (private asks).
 func seeCondition(m string) string {
-	return policy.VisibleCondition + " and " + policy.CustomerCondition(m) + " and " + policy.ServiceCondition(m)
+	return policy.VisibleCondition + " and " + policy.CustomerCondition(m) + " and " + policy.ServiceCondition(m) +
+		" and " + policy.ReadersCondition(m)
 }
 
 // seeArgs returns the named arguments seeCondition and the customer
@@ -41,17 +43,105 @@ func seeCondition(m string) string {
 // registered Types (cached).
 func (k *Service) seeArgs(ctx context.Context, p item.Principal) (pgx.NamedArgs, error) {
 	args := policy.VisibleArgs(p)
+	types, err := k.ListTypes(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var rules policy.CustomerRules
 	if policy.CustomerOf(p) != "" {
-		types, err := k.ListTypes(ctx)
-		if err != nil {
-			return nil, err
-		}
 		rules = policy.RulesOf(types)
 	}
 	policy.CustomerArgs(p, rules, args)
 	policy.ServiceArgs(p, args)
+	// A Type's readers: the rules of every registered version, and the
+	// caller's roles, read now (never the ones a Principal came in with).
+	roles, err := k.readerRoles(ctx, k.pool, p)
+	if err != nil {
+		return nil, err
+	}
+	policy.ReadersArgs(p, roles, policy.ReaderRulesOf(types), args)
 	return args, nil
+}
+
+// readerRoles are the roles a Type's readers may match for p: those the
+// actor holds in the namespace, read now, when p is a person acting as
+// themselves; none for anyone else (a role: entry matches people only).
+func (k *Service) readerRoles(ctx context.Context, q policy.Querier, p item.Principal) ([]string, error) {
+	if !item.IsKind(p.Actor, item.KindUser) || (p.OnBehalfOf != "" && p.OnBehalfOf != p.Actor) {
+		return []string{}, nil
+	}
+	return policy.Roles(ctx, q, nsOf(p), p.Actor)
+}
+
+// checkReads is ErrNotFound unless the readers the Item's Type version
+// declares admit p (always nil for a Type without readers). It is the Go
+// form of the rule, on a row the write has locked.
+func (k *Service) checkReads(ctx context.Context, q policy.Querier, p item.Principal, it lockedItem) error {
+	ty, err := k.loadType(ctx, q, it.TypeID, it.TypeVersion)
+	if err != nil {
+		return err
+	}
+	if !ty.Private() {
+		return nil
+	}
+	roles, err := k.readerRoles(ctx, q, p)
+	if err != nil {
+		return err
+	}
+	if !policy.Reads(p, roles, item.Item{CreatedBy: it.CreatedBy, CreatedOnBehalfOf: it.CreatedOnBehalfOf, Fields: it.Fields}, ty) {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// checkStillReads is ErrInvalid when fields, the Item's fields after a
+// write, would hide the Item from the public principal making it: the
+// readers its Type version declares would no longer admit them. The
+// kernel's own actors are not judged (they are not readers).
+func (k *Service) checkStillReads(ctx context.Context, q policy.Querier, p item.Principal, it lockedItem, fields map[string]any) error {
+	if item.IsKernelActor(p.Actor) {
+		return nil
+	}
+	after := it
+	after.Fields = fields
+	if err := k.checkReads(ctx, q, p, after); errors.Is(err, ErrNotFound) {
+		return &InvalidError{Path: "fields", Reason: "this would hide the Item from you"}
+	} else if err != nil {
+		return err
+	}
+	return nil
+}
+
+// privateItem reports whether the Item's Type version declares readers.
+func (k *Service) privateItem(ctx context.Context, q policy.Querier, id uuid.UUID) (bool, error) {
+	var (
+		typeID  string
+		version int
+	)
+	err := q.QueryRow(ctx, `select type_id, type_version from items where id = $1`, id).Scan(&typeID, &version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read the container's Type: %w", err)
+	}
+	ty, err := k.loadType(ctx, q, typeID, version)
+	if err != nil {
+		return false, err
+	}
+	return ty.Private(), nil
+}
+
+// asReader returns p with its Roles set from the server's own records,
+// over whatever the caller's Principal held: what policy.Project needs to
+// judge a Type's readers. Every read calls it before Project.
+func (k *Service) asReader(ctx context.Context, p item.Principal) (item.Principal, error) {
+	roles, err := k.readerRoles(ctx, k.pool, p)
+	if err != nil {
+		return p, err
+	}
+	p.Roles = &roles
+	return p, nil
 }
 
 // customerSees reports whether the customer rule admits the Item for p

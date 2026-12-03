@@ -92,8 +92,8 @@ func (s *session) actingUser() string {
 // question@2 and action_approval@2 (an exchanged session may create those).
 func (s *session) client() *askperson.Client {
 	c := askperson.New(bearer(s.hc, s.cfg.URL, s.currentToken), s.cfg.Namespace)
-	c.QuestionType = c.Parent + "/types/question/versions/2"
-	c.ApprovalType = c.Parent + "/types/action_approval/versions/2"
+	c.QuestionType = c.Parent + "/types/question/versions/4"
+	c.ApprovalType = c.Parent + "/types/action_approval/versions/4"
 	return c
 }
 

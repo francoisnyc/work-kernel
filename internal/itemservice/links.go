@@ -129,11 +129,23 @@ func (k *Service) linkWrite(ctx context.Context, req LinkRequest, add bool) (Wri
 			return WriteResult{}, err
 		}
 		dst := ends[req.TargetID]
-		recorded, err := admit(ctx, tx, req.Principal, req.SourceID, src, nil)
-		if err != nil {
-			return WriteResult{}, err
+		// What is not found comes first, for both ends, before a session's
+		// powers: an end the caller cannot read does not exist for them,
+		// whatever else would refuse the link. The target by its own rules
+		// too (a customer's, a service's, the readers its Type declares).
+		for _, end := range []struct {
+			id    uuid.UUID
+			scope uuid.UUID
+		}{{req.SourceID, src.ScopeID}, {req.TargetID, dst.ScopeID}} {
+			if err := checkVisible(ctx, tx, req.Principal, end.scope); err != nil {
+				return WriteResult{}, err
+			}
+			if err := k.checkSeesInTx(ctx, tx, req.Principal, end.id); err != nil {
+				return WriteResult{}, err
+			}
 		}
-		if err := checkVisible(ctx, tx, req.Principal, dst.ScopeID); err != nil {
+		recorded, err := k.admit(ctx, tx, req.Principal, req.SourceID, src, nil)
+		if err != nil {
 			return WriteResult{}, err
 		}
 		if err := checkInSession(ctx, tx, req.Principal, &req.TargetID); err != nil {

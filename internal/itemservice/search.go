@@ -89,6 +89,10 @@ func (k *Service) Search(ctx context.Context, req SearchRequest) (SearchResult, 
 	// version (a customer sees its customer fields only). Any count or
 	// total is taken from what Project returns, never before it. An
 	// agent's read of every result is recorded for the write rule.
+	reader, err := k.asReader(ctx, req.Principal)
+	if err != nil {
+		return SearchResult{}, err
+	}
 	items := make([]item.Item, 0, len(found))
 	var read []*uuid.UUID
 	for _, h := range found {
@@ -96,7 +100,7 @@ func (k *Service) Search(ctx context.Context, req SearchRequest) (SearchResult, 
 		if err != nil {
 			return SearchResult{}, err
 		}
-		if projected, ok := policy.Project(req.Principal, []uuid.UUID{*h.it.ScopeID}, h.it, ty); ok {
+		if projected, ok := policy.Project(reader, []uuid.UUID{*h.it.ScopeID}, h.it, ty); ok {
 			items = append(items, projected)
 			read = append(read, h.policyScope)
 		}

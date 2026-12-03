@@ -88,7 +88,7 @@ func ReadersArgs(p item.Principal, roles []string, r ReaderRules, args pgx.Named
 	}
 }
 
-const readersOf = `(select * from unnest(@rd_t::text[], @rd_v::int[], @rd_k::text[], @rd_x::text[]) as rd(t, v, k, x))`
+const readersOf = `unnest(@rd_t::text[], @rd_v::int[], @rd_k::text[], @rd_x::text[]) as rd(t, v, k, x)`
 
 // ReadersCondition is the rule as a predicate over the Item row alias m
 // (true for an Item whose Type version has no readers). Use it beside

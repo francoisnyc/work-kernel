@@ -43,6 +43,10 @@ func (k *Service) List(ctx context.Context, req ListRequest) (ListResult, error)
 		return ListResult{}, fmt.Errorf("list: %w", err)
 	}
 	// Every outbound path goes through Project, as in Search.
+	reader, err := k.asReader(ctx, req.Principal)
+	if err != nil {
+		return ListResult{}, err
+	}
 	items := make([]item.Item, 0, len(found))
 	var read []*uuid.UUID
 	for _, h := range found {
@@ -50,7 +54,7 @@ func (k *Service) List(ctx context.Context, req ListRequest) (ListResult, error)
 		if err != nil {
 			return ListResult{}, err
 		}
-		if projected, ok := policy.Project(req.Principal, []uuid.UUID{*h.it.ScopeID}, h.it, ty); ok {
+		if projected, ok := policy.Project(reader, []uuid.UUID{*h.it.ScopeID}, h.it, ty); ok {
 			items = append(items, projected)
 			read = append(read, h.policyScope)
 		}

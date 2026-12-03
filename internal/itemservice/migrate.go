@@ -164,7 +164,11 @@ func (k *Service) waitsOnBoth(ctx context.Context, tx pgx.Tx, p item.Principal, 
 	if err != nil {
 		return nil, nil, err
 	}
-	seen, ok := policy.Project(p, []uuid.UUID{it.ScopeID}, item.Item{
+	reader, err := k.asReader(ctx, p)
+	if err != nil {
+		return nil, nil, err
+	}
+	seen, ok := policy.Project(reader, []uuid.UUID{it.ScopeID}, item.Item{
 		TypeID: it.TypeID, TypeVersion: it.TypeVersion, ScopeID: &it.ScopeID, State: it.State, Fields: it.Fields,
 		CreatedBy: it.CreatedBy, CreatedOnBehalfOf: it.CreatedOnBehalfOf,
 	}, old)

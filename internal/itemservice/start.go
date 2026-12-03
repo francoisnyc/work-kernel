@@ -41,6 +41,18 @@ func (k *Service) checkStart(ctx context.Context, tx pgx.Tx, req CreateRequest, 
 	if !st.Creatable(req.TypeVersion, latest.Version) {
 		return &InvalidError{Path: "type", Reason: versionClosed}
 	}
+	// Nothing is created inside an Item whose Type version declares
+	// readers (private asks): a child sits in its container's scope, which
+	// everyone there reads.
+	if req.ContainerID != nil {
+		private, err := k.privateItem(ctx, tx, *req.ContainerID)
+		if err != nil {
+			return err
+		}
+		if private {
+			return &StartRefusedError{Reason: StartNotIn, TypeID: req.TypeID}
+		}
+	}
 	if st == nil {
 		return nil
 	}
