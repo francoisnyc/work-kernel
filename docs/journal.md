@@ -6,6 +6,11 @@ One entry per session, newest at the bottom.
 
 Ideas noted during the spike, not built yet.
 
+- **Ticket triage's Later item** (journal, 2026-12-03):
+  - **An enrich hook does not run again when its input arrives.** A ticket created with no customer ID runs its
+    enrich hooks once, on entering triage; giving the customer ID later, still in triage, fetches nothing:
+    `f_plan` stays `unknown` and `f_on_hold` unset. This is the incidents step's rerun (design.md, "Next step:
+    incidents").
 - **The two flaky tests' Later items** (journal, 2026-12-03):
   - **The item page does not refresh when reactions write after it loads.** It reads its Items once, on load and
     on Refresh (design.md says so), so a goal a reaction creates a moment later is not shown until the reader
@@ -5935,3 +5940,38 @@ keys gained `readers`). None of the Phase B tests changed in Phase C.
   the readers in Go from the row it locked, and reads a container or a link's target only as before.
 
 **Open:** CI's result, in the PR. **Next session:** closing versions 1 to 3, or the other Later items above.
+
+## 2026-12-03 — Ticket triage: a credit check that never answers (Phases A and B)
+
+**Phase A, what was found** (a scratch end-to-end run, not kept). A ticket created with no customer ID runs both
+of triage's enrich hooks, and both fail for good. `get_plan` writes its fallback. `get_credit_status` has none
+and records nothing, so it stays owed for as long as the ticket is in triage, and no run ever tries it again:
+every migrate is refused with `ACTION_UNFINISHED`. A person is not blocked (Accept works, and the debt goes with
+the state). The same happens with a customer ID when the ERP is down for the hook's whole budget. The flaw is in
+the kernel: "gave up" left no record, so it read the same as "not run yet". The migrate's quiet check only
+reports it. In `types/`, only `ticket@3` to `@10` have such a hook.
+
+**Decided** (the owner's answer, relayed by the coordinator): an enrich hook with no fallback that gives up
+records `hook_failed` under its own key, payload `{hook, reason}`, reasons `budget_exhausted` and
+`action_failed`; that settles it. The workflow calls it behind `workflow.GetVersion`. No `ticket@11`, no repair
+for the tickets already stuck (they free themselves when accepted or cancelled, or by a reset).
+
+**Phase B, built:** stubs only (`ActivityEnrichGaveUp`, its change ID, an `EnrichGaveUp` activity that answers
+"not built") and the tests: `internal/itemservice/enrich_gave_up_test.go`,
+`internal/workflow/enrich_gave_up_workflow_test.go`, `internal/workflow/enrich_gave_up_e2e_test.go`, and a
+history recorded before the change (`credit_case_enrich_gave_up_before_the_record.json`). Eight tests fail, for
+the behaviour not built; the seven that pin what must not change pass, the replay among them. Nothing else in
+the suite moved.
+
+**Surprised by:** the item service does not bind an enrich hook's write to its entry (only action hooks are
+asked, `confirmBound`); the workflow drops a left state's hooks instead. The new record is refused for an entry
+the Item is no longer in, as a cause not confirmed, which is new for enrich hooks.
+
+**Open:** the web e2e could not be run here; `web/e2e/seed.ts` creates tickets with no customer ID, which will
+each gain one `hook_failed` event. No web e2e counts a ticket's history, but the Inbox tests on those tickets
+should be run on a stack once the behaviour is built.
+
+**Next session starts at:** the owner's OK on the tests, then the implementation: `Internal.HookFailed` for an
+enrich hook with no fallback (current entry only, two reasons), `EnrichGaveUp`, the workflow call behind
+`GetVersion`, design.md's as-built section, and the coordinator's edits to the two existing test comments and
+the harness registration.
