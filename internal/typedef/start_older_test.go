@@ -279,7 +279,9 @@ func TestOlderVersions_TheRepositoryTypes(t *testing.T) {
 			// Ask a person, step 3.
 			"question@2": "[1]", "action_approval@2": "[1]",
 			// Ask a person, step 4.
-			"question@3": "[1 2]", "action_approval@3": "[1 2]"}[fmt.Sprintf("%s@%d", ty.ID, ty.Version)]; ok {
+			"question@3": "[1 2]", "action_approval@3": "[1 2]",
+			// Private asks.
+			"question@4": "[1 2 3]", "action_approval@4": "[1 2 3]"}[fmt.Sprintf("%s@%d", ty.ID, ty.Version)]; ok {
 			if got := keeps(stored[name(ty.ID, ty.Version)]); fmt.Sprint(got) != wantKept {
 				t.Errorf("%s@%d start.older_versions = %v, want %s", ty.ID, ty.Version, got, wantKept)
 			}

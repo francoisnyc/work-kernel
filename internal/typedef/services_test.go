@@ -189,9 +189,9 @@ func TestServices_TheRepositorysTypes(t *testing.T) {
 			t.Fatal(err)
 		}
 		stored[key] = m
-		isNew := (ty.ID == "question" || ty.ID == "action_approval") && ty.Version == 3
+		isNew := (ty.ID == "question" || ty.ID == "action_approval") && ty.Version >= 3
 		if isNew != (len(ty.Services) > 0) {
-			t.Errorf("%s: Services = %v; only question@3 and action_approval@3 have the key", key, ty.Services)
+			t.Errorf("%s: Services = %v; only question and action_approval, from @3, have the key", key, ty.Services)
 		}
 	}
 	for _, id := range []string{"question", "action_approval"} {

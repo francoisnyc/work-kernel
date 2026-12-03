@@ -39,6 +39,9 @@ var typeLabels = map[string]string{
 	// Ask a person, step 4: @3 adds the service.
 	"question/versions/3":        "Question",
 	"action_approval/versions/3": "Approval",
+	// Private asks: @4 adds readers.
+	"question/versions/4":        "Question",
+	"action_approval/versions/4": "Approval",
 }
 
 func TestListTypes_TheTypesOwnLabel(t *testing.T) {
