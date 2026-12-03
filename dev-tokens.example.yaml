@@ -5,7 +5,7 @@
 # Each token is one principal in one namespace; `pli --as NAME` picks one.
 # roles: what the principal holds in that namespace (added at start, never
 # removed). grants: what a user lets an agent do. display_name: an agent's
-# name on screens (the web Inbox), until sign-on brings real names.
+# or a service's name on screens (the web Inbox), until sign-on brings real names.
 tokens:
   # acme: seven users and an agent (lea and sam work in the PLAT software
   # project; ana watches it). In the HR directory
@@ -33,6 +33,11 @@ tokens:
   - {name: triage-bot, token: dev-triage-bot-not-a-secret, principal: "agent:triage-bot", namespace: acme, display_name: Triage agent}
   # The portal's bot: it acts for a customer, with a customer's powers.
   - {name: portal-bot, token: dev-portal-bot-not-a-secret, principal: "agent:portal-bot", namespace: acme, display_name: Portal agent}
+  # The dev stack's service (Ask a person, step 4): a worker that asks
+  # people for a process, as itself, with its token alone. It never holds
+  # a role, and acts only where a Type names it (question@3,
+  # action_approval@3).
+  - {name: ask-worker, token: dev-ask-worker-not-a-secret, principal: "service:ask-worker", namespace: acme, display_name: Ask worker}
   # globex: another namespace, which sees nothing of acme.
   - {name: carol, token: dev-carol-not-a-secret, principal: "user:carol", namespace: globex}
 

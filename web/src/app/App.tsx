@@ -18,14 +18,14 @@ import { Session, SessionProvider, apiFor } from "./session";
 const DEV_USERS = import.meta.env.VITE_DEV_USERS === "1";
 const CHOSEN = "pli.actAs"; // sessionStorage: per tab, so two tabs can be two users
 
-// The file's users, and its agents for their names on screens (the
-// Inbox, the look).
+// The file's users, and its agents and services for their names on
+// screens (the Inbox, the look).
 async function loadDevUsers(): Promise<{ users: DevUser[]; agents: DevAgent[] }> {
-  const { parseDevAgents, parseDevUsers } = await import("../model/devusers");
+  const { parseDevAgents, parseDevServices, parseDevUsers } = await import("../model/devusers");
   const res = await fetch("/dev-tokens.yaml", { cache: "no-store" });
   if (!res.ok) throw new Error(`the dev-token file is not served here (HTTP ${res.status})`);
   const text = await res.text();
-  return { users: parseDevUsers(text), agents: parseDevAgents(text) };
+  return { users: parseDevUsers(text), agents: [...parseDevAgents(text), ...parseDevServices(text)] };
 }
 
 export function App(): ReactElement {

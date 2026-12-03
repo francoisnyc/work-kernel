@@ -39,6 +39,8 @@ import {
   panelHash,
   panelOf,
   agentBadge,
+  serviceBadge,
+  serviceMark,
   agentLine,
   agentMark,
   agentWritten,
@@ -477,7 +479,9 @@ function Row({
   const make = (toState: string, fields: JsonObject, requestId: string) => onMove(it, toState, fields, requestId);
   const title = session.titleOf(it);
   // An agent's request (PR 3b): an agent created it or put it in its state.
+  // Else a service's (Ask a person, step 4): a service asked.
   const mark = agentMark(it, me, session.nameOf);
+  const service = mark ? undefined : serviceMark(it, session.nameOf);
   // Sent back to the reader: they answer on the Item's own page (a
   // customer replies there). Any other row without a move of theirs says
   // why, and its title opens it.
@@ -505,6 +509,12 @@ function Row({
         <>
           {" "}
           <AgentBadge text={agentBadge(mark)} />
+        </>
+      )}
+      {service && (
+        <>
+          {" "}
+          <AgentBadge text={serviceBadge(service)} />
         </>
       )}
       <p className="meta">
@@ -633,6 +643,7 @@ function Panel({ item: it, onMove, onClose }: { item: Item; onMove: Move; onClos
   // An agent's request (PR 3b): who acted, and for whom; what the agent
   // wrote, from the history read now (any other panel reads it on unfold).
   const mark = agentMark(it, session.user.principal, session.nameOf);
+  const service = mark ? undefined : serviceMark(it, session.nameOf);
   const marked = mark !== undefined;
   const [events, setEvents] = useState<ItemEvent[]>([]);
   useEffect(() => {
@@ -672,6 +683,11 @@ function Panel({ item: it, onMove, onClose }: { item: Item; onMove: Move; onClos
         {mark && (
           <>
             <AgentBadge text="Agent request" />{" "}
+          </>
+        )}
+        {service && (
+          <>
+            <AgentBadge text={serviceBadge(service)} />{" "}
           </>
         )}
         {typeLabel(type, session.types, it.type)} · {stateLabel(type, it.state)}

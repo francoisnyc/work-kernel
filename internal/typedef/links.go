@@ -15,7 +15,7 @@ import (
 // each side. Containment is not a link type: it keeps its own storage and
 // rules. Links never change who can see anything.
 
-// Principal is a field holding a principal: user:<id> or agent:<id>. It
+// Principal is a field holding a principal: user:<id>, agent:<id> or service:<id>. It
 // grants nothing; search can filter on it and guards can read it (a string
 // to CEL).
 const Principal FieldType = "principal"
@@ -163,10 +163,12 @@ func (t *Type) IncomingName(name string) (LinkType, bool) {
 	return LinkType{}, false
 }
 
-// checkPrincipalValue reports whether v is a principal a field may hold.
+// checkPrincipalValue reports whether v is a principal a field may hold: a
+// user, an agent, or a service (Ask a person, step 4: a question asked of
+// a service, a field: naming the one that moves).
 func checkPrincipalValue(v any) bool {
 	s, ok := v.(string)
-	return ok && item.IsKind(s, item.KindUser, item.KindAgent)
+	return ok && item.IsKind(s, item.KindUser, item.KindAgent, item.KindService)
 }
 
 // CheckLinkTargets checks that every link type of every Type in the set

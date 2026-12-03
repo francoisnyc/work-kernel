@@ -77,6 +77,11 @@ func (k *Service) Mirror(ctx context.Context, req MirrorRequest) (WriteResult, e
 	if !ty.Mirrored() {
 		return WriteResult{}, &InvalidError{Path: "type", Reason: "the Type is not mirrored"}
 	}
+	// A service mirrors nothing in this step (Ask a person, step 4: Later),
+	// though a Type's mirror.by may name one.
+	if item.IsKind(p.Actor, item.KindService) {
+		return WriteResult{}, fmt.Errorf("%w: a service does not mirror Items yet", ErrForbidden)
+	}
 	// Only the Type's writer: no person, no other agent, no customer, not
 	// the kernel. An agent writer acts for a user (the Item's).
 	if p.Actor != ty.Mirror.By || (item.IsKind(p.Actor, item.KindAgent) && !item.IsKind(p.OnBehalfOf, item.KindUser)) {

@@ -151,7 +151,7 @@ func members(f Field, v any) ([]string, string) {
 			}
 		case Principal:
 			if !checkPrincipalValue(s) {
-				return nil, "every member must be a principal, user:<id> or agent:<id>"
+				return nil, "every member must be a principal, user:<id>, agent:<id> or service:<id>"
 			}
 		case Date:
 			if !isDate(s) {

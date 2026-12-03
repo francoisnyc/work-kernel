@@ -360,6 +360,16 @@ func (f Field) checkRoles(r reporter, p string) error {
 			seen[e] = true
 			continue
 		}
+		// A service entry (Ask a person, step 4): its form and whether the
+		// Type lists it are checkServices's; here, only twice.
+		if strings.HasPrefix(e, ServicePrefix) {
+			if seen[e] {
+				r.fail(CodeDuplicate, at(p, "writable_by", i), "Remove the second one",
+					"field %s: writable_by names %s twice", f.ID, e)
+			}
+			seen[e] = true
+			continue
+		}
 		role := strings.TrimPrefix(e, AllowedRolePrefix)
 		if !roleNameRe.MatchString(role) {
 			r.fail(CodeInvalidName, at(p, "writable_by", i), "Name the role in lower case, digits, _ and -",
@@ -778,6 +788,7 @@ func (f *Field) UnmarshalYAML(n *yaml.Node) error {
 	}
 	*f = Field(p)
 	f.writers = listedWriters(wb)
+	wb, f.WritableByServices = takeServices(wb)
 	wb, f.WritableByPeople, f.WritableByAgents = takeWriters(wb)
 	by, roles, err := decodeWritableBy(wb)
 	f.WritableBy, f.WritableByRoles = by, roles
@@ -785,7 +796,7 @@ func (f *Field) UnmarshalYAML(n *yaml.Node) error {
 }
 
 // listedWriters returns a writable_by list's entries as written, when it
-// names people or agents; nil otherwise.
+// names people, agents or a service; nil otherwise.
 func listedWriters(wb *yaml.Node) []string {
 	wb = resolveAlias(wb)
 	if wb == nil || wb.Kind != yaml.SequenceNode {
@@ -796,7 +807,7 @@ func listedWriters(wb *yaml.Node) []string {
 	for _, e := range wb.Content {
 		v := resolveAlias(e)
 		out = append(out, v.Value)
-		if v.Value == WriterPeople || v.Value == WriterAgents {
+		if v.Value == WriterPeople || v.Value == WriterAgents || strings.HasPrefix(v.Value, ServicePrefix) {
 			other = true
 		}
 	}
@@ -804,6 +815,25 @@ func listedWriters(wb *yaml.Node) []string {
 		return nil
 	}
 	return out
+}
+
+// takeServices returns a writable_by list without its service:<id>
+// entries, and those entries as written (Ask a person, step 4).
+func takeServices(wb *yaml.Node) (rest *yaml.Node, services []string) {
+	wb = resolveAlias(wb)
+	if wb == nil || wb.Kind != yaml.SequenceNode {
+		return wb, nil
+	}
+	cp := *wb
+	cp.Content = nil
+	for _, e := range wb.Content {
+		if v := resolveAlias(e); v.Kind == yaml.ScalarNode && strings.HasPrefix(v.Value, ServicePrefix) {
+			services = append(services, v.Value)
+			continue
+		}
+		cp.Content = append(cp.Content, e)
+	}
+	return &cp, services
 }
 
 // takeWriters returns a field's writable_by list without its people and

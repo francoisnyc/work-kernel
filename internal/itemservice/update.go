@@ -56,6 +56,11 @@ func (k *Service) Update(ctx context.Context, req UpdateRequest) (WriteResult, e
 	if err := checkPublic(req.Principal, req.Attribution); err != nil {
 		return WriteResult{}, err
 	}
+	if req.Policy != nil || req.Move != nil {
+		if err := k.refuseService(ctx, req.Principal, req.ItemID, "changes no readers or placement"); err != nil {
+			return WriteResult{}, err
+		}
+	}
 	if err := k.refuseCustomer(ctx, req.Principal, req.ItemID); err != nil {
 		return WriteResult{}, err
 	}
@@ -121,6 +126,12 @@ func (k *Service) update(ctx context.Context, req UpdateRequest, kc *kernelCause
 		recorded, err := admit(ctx, tx, req.Principal, req.ItemID, it, kc)
 		if err != nil {
 			return WriteResult{}, err
+		}
+		// A service updates only what it created (Ask a person, step 4).
+		if policy.ServiceOf(req.Principal) != "" {
+			if err := k.checkSeesInTx(ctx, tx, req.Principal, req.ItemID); err != nil {
+				return WriteResult{}, err
+			}
 		}
 		if err := checkExpectedSeq(it, req.ExpectedItemSeq, req.ExpectedContentSeq); err != nil {
 			return WriteResult{}, err

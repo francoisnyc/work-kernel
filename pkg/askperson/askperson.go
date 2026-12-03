@@ -34,6 +34,7 @@ package askperson
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 
 	"connectrpc.com/connect"
@@ -59,12 +60,17 @@ type Kernel interface {
 }
 
 // Dial returns a kernel client that calls as an agent: its own token, and
-// the session's ID in the AgentSessionHeader.
+// the session's ID in the AgentSessionHeader. A service (service:<id>,
+// Ask a person, step 4) calls with its token alone: pass an empty session.
 func Dial(hc connect.HTTPClient, baseURL, token, session string, opts ...connect.ClientOption) kernelv1connect.ItemServiceClient {
 	auth := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			req.Header().Set("Authorization", "Bearer "+token)
-			req.Header().Set(AgentSessionHeader, session)
+			// A service's token is the credential alone (Ask a person,
+			// step 4): an empty session sends no header at all.
+			if session != "" {
+				req.Header().Set(AgentSessionHeader, session)
+			}
 			return next(ctx, req)
 		}
 	})
@@ -182,7 +188,7 @@ func kernelError(err error) error {
 // RequestID is the key of one pause of one run: "<run>:<pause>".
 func RequestID(run, pause string) string { return run + ":" + pause }
 
-// Client asks, reads and withdraws, as one agent session.
+// Client asks, reads and withdraws, as one agent session or one service.
 type Client struct {
 	Kernel       Kernel
 	Parent       string // namespaces/{ns}
@@ -190,13 +196,31 @@ type Client struct {
 	ApprovalType string // namespaces/{ns}/types/action_approval/versions/1
 }
 
+// Option changes a new client (a function that sets a field: Go's usual
+// stand-in for Java's builder).
+type Option func(*Client)
+
+// WithVersions asks with question@<question> and
+// action_approval@<approval>: a service asks with @3, the first versions
+// that name it (Ask a person, step 4).
+func WithVersions(question, approval int) Option {
+	return func(c *Client) {
+		c.QuestionType = fmt.Sprintf("%s/types/question/versions/%d", c.Parent, question)
+		c.ApprovalType = fmt.Sprintf("%s/types/action_approval/versions/%d", c.Parent, approval)
+	}
+}
+
 // New returns a client for the namespace, asking with question@1 and
-// action_approval@1.
-func New(k Kernel, namespace string) *Client {
+// action_approval@1 unless an option says otherwise.
+func New(k Kernel, namespace string, opts ...Option) *Client {
 	parent := "namespaces/" + namespace
-	return &Client{Kernel: k, Parent: parent,
+	c := &Client{Kernel: k, Parent: parent,
 		QuestionType: parent + "/types/question/versions/1",
 		ApprovalType: parent + "/types/action_approval/versions/1"}
+	for _, o := range opts {
+		o(c)
+	}
+	return c
 }
 
 // AskQuestion creates the question (or finds the one this key created) and

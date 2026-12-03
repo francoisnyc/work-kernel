@@ -95,6 +95,9 @@ func (k *Service) linkWrite(ctx context.Context, req LinkRequest, add bool) (Wri
 	if err := k.refuseCustomer(ctx, req.Principal, req.SourceID); err != nil {
 		return WriteResult{}, err
 	}
+	if err := k.refuseService(ctx, req.Principal, req.SourceID, "makes no links"); err != nil {
+		return WriteResult{}, err
+	}
 	if err := checkOptions(req.ExpectedItemSeq, req.ExpectedContentSeq, req.Attribution); err != nil {
 		return WriteResult{}, err
 	}

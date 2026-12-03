@@ -83,8 +83,9 @@ export PATH="$PWD/bin:$PATH"
 There is no real sign-on yet. [`dev-tokens.example.yaml`](dev-tokens.example.yaml)
 maps fake bearer tokens to principals: `ana` and `bob` (who holds the
 `approver` role), `lea` and `sam` (who work in the PLAT project below) and the
-agent `triage-bot` in namespace `acme`, among others, and `carol` in
-namespace `globex`. It also says what ana lets `triage-bot` do. The stack
+agent `triage-bot` and the service `ask-worker` (a worker that asks people
+as itself: its token alone, no role) in namespace `acme`, among others, and
+`carol` in namespace `globex`. It also says what ana lets `triage-bot` do. The stack
 mounts the file read-only into the item service, which refuses to start
 without it and prints a **WARNING on every start**: anyone holding the file
 can act as all of them. Never expose a server that runs with it. For that

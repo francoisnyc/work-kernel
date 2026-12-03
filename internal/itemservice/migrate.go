@@ -77,6 +77,9 @@ func (k *Service) Migrate(ctx context.Context, req MigrateRequest) (MigrateResul
 	if err := checkPublicPrincipal(req.Principal); err != nil {
 		return MigrateResult{}, err
 	}
+	if err := k.refuseService(ctx, req.Principal, req.ItemID, "migrates nothing"); err != nil {
+		return MigrateResult{}, err
+	}
 	if req.TypeID == "" || req.TypeVersion < 1 {
 		return MigrateResult{}, &InvalidError{Path: "type", Reason: "name the Type version to migrate to"}
 	}

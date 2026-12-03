@@ -45,7 +45,7 @@ import (
 var Keys = map[string][]string{
 	"": {"id", "version", "label", "help", "initial_state", "fields", "states", "transitions", "hooks", "links", "incoming",
 		"rollups", "reactions", "invariants", "accepts_reactions", "readable_by_reactions", "offers",
-		"customer_fields", "own", "shared", "placement_writable_by", "start", "migrate", "mirror", "exchanged", "summary"},
+		"customer_fields", "own", "shared", "placement_writable_by", "start", "migrate", "mirror", "exchanged", "services", "summary"},
 	".fields[]":             {"id", "type", "options", "multiple", "max", "writable_by", "unique_among_siblings", "label", "help"},
 	".states[]":             {"id", "category", "frozen", "claim", "requester_only", "waits_on", "timer", "at", "acting", "label", "help", "due"},
 	".states[].timer":       {"after", "to"},

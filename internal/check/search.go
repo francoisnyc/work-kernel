@@ -1064,6 +1064,8 @@ func (c *typeCheck) run() []Finding {
 		out = append(out, c.uncheckedFinding("",
 			fmt.Sprintf("more than %d abstract Items to explore: pli check stopped and checked nothing more of it.", maxNodes)))
 	}
+	// Ask a person, step 4: a service, apart (services.go).
+	out = append(out, c.serviceDecides()...)
 	for _, fk := range sortedFKeys(c.found) {
 		cd := c.found[fk]
 		f := Finding{Type: c.ty.ID, Version: c.ty.Version, Code: fk.code, Path: fk.path,

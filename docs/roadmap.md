@@ -664,6 +664,16 @@ and withdraws its own asks, and nothing else. MCP tasks wait until
 verified with Claude Code end to end. Next: step 4, a `service:`
 principal.
 
+**Step 4 built (2026-12-03)** (design.md, "Ask a person, step 4, as
+built"): `service:<id>`, a principal kind of its own that acts as itself
+with its token alone, closed by default. A Type names it (`services`,
+`service:<id>` in `writable_by`, `principal:service:<id>` in `allowed`;
+`UNKNOWN_SERVICE` at load); it reads only what it created and holds no
+role. `question@3` and `action_approval@3` name the dev stack's
+`service:ask-worker`; `askperson.WithVersions` and `Dial` without a
+session let one worker ask many people. The Inbox marks a "Service
+request"; `pli check` reports `SERVICE_DECIDES`.
+
 **Two ways in:**
 
 1. **An MCP server** with `ask_person` and `request_approval`: each creates
@@ -678,7 +688,7 @@ principal.
    run and pause, so an agent that is redeployed and pauses again finds the
    same Item.
 
-**What every way in needs, none built:**
+**What every way in needs** (each now built in a first form):
 
 1. **Events out to a subscriber:** a signal to an external workflow, an
    adapter or an MCP task when an Item it follows changes; a new outbound
@@ -686,7 +696,9 @@ principal.
    Phase M, 2026-11-30):* `ListChanges` with `mine` (the Items the caller
    created), `skip_own` and a wait of up to 30 s; the caller's follower
    signals its own workflow. A push to a reachable subscriber is later.
-2. **A service principal per orchestrator or agent,** closed by default.
+2. **A service principal per orchestrator or agent,** closed by default
+   (*built*, "Ask a person" step 4, 2026-12-03: `service:<id>`, named in
+   the Type).
    A new kind of principal (its own decision, as the starting-work plan
    says of `intake:`), and a Type-format change with it: today
    `writable_by` takes `people`, `agents` and `role:<name>`, never a named

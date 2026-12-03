@@ -111,6 +111,7 @@ var typesFindings = []explained{
 	{"leave_balance", 2, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[0]", "role:hr_admin"}, whyLeaveBalance},
 	{"question", 1, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[0]", "field:f_to"}, whyQuestion},
 	{"question", 2, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[0]", "field:f_to"}, whyQuestion},
+	{"question", 3, key{check.CodeRequesterDecides, check.SeverityWarning, "transitions[0]", "field:f_to"}, whyQuestion},
 	{"access_request", 1, key{check.CodeColleagueEditsDraft, check.SeverityWarning, "states[0]", "scope:readers"}, whyDraft},
 	{"access_request", 2, key{check.CodeColleagueEditsDraft, check.SeverityWarning, "states[0]", "scope:readers"}, whyDraft},
 	{"vacation_request", 1, key{check.CodeColleagueEditsDraft, check.SeverityWarning, "states[0]", "scope:readers"}, whyDraft},

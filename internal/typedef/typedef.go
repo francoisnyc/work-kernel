@@ -163,6 +163,10 @@ type Field struct {
 	// only a field that lists agents, or a role they hold.
 	WritableByPeople bool `yaml:"-" json:"writable_by_people,omitempty"`
 	WritableByAgents bool `yaml:"-" json:"writable_by_agents,omitempty"`
+	// WritableByServices (from writable_by: [service:<id>, ...]; Ask a
+	// person, step 4): the services that write the field. A service is
+	// neither people nor agents: it writes only a field that names it.
+	WritableByServices []string `yaml:"-" json:"writable_by_services,omitempty"`
 	// writers is the writable_by list as written, kept only when it names
 	// people or agents, so that check's problems point at the right entry
 	// (WritableByRoles holds the roles alone). Never stored.
@@ -389,6 +393,11 @@ type Type struct {
 	// on the user's machine) may do with Items of this Type: create, and
 	// withdraw the Items it created. Empty: nothing but read.
 	Exchanged []string `yaml:"exchanged" json:"exchanged,omitempty"`
+	// Services (Ask a person, step 4; see services.go): the services
+	// (service:<id>) that may create Items of this Type. A service is
+	// closed by default: it creates, writes and moves only where a Type
+	// names it. Empty: no service creates one.
+	Services []string `yaml:"services" json:"services,omitempty"`
 	// Summary (a presentation hint) names the fields that summarise an
 	// Item under its title (a list row, a card): at most 3. Empty: none.
 	Summary []string `yaml:"summary" json:"summary,omitempty"`
@@ -480,12 +489,13 @@ func (t *Type) problems() Problems {
 // PeopleWrite reports whether any person (a user or a customer) may write
 // the field on the public door, roles aside: when its writable_by lists
 // people, or lists nothing at all (the default: closed to agents, open to
-// people). A kernel field is no one's.
+// people). A list that names only agents, roles or services is not
+// people's. A kernel field is no one's.
 func (f Field) PeopleWrite() bool {
 	if f.WritableBy == WritableByKernel {
 		return false
 	}
-	return f.WritableByPeople || (len(f.WritableByRoles) == 0 && !f.WritableByAgents)
+	return f.WritableByPeople || (len(f.WritableByRoles) == 0 && !f.WritableByAgents && len(f.WritableByServices) == 0)
 }
 
 // Field returns the field with the given ID. The second value reports
@@ -608,6 +618,8 @@ func (t *Type) check() error {
 	t.checkMirror(r)
 	// Who on the user's machine may ask (Ask a person, step 3).
 	t.checkExchanged(r)
+	// Which services the Type names (Ask a person, step 4).
+	t.checkServices(r)
 	// Clears name fields, and may not sit on a held transition.
 	t.checkClears(r)
 	// Computed effects: the same, and each expression compiles to a value
@@ -841,10 +853,12 @@ func (t *Type) checkAllowedEntry(r reporter, p, name string, allowed []string, e
 		return
 	}
 	// A principal entry names a typed principal ID that may act.
+	// (A service, service:<id>, is checkServices's: its form, and that the
+	// Type lists it.)
 	if strings.HasPrefix(entry, AllowedPrincipalPrefix) &&
-		!item.IsKind(who, item.KindUser, item.KindAgent, item.KindSystem, item.KindHook) {
-		r.fail(CodeInvalidValue, p, "Write principal: followed by user:<id>, agent:<id>, system:<id> or hook:<type>:<hook-id>",
-			"transition %s: allowed entry %q must name user:<id>, agent:<id>, system:<id> "+
+		!item.IsKind(who, item.KindUser, item.KindAgent, item.KindSystem, item.KindHook, item.KindService) {
+		r.fail(CodeInvalidValue, p, "Write principal: followed by user:<id>, agent:<id>, service:<id>, system:<id> or hook:<type>:<hook-id>",
+			"transition %s: allowed entry %q must name user:<id>, agent:<id>, service:<id>, system:<id> "+
 				"or hook:<type>:<hook-id>", name, entry)
 		return
 	}
@@ -1071,7 +1085,7 @@ func (t *Type) CheckFields(values map[string]any, allowNull bool) error {
 			}
 		case Principal:
 			if !checkPrincipalValue(v) {
-				return fail("field %s: want a principal, user:<id> or agent:<id>", id)
+				return fail("field %s: want a principal, user:<id>, agent:<id> or service:<id>", id)
 			}
 		case Date:
 			if s, ok := v.(string); !ok || !isDate(s) {

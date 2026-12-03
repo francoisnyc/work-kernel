@@ -277,7 +277,9 @@ func TestOlderVersions_TheRepositoryTypes(t *testing.T) {
 		// 1 open; access_request@5 keeps versions 1 to 4 open.
 		if wantKept, ok := map[string]string{"fulfilment_task@2": "[1]", "leave_balance@2": "[1]", "access_request@5": "[1 2 3 4]",
 			// Ask a person, step 3.
-			"question@2": "[1]", "action_approval@2": "[1]"}[fmt.Sprintf("%s@%d", ty.ID, ty.Version)]; ok {
+			"question@2": "[1]", "action_approval@2": "[1]",
+			// Ask a person, step 4.
+			"question@3": "[1 2]", "action_approval@3": "[1 2]"}[fmt.Sprintf("%s@%d", ty.ID, ty.Version)]; ok {
 			if got := keeps(stored[name(ty.ID, ty.Version)]); fmt.Sprint(got) != wantKept {
 				t.Errorf("%s@%d start.older_versions = %v, want %s", ty.ID, ty.Version, got, wantKept)
 			}

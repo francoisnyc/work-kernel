@@ -178,6 +178,9 @@ transitions:
 		// Ask a person, step 3: the @2 versions carry @1's hints.
 		"question@2":        {`"label"`, `"primary"`, `"summary"`},
 		"action_approval@2": {`"label"`, `"primary"`, `"summary"`},
+		// Ask a person, step 4: the @3 versions carry @2's hints.
+		"question@3":        {`"label"`, `"primary"`, `"summary"`},
+		"action_approval@3": {`"label"`, `"primary"`, `"summary"`},
 	}
 	seen := 0
 	for _, ty := range append([]*typedef.Type{bare}, types...) {

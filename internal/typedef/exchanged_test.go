@@ -167,9 +167,9 @@ func TestExchanged_TheRepositorysTypes(t *testing.T) {
 			t.Fatal(err)
 		}
 		stored[key] = m
-		isNew := (ty.ID == "question" || ty.ID == "action_approval") && ty.Version == 2
+		isNew := (ty.ID == "question" || ty.ID == "action_approval") && ty.Version >= 2
 		if isNew != (len(ty.Exchanged) > 0) {
-			t.Errorf("%s@%d: Exchanged = %v; only question@2 and action_approval@2 have the key", ty.ID, ty.Version, ty.Exchanged)
+			t.Errorf("%s@%d: Exchanged = %v; only question and action_approval, from @2, have the key", ty.ID, ty.Version, ty.Exchanged)
 		}
 	}
 	for _, id := range []string{"question", "action_approval"} {

@@ -220,6 +220,7 @@ func TestTypeLabel_TheRepositoryTypes(t *testing.T) {
 		// Ask a person.
 		"question@1": "Question", "action_approval@1": "Approval",
 		"question@2": "Question", "action_approval@2": "Approval",
+		"question@3": "Question", "action_approval@3": "Approval",
 	} {
 		want[name] = true
 		if ty := byName[name]; ty == nil || ty.Label != label || ty.Help != "" {

@@ -229,6 +229,10 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 	if err := k.checkRequester(ctx, req, ty); err != nil {
 		return WriteResult{}, err
 	}
+	// A service creates only the Types that name it (Ask a person, step 4).
+	if err := checkServiceCreate(req, ty); err != nil {
+		return WriteResult{}, err
+	}
 	if err := ty.CheckFields(req.Fields, false); err != nil {
 		return WriteResult{}, fieldsInvalid(err)
 	}
@@ -298,7 +302,9 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 		if err := checkVisible(ctx, tx, req.Principal, scopeID); err != nil {
 			return WriteResult{}, err
 		}
-		if req.ContainerID != nil && policy.CustomerOf(req.Principal) != "" {
+		// A customer, and a service, create only in a container they see
+		// by their own rule, not the scope's alone.
+		if req.ContainerID != nil && (policy.CustomerOf(req.Principal) != "" || policy.ServiceOf(req.Principal) != "") {
 			if err := k.checkSeesInTx(ctx, tx, req.Principal, *req.ContainerID); err != nil {
 				return WriteResult{}, err
 			}
