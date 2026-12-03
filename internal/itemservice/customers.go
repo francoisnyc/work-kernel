@@ -42,8 +42,15 @@ func seeCondition(m string) string {
 // relation read. Only a customer's reads need the rules, read from the
 // registered Types (cached).
 func (k *Service) seeArgs(ctx context.Context, p item.Principal) (pgx.NamedArgs, error) {
+	return k.seeArgsIn(ctx, k.pool, p)
+}
+
+// seeArgsIn is seeArgs read through q: a write passes its transaction, so
+// that the check takes no second connection from the pool (a burst of
+// writes would otherwise wait on one another for good).
+func (k *Service) seeArgsIn(ctx context.Context, q policy.Querier, p item.Principal) (pgx.NamedArgs, error) {
 	args := policy.VisibleArgs(p)
-	types, err := k.ListTypes(ctx)
+	types, err := k.listTypes(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +62,7 @@ func (k *Service) seeArgs(ctx context.Context, p item.Principal) (pgx.NamedArgs,
 	policy.ServiceArgs(p, args)
 	// A Type's readers: the rules of every registered version, and the
 	// caller's roles, read now (never the ones a Principal came in with).
-	roles, err := k.readerRoles(ctx, k.pool, p)
+	roles, err := k.readerRoles(ctx, q, p)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +158,7 @@ func (k *Service) customerSees(ctx context.Context, q policy.Querier, p item.Pri
 	if policy.CustomerOf(p) == "" {
 		return true, nil
 	}
-	args, err := k.seeArgs(ctx, p)
+	args, err := k.seeArgsIn(ctx, q, p)
 	if err != nil {
 		return false, err
 	}
@@ -319,7 +326,7 @@ func (k *Service) checkSeesInTx(ctx context.Context, tx pgx.Tx, p item.Principal
 }
 
 func (k *Service) seesInTx(ctx context.Context, tx pgx.Tx, p item.Principal, id uuid.UUID) (bool, error) {
-	args, err := k.seeArgs(ctx, p)
+	args, err := k.seeArgsIn(ctx, tx, p)
 	if err != nil {
 		return false, err
 	}

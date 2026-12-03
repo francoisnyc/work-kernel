@@ -2,7 +2,7 @@
 // speaks MCP (Claude Code and others) asks a person a question or for an
 // approval, and gets the answer. It runs on the user's machine, as the
 // user's assistant: it exchanges the user's own credential for a session
-// (the token exchange) and asks with question@2 and action_approval@2,
+// (the token exchange) and asks with question@4 and action_approval@4,
 // which an exchanged session may create and withdraw.
 //
 // Four tools: ask_person, request_approval (each creates an Item and

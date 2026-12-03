@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/francoisnyc/work-kernel/internal/policy"
 	"github.com/francoisnyc/work-kernel/internal/typedef"
 )
 
@@ -92,7 +93,13 @@ func readType(ctx context.Context, q querier, id string, version int) (*typedef.
 // per namespace) and readable by anyone in a namespace: a definition holds no
 // Item data, so this read is exempt from policy.Project.
 func (k *Service) ListTypes(ctx context.Context) ([]*typedef.Type, error) {
-	rows, err := k.pool.Query(ctx, `select id, version from types order by id, version`)
+	return k.listTypes(ctx, k.pool)
+}
+
+// listTypes is ListTypes read through q: a write passes its transaction,
+// so that it takes no second connection from the pool.
+func (k *Service) listTypes(ctx context.Context, q policy.Querier) ([]*typedef.Type, error) {
+	rows, err := q.Query(ctx, `select id, version from types order by id, version`)
 	if err != nil {
 		return nil, fmt.Errorf("list types: %w", err)
 	}
@@ -111,7 +118,7 @@ func (k *Service) ListTypes(ctx context.Context) ([]*typedef.Type, error) {
 	}
 	types := make([]*typedef.Type, 0, len(keys))
 	for _, kk := range keys {
-		t, err := k.loadType(ctx, k.pool, kk.id, kk.version)
+		t, err := k.loadType(ctx, q, kk.id, kk.version)
 		if err != nil {
 			return nil, err
 		}
