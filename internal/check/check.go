@@ -181,7 +181,7 @@ func check(types []*typedef.Type, cat *contracts.Catalog, stories bool) Report {
 // with every report, so that no silence reads as "clean".
 var (
 	notChecked = []string{
-		"who reads it: scopes decide, not the Type",
+		"who reads it: scopes decide, and a Type's readers (read, not checked)",
 		"field writes outside drafts",
 		"placement: who moves or narrows an Item",
 	}

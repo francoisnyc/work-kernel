@@ -138,6 +138,10 @@ const (
 	PlacementAnyone    Part = "placement.anyone"
 	PlacementRoles     Part = "placement.roles"
 	PlacementKernel    Part = "placement.kernel"
+	// Private asks: the readers a Type version declares, the first
+	// sentence of "Who sees it". Its who phrases carry WhoCreator,
+	// WhoField and WhoRole.
+	Readers Part = "readers" // Only {who} see it, where they can see its container; an agent sees it only when it acts for the requester.
 
 	// Who starts it (starting work, step 2): the latest version's start
 	// block, which judges a create of every version.
@@ -171,6 +175,7 @@ func Parts() []Part {
 		ConsentAdd, ConsentSet, ConsentCreate, ConsentMove, ConsentWildcard, Readable, Offer,
 		CustomerFields, CustomerFieldsNone, Own, Shared, PlacementAnyone, PlacementRoles, PlacementKernel,
 		StartIn, StartInTop, StartWho, StartWhoField, StartWhoContainerCreator, StartWhoNobody, StartWhoCustomers, StartLatest, StartOlder, StartOlderAll, MigrateWho,
+		Readers,
 	}
 }
 

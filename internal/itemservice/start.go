@@ -29,7 +29,7 @@ import (
 // sees the container, so "not here" tells them nothing new. Then allowed,
 // by policy.MayStart. Both refusals are a *StartRefusedError, an
 // ErrForbidden: over the API, NOT_ALLOWED with its fixed message.
-func (k *Service) checkStart(ctx context.Context, tx pgx.Tx, req CreateRequest, ns string) error {
+func (k *Service) checkStart(ctx context.Context, tx pgx.Tx, req CreateRequest, ns string, containerPrivate bool) error {
 	latest, err := k.latestType(ctx, tx, req.TypeID)
 	if err != nil {
 		return err
@@ -40,6 +40,12 @@ func (k *Service) checkStart(ctx context.Context, tx pgx.Tx, req CreateRequest, 
 	// version closed to new Items is refused whoever asks, and wherever.
 	if !st.Creatable(req.TypeVersion, latest.Version) {
 		return &InvalidError{Path: "type", Reason: versionClosed}
+	}
+	// Nothing is created inside an Item whose Type version declares
+	// readers (private asks): a child sits in its container's scope, which
+	// everyone there reads.
+	if containerPrivate {
+		return &StartRefusedError{Reason: StartNotIn, TypeID: req.TypeID}
 	}
 	if st == nil {
 		return nil

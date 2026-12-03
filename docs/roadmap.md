@@ -674,6 +674,14 @@ role. `question@3` and `action_approval@3` name the dev stack's
 session let one worker ask many people. The Inbox marks a "Service
 request"; `pli check` reports `SERVICE_DECIDES`.
 
+**Private asks built (2026-12-03)** (design.md, "Private asks, as
+built"): a Type key, `readers: [creator, 'field:<id>', 'role:<name>']`,
+judged at every read on top of the scope. `question@4` is read by whoever
+asked and the person asked, `action_approval@4` by whoever asked and the
+approvers; everyone else gets `NOT_FOUND` on every path. Agents read a
+private ask only as part of its creator. `ori-mcp` asks with @4. Versions
+1 to 3 stay creatable: closing them is next.
+
 **Two ways in:**
 
 1. **An MCP server** with `ask_person` and `request_approval`: each creates

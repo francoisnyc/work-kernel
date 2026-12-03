@@ -215,8 +215,16 @@ func (k *Service) mirrorCreate(ctx context.Context, tx pgx.Tx, req MirrorRequest
 	if err := checkInSession(ctx, tx, p, req.ContainerID); err != nil {
 		return WriteResult{}, err
 	}
+	// Nothing is created inside an Item whose Type declares readers; one
+	// they do not admit the mirror to does not exist for it.
+	containerPrivate := false
+	if req.ContainerID != nil {
+		if containerPrivate, err = k.readsContainer(ctx, tx, p, *req.ContainerID); err != nil {
+			return WriteResult{}, err
+		}
+	}
 	if err := k.checkStart(ctx, tx, CreateRequest{Principal: p, TypeID: ty.ID, TypeVersion: ty.Version,
-		ContainerID: req.ContainerID}, ns); err != nil {
+		ContainerID: req.ContainerID}, ns, containerPrivate); err != nil {
 		return WriteResult{}, err
 	}
 	if req.Narrow != nil {

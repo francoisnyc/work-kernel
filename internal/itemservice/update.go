@@ -123,7 +123,7 @@ func (k *Service) update(ctx context.Context, req UpdateRequest, kc *kernelCause
 		// Visibility comes before every other check, so a principal who
 		// cannot see the Item learns nothing about it: not even "stale".
 		// (A kernel write is checked against its cause instead.)
-		recorded, err := admit(ctx, tx, req.Principal, req.ItemID, it, kc)
+		recorded, err := k.admit(ctx, tx, req.Principal, req.ItemID, it, kc)
 		if err != nil {
 			return WriteResult{}, err
 		}
@@ -214,6 +214,11 @@ func (k *Service) update(ctx context.Context, req UpdateRequest, kc *kernelCause
 		}
 
 		merged, set, cleared := applyPatch(it.Fields, req.Fields)
+		// A write that would hide the Item from the one making it is
+		// refused, as a change of readers is (private asks).
+		if err := k.checkStillReads(ctx, tx, req.Principal, it, merged); err != nil {
+			return WriteResult{}, err
+		}
 
 		scopeID, container, remove := it.ScopeID, it.ContainerID, uuid.Nil
 		switch {

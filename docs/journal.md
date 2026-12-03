@@ -60,10 +60,29 @@ Ideas noted during the spike, not built yet.
   - **Revising a proposal after "Not yet"** from the assistant (`UpdateItem` stays refused to an exchanged session).
   - **The reading's words for `exchanged`** ("the assistant on its person's machine may ask and withdraw"): a new
     part and its witness; left out with a reason today.
-  - **Private asks:** a question or approval readable only by its user and the person it names (the owner's option
-    B, 2026-12-02, its own decision).
+  - **Private asks:** built 2026-12-03 (design.md, "Private asks, as built"); its own Later items are below.
   - **2026-07-28 (`server/discover`, stateless).** The server answers `-32601`, so Claude Code falls back to
     `initialize` at 2025-11-25.
+
+- **Private asks' Later items** (design.md, "Private asks, as built"):
+  - **Close versions 1 to 3** of `question` and `action_approval` (`start.older_versions` dropped in a new
+    version): until then an ask is private only when the asker names @4. Every test that creates @1 to @3 changes.
+  - **Ex-approvers.** Someone who decided and then lost `approver` no longer reads the decision (the state's actor
+    as a reader, say).
+  - **The agent write rule and private asks.** The rule knows narrowing scopes, not readers: an agent that read a
+    private ask may write its content to an open Item with no approval asked.
+  - **Replay after losing access.** A person's replay still gets the stored answer (also step 2's Later).
+  - **A `pli check` warning** for a move whose `allowed` names someone `readers` leaves out: they can never make it.
+  - **The stage 3 load check:** another Type's `own` or `shared` naming a Type with readers.
+  - **An auditor role:** `role:auditor` in `readers` is one more version; nobody asked for it yet.
+  - **History and transcripts outside the kernel:** the answer, note and reason in a workflow's history and an
+    agent's transcript.
+  - **`policy.Project` without the Item's Type judges no readers** (every path of the item service passes it): a
+    required Type would close it.
+  - **One small query per read for the readers** (the mark of the types table, which keeps the rules in memory
+    exact across processes). A notification on registration, or Types per namespace, could take it away.
+  - **A ListChanges cursor may still name an Item outside an agent session's scopes** (the window takes
+    `seeCondition`, not the session filter).
 
 - **Ask a person, step 4's Later items** (a service principal, design.md, "Ask a person, step 4, as built"):
   - **`field:` in `except`.** `except: [creator]` excludes only the service, so a person whose process the service
@@ -5850,3 +5869,69 @@ opens its page. No assertion changed.
   run, and the browser was the sandbox's Chromium, not the pinned build.
 
 **Open:** CI's result, in the PR. **Next session:** the Later items above.
+
+## 2026-12-03 — Private asks (Phases A to D)
+
+**Phase A (questions).** The owner's answers, as the coordinator relayed them: a question is read by whoever asked
+and by `f_to`, an approval by whoever asked and the holders of `approver`, nobody else (no admin or auditor);
+agents strict (an agent reads a private ask only as part of its creator); a Type key `readers: [creator,
+'field:<id>', 'role:<name>']` judged at every read, beside the scope test (mechanism A), per version:
+`question@4` and `action_approval@4`, with @1 to @3 still creatable. Re-pointing `f_to` away from yourself and
+creating inside a private Item are refused; the `ListChanges` cursor fix is in this step.
+
+**Phase B (the failing tests, pushed; nothing implemented).** Stubs: the key parsed and stored (`typedef`), in the
+JSON Schema and `pli fmt`'s order, excused in the reading's key list; `policy.ReadersCondition` ("true"),
+`policy.Reads` (true), `ReaderRulesOf`, `ReadersArgs`. The two @4 Type files pass `pli fmt --check`; `pli check`
+finds on them what it finds on @3. New tests: typedef 5, policy 2, item service 12 and the property test, API 1,
+client 2, check 2: 25 test functions. 17 fail for the right reason (the rule is not there); 8 are guards that pass.
+
+**Existing tests that fail until the coordinator's edits (9):** the Type counts and lists gained two versions
+(`TestPli_Types`, `TestParseDir_ReadsTheRepositorysTypes`, `TestListTypes_EveryVersionInOrder`,
+`TestListTypes_TheTypesOwnLabel`, `TestTypeLabel_TheRepositoryTypes`, `TestHints_AbsentStoresNothingNew`,
+`TestOlderVersions_TheRepositoryTypes`, `TestServices_TheRepositorysTypes`, `TestTypesCleanOrExplained`).
+
+**Surprises:**
+- A role's queue (`waiting_on: role:approver`) is read by anyone, holder or not: sam found ana's approval there.
+- An outsider's write is told apart from "not there" today (`FORBIDDEN`): the tests ask for the answer an Item
+  that does not exist gets, call by call, whoever asks.
+- The reading already has a section "Who sees it" on every Type (customers, placement). A second section "Who
+  reads it" would sit beside it: no reading test is written until the owner chooses (Open).
+- No program in the repository asks with `WithVersions` but tests: "the dev worker moves to @4" is `ori-mcp`
+  (`askmcp/kernel.go`, @2 today) and the documents.
+- The sandbox had no Docker daemon again: started `dockerd` by hand (nothing committed).
+
+**Decided after Phase B (the owner, through the coordinator):** the tests; the readers sentence opens "Who sees
+it" (no second section); a create that would hide the Item from its maker is refused like the re-pointing; the
+CLAUDE.md rule and the design.md Policy bullet (c3b19b3); the stage 3 load check is Later.
+
+**Phase C (built).** The load checks; `policy.Reads` and `ReadersCondition` (the rule rows of every registered
+version as arrays, the caller's roles read per call); the rule in `seeCondition`, `pageSQL` and `policy.Project`;
+`admit` judges the readers right after the scope, on every write; a link checks both ends before a session's
+powers; the two refusals; the `ListChanges` window takes `seeCondition`; `pli check`'s line; `ori-mcp` on @4; the
+reading's sentence (one new part, `readers`, its witness on a fixture `w_secret@1`). Docs: design.md "Private
+asks, as built", README, roadmap, the Later lines above.
+
+**Existing-test edits (the coordinator's commits, owner-approved):** 10d1b6c (nine count and list tests), 3a50f22
+(the not-checked line; the MCP tests on @4, their helper reading as ana), 36680fd (the reading's list of citable
+keys gained `readers`). None of the Phase B tests changed in Phase C.
+
+**Surprises in Phase C:**
+- `policy.Project`'s signature is pinned by existing tests and it is pure, so the caller's roles travel on the
+  Principal (`Roles`, a pointer: a struct holding a slice cannot be compared or be a map key in Go, and tests do
+  both). The item service sets it itself on every read; without it no role admits (fail closed).
+- Writes checked visibility by scope alone (a customer and a service had an extra check): an outsider's update of
+  a private ask went through until `admit` judged the readers too.
+- The first full run hung in the burst test: the new check read roles and Types on the pool from inside a write's
+  transaction, and forty writers waited on one another for a connection. It now reads through the transaction.
+- `pli check` runs a witness story for each finding with a default observer who is nobody to a private Type: the
+  requester observes those runs now.
+- A hook reads its input through `Project` as a kernel actor, who is no reader: the kernel's own actors are not
+  judged, as for visibility.
+- The first build listed the registered Types and read the caller's roles on every read: 40% longer here, and
+  past go test's ten minutes in CI (a new Service per test starts with an empty Type cache, and the test database
+  holds hundreds of Types). Now the rules are kept in memory and held to the database by one small query per
+  request (the count and newest row of `types`: a version is only added, so an equal mark means equal rules);
+  roles are read once per request, and only for a person when some Type's readers name a role; a write judges
+  the readers in Go from the row it locked, and reads a container or a link's target only as before.
+
+**Open:** CI's result, in the PR. **Next session:** closing versions 1 to 3, or the other Later items above.

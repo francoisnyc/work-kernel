@@ -23,6 +23,15 @@ type Principal struct {
 	// kernel require it). The json:"-" tag keeps it out of the idempotency
 	// request hash: the namespace already scopes the key.
 	Namespace string `json:"-"`
+	// Roles are the roles the actor holds in the namespace, as the item
+	// service read them from its own records for this request (private
+	// asks): policy.Project needs them to judge a Type's readers. A caller
+	// never claims them: every read of the item service sets the field
+	// itself, over whatever came in. nil: not read, which admits nobody by
+	// a role. The json:"-" tag keeps it out of every request hash. It is a
+	// pointer so that a Principal can still be compared with == and used
+	// as a map key: in Go a struct that holds a slice cannot.
+	Roles *[]string `json:"-"`
 }
 
 // Attribution says what caused a write, beyond who made it. Every value is an

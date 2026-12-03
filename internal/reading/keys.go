@@ -106,6 +106,7 @@ var KeyParts = map[string][]Part{
 		StartWhoCustomers, StartLatest},
 	"start.older_versions": {StartOlder, StartOlderAll},
 	"migrate.allowed":      {MigrateWho, WhoRole, WhoPrincipal},
+	"readers":              {Readers, WhoCreator, WhoField, WhoRole},
 }
 
 // LeftOut are the keys no sentence reads, each with the reason.

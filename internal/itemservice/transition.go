@@ -282,6 +282,11 @@ func (k *Service) transition(ctx context.Context, req TransitionRequest, kc *ker
 			return WriteResult{}, fieldsInvalid(err)
 		}
 		merged, set, cleared := applyPatch(it.Fields, req.Fields)
+		// A write that would hide the Item from the one making it is
+		// refused, as a change of readers is (private asks).
+		if err := k.checkStillReads(ctx, tx, req.Principal, it, merged); err != nil {
+			return WriteResult{}, err
+		}
 		// What the move's own patch sets, with a value: what a
 		// transition's `given` asks for. The kernel's own moves carry
 		// none. Whether that meets the rule is the lifecycle's to say.
@@ -439,7 +444,7 @@ func (k *Service) admitMove(ctx context.Context, tx pgx.Tx, req TransitionReques
 	kc *kernelCause) (item.Principal, error) {
 	p := req.Principal
 	if kc != nil {
-		return admit(ctx, tx, p, req.ItemID, it, kc)
+		return k.admit(ctx, tx, p, req.ItemID, it, kc)
 	}
 	ty, err := k.loadType(ctx, tx, it.TypeID, it.TypeVersion)
 	if err != nil {
@@ -453,13 +458,16 @@ func (k *Service) admitMove(ctx context.Context, tx pgx.Tx, req TransitionReques
 		if err := checkVisible(ctx, tx, p, it.ScopeID); err != nil {
 			return p, err
 		}
+		if err := k.checkReads(ctx, tx, p, it); err != nil {
+			return p, err
+		}
 		if err := checkInSession(ctx, tx, p, &req.ItemID); err != nil {
 			return p, err
 		}
 		return p, checkWritePowerAllowing(ctx, tx, p, true)
 	}
 	if !ty.Mirrored() || ty.Mirror.State || p.Actor != ty.Mirror.By {
-		return admit(ctx, tx, p, req.ItemID, it, kc)
+		return k.admit(ctx, tx, p, req.ItemID, it, kc)
 	}
 	if err := checkVisible(ctx, tx, p, it.ScopeID); err != nil {
 		return p, err

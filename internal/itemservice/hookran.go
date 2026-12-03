@@ -66,7 +66,7 @@ func (in *Internal) HookRan(ctx context.Context, req HookRanRequest) (WriteResul
 		if err != nil {
 			return WriteResult{}, err
 		}
-		recorded, err := admit(ctx, tx, req.Principal, req.ItemID, it, kc)
+		recorded, err := k.admit(ctx, tx, req.Principal, req.ItemID, it, kc)
 		if err != nil {
 			return WriteResult{}, err
 		}
@@ -203,7 +203,7 @@ func (in *Internal) ReactionApplied(ctx context.Context, req ReactionAppliedRequ
 		if err != nil {
 			return WriteResult{}, err
 		}
-		recorded, err := admit(ctx, tx, req.Principal, req.SourceID, it, kc)
+		recorded, err := k.admit(ctx, tx, req.Principal, req.SourceID, it, kc)
 		if err != nil {
 			return WriteResult{}, err
 		}

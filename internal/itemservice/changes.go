@@ -107,6 +107,14 @@ func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (List
 	// cursor every changesPoll until something does or the wait is over.
 	// The time is the server's own, not a workflow's: this is no workflow
 	// code.
+	// The caller as a reader: its roles are read once, for every statement
+	// of the call and for policy.Project (a Type's readers). A role given
+	// while the call waits counts from the next call.
+	reader, err := k.asReader(ctx, p)
+	if err != nil {
+		return ListChangesResult{}, err
+	}
+	p, req.Principal = reader, reader
 	deadline := time.Now().Add(req.Wait)
 	after := req.After
 	for {
@@ -130,7 +138,7 @@ func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (List
 			if err != nil {
 				return ListChangesResult{}, err
 			}
-			it, ok := policy.Project(p, []uuid.UUID{*it.ScopeID}, it, ty)
+			it, ok := policy.Project(reader, []uuid.UUID{*it.ScopeID}, it, ty)
 			if !ok {
 				continue
 			}
@@ -194,21 +202,32 @@ func (k *Service) changesOnce(ctx context.Context, req ListChangesRequest, after
 	// Each Item once, at its latest event in the window [lo, hi), ordered
 	// by that event's transaction, then the Item: a fixed order, since
 	// every transaction in the window has finished.
+	// Only the Items the caller reads enter the window (seeCondition: the
+	// scope test, the customer rule, the service rule, a Type's readers),
+	// so a cursor that continues inside it never names an Item they cannot
+	// read (private asks). ListChanges still passes each one through
+	// visibleItem and Project.
+	args, err := k.seeArgs(ctx, p)
+	if err != nil {
+		return nil, "", err
+	}
+	args["ns"], args["lo"], args["hi"] = nsOf(p), strconv.FormatUint(t.Lo, 10), strconv.FormatUint(hi, 10)
+	args["after_x"], args["after_id"], args["limit"] = int64(t.AfterXid), t.AfterID, limit+1
+	args["mine"], args["skip_own"], args["c_actor"], args["c_behalf"] = req.Mine, req.SkipOwn, p.Actor, p.OnBehalfOf
 	rows, err := k.pool.Query(ctx,
 		`select id, commit_seq, x from (
 		     select distinct on (e.item_id) e.item_id as id, e.commit_seq, e.xid::text::numeric::bigint as x
-		       from item_events e join items i on i.id = e.item_id
-		      where i.namespace_id = $1
-		        and e.xid >= $2::text::xid8 and e.xid < $3::text::xid8
-		        and (not $7 or (i.created_by = $9 and i.created_on_behalf_of is not distinct from nullif($10, '')))
-		        and (not $8 or not (e.actor = $9 and coalesce(e.on_behalf_of, '') = $10))
+		       from item_events e join items i on i.id = e.item_id join scopes s on s.id = i.scope_id
+		      where i.namespace_id = @ns
+		        and e.xid >= @lo::text::xid8 and e.xid < @hi::text::xid8
+		        and (not @mine or (i.created_by = @c_actor and i.created_on_behalf_of is not distinct from nullif(@c_behalf, '')))
+		        and (not @skip_own or not (e.actor = @c_actor and coalesce(e.on_behalf_of, '') = @c_behalf))
+		        and `+seeCondition("i")+`
 		      order by e.item_id, e.item_seq desc
 		 ) latest
-		 where (x, id) > ($4, $5::uuid)
+		 where (x, id) > (@after_x, @after_id::uuid)
 		 order by x, id
-		 limit $6`,
-		nsOf(p), strconv.FormatUint(t.Lo, 10), strconv.FormatUint(hi, 10), int64(t.AfterXid), t.AfterID, limit+1,
-		req.Mine, req.SkipOwn, p.Actor, p.OnBehalfOf)
+		 limit @limit`, args)
 	if err != nil {
 		return nil, "", fmt.Errorf("read changes: %w", err)
 	}

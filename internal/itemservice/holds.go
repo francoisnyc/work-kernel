@@ -259,7 +259,7 @@ func (in *Internal) ResolveHold(ctx context.Context, req ResolveHoldRequest) (Wr
 		if err != nil {
 			return WriteResult{}, err
 		}
-		recorded, err := admit(ctx, tx, req.Principal, req.ItemID, it, kc)
+		recorded, err := k.admit(ctx, tx, req.Principal, req.ItemID, it, kc)
 		if err != nil {
 			return WriteResult{}, err
 		}

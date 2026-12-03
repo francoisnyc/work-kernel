@@ -78,7 +78,7 @@ func (k *Service) StartAgentSession(ctx context.Context, req StartAgentSessionRe
 			if err := checkVisible(ctx, tx, p, scope); err != nil {
 				return err
 			}
-			if err := k.checkCustomerSees(ctx, tx, p, s); err != nil {
+			if err := k.checkSeesInTx(ctx, tx, p, s); err != nil {
 				return err
 			}
 		}

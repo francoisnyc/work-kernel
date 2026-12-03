@@ -89,11 +89,12 @@ func (s *session) actingUser() string {
 }
 
 // client is the askperson client of the exchanged session, asking with
-// question@2 and action_approval@2 (an exchanged session may create those).
+// question@4 and action_approval@4: private asks, which an exchanged
+// session may create.
 func (s *session) client() *askperson.Client {
 	c := askperson.New(bearer(s.hc, s.cfg.URL, s.currentToken), s.cfg.Namespace)
-	c.QuestionType = c.Parent + "/types/question/versions/2"
-	c.ApprovalType = c.Parent + "/types/action_approval/versions/2"
+	c.QuestionType = c.Parent + "/types/question/versions/4"
+	c.ApprovalType = c.Parent + "/types/action_approval/versions/4"
 	return c
 }
 

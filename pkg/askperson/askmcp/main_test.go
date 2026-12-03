@@ -155,10 +155,10 @@ func moveAs(token, name, to string, f map[string]any) error {
 	return err
 }
 
-// get reads an Item as bob, who sees everything in acme.
+// get reads an Item as ana, whom the assistant asks for.
 func get(t *testing.T, name string) *kernelv1.Item {
 	t.Helper()
-	res, err := asUser("tok-bob").GetItem(testCtx(t), connect.NewRequest(&kernelv1.GetItemRequest{Name: name}))
+	res, err := asUser("tok-ana").GetItem(testCtx(t), connect.NewRequest(&kernelv1.GetItemRequest{Name: name}))
 	if err != nil {
 		t.Fatalf("GetItem %s: %v", name, err)
 	}

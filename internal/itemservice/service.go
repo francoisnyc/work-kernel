@@ -105,6 +105,7 @@ type WriteResult struct {
 type Service struct {
 	pool         *pgxpool.Pool
 	types        *typedef.Cache // nil when Options.CacheTypes is false
+	readers      readerCache    // the readers the registered Types declare (private asks)
 	writeTimeout time.Duration
 	maxWait      time.Duration    // the longest Transition.Wait accepted
 	now          func() time.Time // the clock guards read today from
@@ -309,11 +310,18 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 				return WriteResult{}, err
 			}
 		}
+		// And anyone only in one whose readers admit them (private asks).
+		containerPrivate := false
+		if req.ContainerID != nil {
+			if containerPrivate, err = k.readsContainer(ctx, tx, req.Principal, *req.ContainerID); err != nil {
+				return WriteResult{}, err
+			}
+		}
 		if err := checkInSession(ctx, tx, req.Principal, req.ContainerID); err != nil {
 			return WriteResult{}, err
 		}
 		// Then the start block of the latest version: in, then allowed.
-		if err := k.checkStart(ctx, tx, req, ns); err != nil {
+		if err := k.checkStart(ctx, tx, req, ns, containerPrivate); err != nil {
 			return WriteResult{}, err
 		}
 		// Who may narrow it (Jira 2.4b): the Type's to say, by its latest
@@ -373,6 +381,13 @@ func (k *Service) Create(ctx context.Context, req CreateRequest) (WriteResult, e
 		}
 		bump, err := decideContent(ty, "create", payload)
 		if err != nil {
+			return WriteResult{}, err
+		}
+		// A create that would hide the Item from its maker is refused, as a
+		// narrowing that does is (private asks): the readers its Type
+		// version declares must admit the one creating it.
+		if err := k.checkStillReads(ctx, tx, req.Principal, lockedItem{TypeID: ty.ID, TypeVersion: ty.Version,
+			CreatedBy: owner.Actor, CreatedOnBehalfOf: owner.OnBehalfOf}, fields); err != nil {
 			return WriteResult{}, err
 		}
 		// A row inserted in this transaction is locked until commit, so no
@@ -443,39 +458,57 @@ func rawHash(op string, req any) (string, error) {
 // Get returns the Item as the principal may see it. An Item they may not see
 // is ErrNotFound, exactly like one that does not exist.
 func (k *Service) Get(ctx context.Context, p item.Principal, id uuid.UUID) (item.Item, error) {
-	it, policyScope, err := k.visibleItem(ctx, p, id)
+	// The caller as a reader, first: its roles are read once, and every
+	// statement of the request uses them (private asks).
+	reader, err := k.asReader(ctx, p)
 	if err != nil {
 		return item.Item{}, err
 	}
-	// The values the Type computes on read (rollups) are part of the Item
-	// that goes through Project. They count only what the principal sees.
-	ty, err := k.loadType(ctx, k.pool, it.TypeID, it.TypeVersion)
+	it, ty, read, err := k.load(ctx, reader, id)
 	if err != nil {
-		return item.Item{}, err
-	}
-	rollups, counted, err := k.rollups(ctx, p, ty, id)
-	if err != nil {
-		return item.Item{}, err
-	}
-	it.Rollups = rollups
-	// Links both ways, each end passed through visibility. They name other
-	// Items by ID only, so they record no read. They are part of the Item
-	// that goes through Project, which chooses what a customer sees of them.
-	if it.Links, it.LinksTruncated, err = k.itemLinks(ctx, p, ty, id); err != nil {
 		return item.Item{}, err
 	}
 	// The scope was found readable; Project is still the one door out.
-	it, ok := policy.Project(p, []uuid.UUID{*it.ScopeID}, it, ty)
+	it, ok := policy.Project(reader, []uuid.UUID{*it.ScopeID}, it, ty)
 	if !ok {
 		return item.Item{}, ErrNotFound
 	}
 	// An agent's read is recorded for the write rule (narrowing scopes
 	// only): the Item's own scope, and the scopes of the Items a rollup
 	// counted.
-	if err := recordReads(ctx, k.pool, p, append([]*uuid.UUID{policyScope}, counted...)); err != nil {
+	if err := recordReads(ctx, k.pool, reader, read); err != nil {
 		return item.Item{}, err
 	}
 	return it, nil
+}
+
+// load reads an Item for Get and ListEvents, for a principal asReader has
+// prepared: the Item if p may see it, with its rollups and links, its Type
+// and the scopes the read touched. It is not yet projected and records no
+// read: the caller passes it through policy.Project, then records.
+func (k *Service) load(ctx context.Context, p item.Principal, id uuid.UUID) (item.Item, *typedef.Type, []*uuid.UUID, error) {
+	it, policyScope, err := k.visibleItem(ctx, p, id)
+	if err != nil {
+		return item.Item{}, nil, nil, err
+	}
+	// The values the Type computes on read (rollups) are part of the Item
+	// that goes through Project. They count only what the principal sees.
+	ty, err := k.loadType(ctx, k.pool, it.TypeID, it.TypeVersion)
+	if err != nil {
+		return item.Item{}, nil, nil, err
+	}
+	rollups, counted, err := k.rollups(ctx, p, ty, id)
+	if err != nil {
+		return item.Item{}, nil, nil, err
+	}
+	it.Rollups = rollups
+	// Links both ways, each end passed through visibility. They name other
+	// Items by ID only, so they record no read. They are part of the Item
+	// that goes through Project, which chooses what a customer sees of them.
+	if it.Links, it.LinksTruncated, err = k.itemLinks(ctx, p, ty, id); err != nil {
+		return item.Item{}, nil, nil, err
+	}
+	return it, ty, append([]*uuid.UUID{policyScope}, counted...), nil
 }
 
 // visibleItem reads an Item if the principal may see it: in the principal's

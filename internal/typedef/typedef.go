@@ -398,6 +398,11 @@ type Type struct {
 	// closed by default: it creates, writes and moves only where a Type
 	// names it. Empty: no service creates one.
 	Services []string `yaml:"services" json:"services,omitempty"`
+	// Readers (private asks; see readers.go): who may read an Item of this
+	// version, on top of its scope: creator, field:<id> (the person a
+	// principal field holds) and role:<name>. It only narrows. Empty:
+	// everyone who reads the Item's scope.
+	Readers []string `yaml:"readers" json:"readers,omitempty"`
 	// Summary (a presentation hint) names the fields that summarise an
 	// Item under its title (a list row, a card): at most 3. Empty: none.
 	Summary []string `yaml:"summary" json:"summary,omitempty"`
@@ -620,6 +625,8 @@ func (t *Type) check() error {
 	t.checkExchanged(r)
 	// Which services the Type names (Ask a person, step 4).
 	t.checkServices(r)
+	// Who reads an Item of the Type (private asks).
+	t.checkReaders(r)
 	// Clears name fields, and may not sit on a held transition.
 	t.checkClears(r)
 	// Computed effects: the same, and each expression compiles to a value

@@ -377,7 +377,7 @@ transitions:
 		t.Error("HasErrors() on a clean Type")
 	}
 	for _, want := range []string{
-		"who reads it: scopes decide, not the Type",
+		"who reads it: scopes decide, and a Type's readers (read, not checked)",
 		"field writes outside drafts",
 		"placement: who moves or narrows an Item",
 	} {
@@ -407,7 +407,7 @@ func TestText(t *testing.T) {
     1. The requester creates it in draft.
     2. The requester moves it from draft to review.
     3. An agent holding approver moves it from review to approved.
-Not checked: who reads it: scopes decide, not the Type; field writes outside drafts; placement: who moves or narrows an Item.
+Not checked: who reads it: scopes decide, and a Type's readers (read, not checked); field writes outside drafts; placement: who moves or narrows an Item.
 Assumed: a principal field only the kernel writes names a person, never an agent; it is empty only where its hook's contract allows no answer.
 2 errors, 1 warning.
 `

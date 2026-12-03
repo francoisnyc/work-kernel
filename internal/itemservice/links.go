@@ -129,11 +129,32 @@ func (k *Service) linkWrite(ctx context.Context, req LinkRequest, add bool) (Wri
 			return WriteResult{}, err
 		}
 		dst := ends[req.TargetID]
-		recorded, err := admit(ctx, tx, req.Principal, req.SourceID, src, nil)
-		if err != nil {
+		// What is not found comes first, for both ends, before a session's
+		// powers: an end the caller cannot read does not exist for them,
+		// whatever else would refuse the link. The target by its own rules
+		// too (a customer's, a service's, the readers its Type declares).
+		if err := checkVisible(ctx, tx, req.Principal, src.ScopeID); err != nil {
+			return WriteResult{}, err
+		}
+		if err := k.checkReads(ctx, tx, req.Principal, src); err != nil {
 			return WriteResult{}, err
 		}
 		if err := checkVisible(ctx, tx, req.Principal, dst.ScopeID); err != nil {
+			return WriteResult{}, err
+		}
+		// The target's row is read only when someone's own rule may hide
+		// it: a customer's, a service's, or the readers its Type declares.
+		dstType, err := k.loadType(ctx, tx, dst.TypeID, dst.TypeVersion)
+		if err != nil {
+			return WriteResult{}, err
+		}
+		if dstType.Private() || policy.CustomerOf(req.Principal) != "" || policy.ServiceOf(req.Principal) != "" {
+			if err := k.checkSeesInTx(ctx, tx, req.Principal, req.TargetID); err != nil {
+				return WriteResult{}, err
+			}
+		}
+		recorded, err := k.admit(ctx, tx, req.Principal, req.SourceID, src, nil)
+		if err != nil {
 			return WriteResult{}, err
 		}
 		if err := checkInSession(ctx, tx, req.Principal, &req.TargetID); err != nil {

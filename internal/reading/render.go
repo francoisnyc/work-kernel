@@ -1028,9 +1028,45 @@ func (r *renderer) others() {
 
 // --- Who sees it ---
 
+// readers says who reads an Item of a Type version that declares readers
+// (private asks): the first sentence of "Who sees it". A Type without the
+// key has no such sentence: its scope alone decides.
+func (r *renderer) readers() {
+	t := r.t
+	if !t.Private() {
+		return
+	}
+	var (
+		phrases []string
+		creator bool
+	)
+	parts := []Part{Readers}
+	for _, e := range t.ReaderEntries() {
+		switch e.Kind {
+		case typedef.ReaderKindCreator:
+			phrases, parts, creator = append(phrases, "the requester"), append(parts, WhoCreator), true
+		case typedef.ReaderKindField:
+			phrases, parts = append(phrases, at("whoever `%s` names", e.Value)), append(parts, WhoField)
+		case typedef.ReaderKindRole:
+			phrases, parts = append(phrases, "anyone with the role "+e.Value), append(parts, WhoRole)
+		}
+	}
+	agents := "an agent sees it only when it acts for the requester"
+	if !creator {
+		agents = "no agent sees it"
+	}
+	verb := "see"
+	if len(phrases) == 1 {
+		verb = "sees"
+	}
+	r.say(parts, []string{"readers"},
+		at("Only %s %s it, where they can see its container; %s.", joinAnd(phrases), verb, agents))
+}
+
 func (r *renderer) whoSees() {
 	t := r.t
 	r.section("Who sees it")
+	r.readers()
 	if len(t.CustomerFields) == 0 {
 		r.say([]Part{CustomerFields, CustomerFieldsNone}, []string{"customer_fields"},
 			"A customer who sees it sees none of its fields, only its header.")
