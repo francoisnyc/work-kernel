@@ -96,13 +96,18 @@ func Roles(ctx context.Context, q Querier, namespaceID, principal string) ([]str
 // path of the item service passes it (it is optional only so that the
 // Step 4 callers that project for staff stay as they were).
 //
-// Staff see an Item in a visible scope whole. A customer (or an agent
+// Staff see an Item in a visible scope whole; a service, only the Items it
+// created (services.go). A customer (or an agent
 // acting for one) sees what the Type version lists in customer_fields and
 // nothing else (Jira part 2, step 4a): see projectForCustomer. Without the
 // Type, a customer sees nothing: fail closed.
 func Project(p item.Principal, visible []uuid.UUID, it item.Item, ty ...*typedef.Type) (item.Item, bool) {
 	// An Item without a scope is never "visible to everyone".
 	if it.ScopeID == nil || !slices.Contains(visible, *it.ScopeID) {
+		return item.Item{}, false
+	}
+	// A service sees only what it created (services.go).
+	if !serviceSees(p, it) {
 		return item.Item{}, false
 	}
 	if CustomerOf(p) != "" {

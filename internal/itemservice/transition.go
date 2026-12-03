@@ -115,8 +115,8 @@ func (k *Service) transition(ctx context.Context, req TransitionRequest, kc *ker
 		}
 		// A customer's Item is checked again under its lock: moved out of
 		// what admits them since the check before this transaction, it is
-		// hidden.
-		if policy.CustomerOf(req.Principal) != "" {
+		// hidden. A service's too: it moves only what it created.
+		if policy.CustomerOf(req.Principal) != "" || policy.ServiceOf(req.Principal) != "" {
 			if err := k.checkSeesInTx(ctx, tx, req.Principal, req.ItemID); err != nil {
 				return WriteResult{}, err
 			}
@@ -490,8 +490,10 @@ func authorize(ctx context.Context, tx pgx.Tx, p item.Principal, ty *typedef.Typ
 	tr, _ := ty.Transition(from, to) // lifecycle.Transition has just found it
 	it.Mirror = policy.MirrorOf(ty)
 	// Anyone who can see the Item, with no need to read roles; never a
-	// customer, who takes only the moves whose allowed names creator.
-	if len(tr.Allowed) == 0 && len(tr.Except) == 0 && policy.CustomerOf(p) == "" && ty.ClaimIn(from) == "" && !ty.Mirrored() {
+	// customer, who takes only the moves whose allowed names creator, nor
+	// a service, which takes only the moves that name it.
+	if len(tr.Allowed) == 0 && len(tr.Except) == 0 && policy.CustomerOf(p) == "" && policy.ServiceOf(p) == "" &&
+		ty.ClaimIn(from) == "" && !ty.Mirrored() {
 		return nil
 	}
 	who := policy.Who{Actor: p.Actor, OnBehalfOf: p.OnBehalfOf}

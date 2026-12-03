@@ -1085,7 +1085,7 @@ func (t *Type) CheckFields(values map[string]any, allowNull bool) error {
 			}
 		case Principal:
 			if !checkPrincipalValue(v) {
-				return fail("field %s: want a principal, user:<id> or agent:<id>", id)
+				return fail("field %s: want a principal, user:<id>, agent:<id> or service:<id>", id)
 			}
 		case Date:
 			if s, ok := v.(string); !ok || !isDate(s) {

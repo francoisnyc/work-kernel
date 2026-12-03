@@ -31,9 +31,9 @@ func customerPower(p string) bool {
 }
 
 // seeCondition is "may the principal read the Item row alias m (with its
-// scope row s)": the scope test and the customer rule.
+// scope row s)": the scope test, the customer rule and the service rule.
 func seeCondition(m string) string {
-	return policy.VisibleCondition + " and " + policy.CustomerCondition(m)
+	return policy.VisibleCondition + " and " + policy.CustomerCondition(m) + " and " + policy.ServiceCondition(m)
 }
 
 // seeArgs returns the named arguments seeCondition and the customer
@@ -50,6 +50,7 @@ func (k *Service) seeArgs(ctx context.Context, p item.Principal) (pgx.NamedArgs,
 		rules = policy.RulesOf(types)
 	}
 	policy.CustomerArgs(p, rules, args)
+	policy.ServiceArgs(p, args)
 	return args, nil
 }
 
