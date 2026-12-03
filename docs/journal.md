@@ -6,6 +6,14 @@ One entry per session, newest at the bottom.
 
 Ideas noted during the spike, not built yet.
 
+- **CI speed's Later items** (journal, 2026-12-03). Each is an edit to existing tests or their helpers, so each
+  needs the owner's OK; the CI shards gave the margin without them.
+  - **Run `TestWitnessRuns`' five folders in parallel** (`internal/check/run_test.go`): each already has its own
+    Postgres; run one after another they are 123 s, the longest test in `check`.
+  - **Memoise `CheckStories` and `Check` per folder** in `check`'s test helpers (`stories`, `runDir`): the same
+    folders are checked again in many tests (`TestEveryWitnessIsAStory` alone is 83 s).
+  - **A shorter scaled day in the long workflow e2e tests** (34 s, 25 s, 14 s): it changes the timing those tests
+    check, so left as it is.
 - **Ticket triage's Later item** (journal, 2026-12-03):
   - **An enrich hook does not run again when its input arrives.** A ticket created with no customer ID runs its
     enrich hooks once, on entering triage; giving the customer ID later, still in triage, fetches nothing:
@@ -5996,3 +6004,30 @@ not built. The scenario and the web e2e need a stack.
 
 **Next session starts at:** the owner's review; then a PR if he asks for one.
 
+## 2026-12-03 — CI speed: the test job in shards
+
+**Built.** The CI `test` job (11m39s on #140, 14m36s on main's run for b4085bc, against a 15-minute limit) is
+split. A `checks` job holds formatting, Type formatting, buf lint, gen, breaking, the frozen contracts and vet. The
+tests run in shard jobs from `scripts/test-shard.sh`: `internal/workflow` in 3, `internal/itemservice` in 2,
+`internal/check` in 2 (every Nth name of the package's sorted `go test -list`), and a `rest` job for every other
+package. A guard job (`verify`) fails unless each split package's shards run each of its tests exactly once and
+`rest` is every other package. A final job named `test` is green only when every shard and the guard are. No test,
+helper or Go code changed; `-race` stays.
+
+**Measured first** (4 cores, `-race`): run alone, `workflow` is 411 s of wall time for 97 s of CPU (it waits on
+real-time Temporal timers), `itemservice` 373 s on one core (901 tests, median 0.07 s, none in parallel), `check`
+246 s, CPU-bound in two tests. Containers cost seconds: each package already starts one per `TestMain`. So the
+job was as long as its slowest package run serially, and more cores in one job would not help.
+
+**Surprised by:** `go test -list` runs `TestMain`, so listing a package's tests starts its containers; the guard
+and each shard need Docker even to list.
+
+**Guard checked** on scratch copies of the script, not committed: a shard that drops one test, one that runs a
+test twice, a misspelled package in `SPLIT`, and a `-run` pattern without its end anchor each fail `verify`,
+naming the package and the test.
+
+**Open:** the timings on CI are estimates until the first run on the branch. Each shard runs its package's
+`TestMain` once, so the `state_entered_at` drift check runs per shard, over that shard's Items.
+
+**Next session starts at:** the first CI run of `claude/ci-speed`: the shard times, and whether the counts in
+`SPLIT` want moving.
