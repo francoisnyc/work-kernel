@@ -48,8 +48,7 @@ const (
 
 	// ActivityEnrichGaveUp records that an enrich hook with no fallback
 	// gave up (hook_failed under the hook's own key), which settles what
-	// was owed for its entry. STUB (ticket triage, Phase B): declared for
-	// the tests; the workflow does not call it yet.
+	// was owed for its entry (ticket triage).
 	ActivityEnrichGaveUp = "EnrichGaveUp"
 
 	// Action hooks (Step 7): a side effect on entering a state, keyed by the
@@ -130,8 +129,7 @@ const versionMigrateReloads = "migrate-reloads"
 // triage step: an enrich hook with no fallback that gives up has the item
 // service record it (ActivityEnrichGaveUp). Version 1 is that;
 // DefaultVersion is the old rule (nothing is called, nothing recorded),
-// which runs started before the change keep. STUB (Phase B): declared,
-// not yet asked for.
+// which a run that passed this point before the change keeps on replay.
 const versionEnrichGaveUpRecorded = "enrich-gave-up-recorded"
 
 // MaxRetryInterval caps the pause between two attempts of an activity. A
@@ -909,7 +907,8 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 	// startEnrich runs one enrich hook in a coroutine. workflow.Go is the
 	// SDK's deterministic stand-in for a goroutine: the SDK schedules it, so
 	// replay runs it the same way. When the budget runs out (or the hook
-	// fails for good), its fallback is written, if it has one.
+	// fails for good), its fallback is written, if it has one; if it has
+	// none, its giving up is recorded (EnrichGaveUp), which settles it.
 	startEnrich := func(spec HookSpec) {
 		hin := hookInput(spec.ID, s.EnteredSeq, s.CorrelationID, s.Hop+1)
 		running++
@@ -923,6 +922,15 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 			}
 			if !spec.HasFallback {
 				log.Info("enrich hook gave up; its fields stay unset", "item", in.ItemID, "hook", spec.ID)
+				// GetVersion is asked only here, where the new call would
+				// be: a history recorded before the change has no marker
+				// at this point and replays as DefaultVersion.
+				if workflow.GetVersion(gctx, versionEnrichGaveUpRecorded, workflow.DefaultVersion, 1) < 1 {
+					return
+				}
+				err = workflow.ExecuteActivity(gctx, ActivityEnrichGaveUp,
+					HookFailedInput{Hook: hin, Reason: enrichFailure(err)}).Get(gctx, nil)
+				logHookEnd(log, hin, err)
 				return
 			}
 			err = workflow.ExecuteActivity(gctx, ActivityEnrichFallback, hin).Get(gctx, nil)
@@ -1674,6 +1682,21 @@ func hookGaveUp(err error) bool {
 		}
 	}
 	return !temporal.IsCanceledError(err)
+}
+
+// enrichFailure is the reason recorded for an enrich hook that gave up
+// (hookGaveUp): action_failed when it failed for good (nothing to read, a
+// misconfigured connector), budget_exhausted otherwise.
+func enrichFailure(err error) string {
+	var appErr *temporal.ApplicationError
+	if errors.As(err, &appErr) {
+		switch appErr.Type() {
+		case ErrTypeHookFailed, ErrTypeKeyConflict,
+			ErrTypeConnectorUnconfigured, ErrTypeConnectorUnauthorized, ErrTypeConnectorMismatch:
+			return "action_failed"
+		}
+	}
+	return "budget_exhausted"
 }
 
 // reactionGaveUp says whether a held reaction could not decide its hold:

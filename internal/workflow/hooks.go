@@ -165,14 +165,25 @@ func (a *Activities) EnrichFallback(ctx context.Context, in HookInput) error {
 }
 
 // EnrichGaveUp records that an enrich hook with no fallback gave up: a
-// hook_failed event under the hook's own key, so a write the hook made
-// after all, or a second record, is a no-op.
-//
-// STUB (ticket triage, Phase B): not built. Errors are values in Go: the
-// stub says so by returning one, where Java would throw
-// UnsupportedOperationException.
+// hook_failed event under the hook's own key, which settles what the hook
+// owed for its entry. The key is the one its write would have used, so
+// there is one write per hook and entry: if the hook did write after all,
+// the key is taken and nothing more is written, and a retry of this
+// activity records nothing twice. (An action's HookFailed has a key of its
+// own, because an action's key can be taken by a first write-back.)
 func (a *Activities) EnrichGaveUp(ctx context.Context, in HookFailedInput) error {
-	return errors.New("workflow: EnrichGaveUp is not built yet")
+	c, err := a.prepare(ctx, in.Hook)
+	if err != nil {
+		return err
+	}
+	_, err = a.Items.Internal().HookFailed(ctx, itemservice.HookFailedRequest{
+		IdempotencyKey: in.Hook.IdempotencyKey, Principal: c.principal, ItemID: c.id,
+		Reason: in.Reason, Attribution: c.attr,
+	})
+	if errors.Is(err, itemservice.ErrIdempotencyKeyReuse) {
+		return nil // the hook wrote for this entry after all
+	}
+	return kernelError(err)
 }
 
 func (a *Activities) writeFields(ctx context.Context, c hookCall, key string, fields map[string]any) error {
