@@ -53,10 +53,28 @@ Ideas noted during the spike, not built yet.
   - **Revising a proposal after "Not yet"** from the assistant (`UpdateItem` stays refused to an exchanged session).
   - **The reading's words for `exchanged`** ("the assistant on its person's machine may ask and withdraw"): a new
     part and its witness; left out with a reason today.
-  - **Private asks:** a question or approval readable only by its user and the person it names (the owner's option
-    B, 2026-12-02, its own decision).
+  - **Private asks:** built 2026-12-03 (design.md, "Private asks, as built"); its own Later items are below.
   - **2026-07-28 (`server/discover`, stateless).** The server answers `-32601`, so Claude Code falls back to
     `initialize` at 2025-11-25.
+
+- **Private asks' Later items** (design.md, "Private asks, as built"):
+  - **Close versions 1 to 3** of `question` and `action_approval` (`start.older_versions` dropped in a new
+    version): until then an ask is private only when the asker names @4. Every test that creates @1 to @3 changes.
+  - **Ex-approvers.** Someone who decided and then lost `approver` no longer reads the decision (the state's actor
+    as a reader, say).
+  - **The agent write rule and private asks.** The rule knows narrowing scopes, not readers: an agent that read a
+    private ask may write its content to an open Item with no approval asked.
+  - **Replay after losing access.** A person's replay still gets the stored answer (also step 2's Later).
+  - **A `pli check` warning** for a move whose `allowed` names someone `readers` leaves out: they can never make it.
+  - **The stage 3 load check:** another Type's `own` or `shared` naming a Type with readers.
+  - **An auditor role:** `role:auditor` in `readers` is one more version; nobody asked for it yet.
+  - **History and transcripts outside the kernel:** the answer, note and reason in a workflow's history and an
+    agent's transcript.
+  - **Roles are read twice per read** (for the SQL and for `Project`), the registered Types are listed on every
+    read (the item service suite runs about 40% longer), and `policy.Project` without the Item's
+    Type judges no readers: one loader per request, and a required Type, would close both.
+  - **A ListChanges cursor may still name an Item outside an agent session's scopes** (the window takes
+    `seeCondition`, not the session filter).
 
 - **Ask a person, step 4's Later items** (a service principal, design.md, "Ask a person, step 4, as built"):
   - **`field:` in `except`.** `except: [creator]` excludes only the service, so a person whose process the service

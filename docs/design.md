@@ -7961,6 +7961,146 @@ versions and the dev stack's service, one followed `exchanged` from @2 on,
 and the problem codes gained `UNKNOWN_SERVICE` (the coordinator's commits,
 owner-approved).
 
+## Private asks, as built (2026-12-03)
+
+A question or an approval is read by the people it concerns and nobody
+else. Before, an ask at the top of a namespace was every member's to read
+(step 3's test pins it for `question@2`). A Type-format key and the kernel
+rule that reads it; no API, proto, schema or dependency change. The owner's
+answers at Phase A (through the coordinator): who reads, agents strict, the
+key judged at every read (not a scope built at create), per version, the
+two refusals and the cursor below.
+
+**Who reads.**
+
+| Type | Readers |
+| --- | --- |
+| `question@4` | whoever asked, and the person asked (`f_to`) |
+| `action_approval@4` | whoever asked, and the holders of `approver` |
+
+Whoever asked is the Item's effective creator, as a whole: the person an
+agent acted for and that person's agents, or the service itself. So the
+requester reads the decision of their approval. No admin or auditor reads
+(a `role:auditor` entry would be one more version). Everyone else is
+answered `NOT_FOUND`, as for an Item that does not exist.
+
+**The key.**
+
+```yaml
+readers: [creator, 'field:f_to', 'role:approver']
+```
+
+| Entry | Admits |
+| --- | --- |
+| `creator` | the caller whose effective user (the user an agent acts for, else the actor) is the Item's effective creator (`policy.IsRequester`) |
+| `field:<id>` | the person the principal field holds now (any member of a set) |
+| `role:<name>` | a person who holds the role now |
+
+`field:` and `role:` match **people only**: a `user:` acting as
+themselves. An agent reads such an Item only as part of its creator, so
+the assistant of the person asked, and an approver's assistant, read
+nothing, though the agent hold the role itself; a service holds no role
+and reads only what it created anyway. The key only narrows: the scope
+test still applies, and a narrowed private Item needs both. Nothing is
+kept per Item: the roles and the field are read at each read, so a role
+given or taken, and `f_to` pointed elsewhere, count on the very next read.
+Absent: everyone who reads the Item's scope, as before.
+
+Load checks, failing closed, with existing codes (`typedef.checkReaders`):
+an entry that is not `creator`, `field:<id>` or `role:<name>`
+(`INVALID_VALUE`: no `principal:`, `people`, `agents`, service or bare
+word); a field the version does not declare (`UNKNOWN_FIELD`) or that
+holds no principal (`WRONG_FIELD_TYPE`); an entry twice (`DUPLICATE`, on
+the second); the key on a mirrored Type, or on one a customer sees (`own`,
+`shared`, `customer_fields`): `CONFLICT`. In the JSON Schema and `pli
+fmt`'s key order (after `services`).
+
+**The rule, in two forms of one meaning** (`internal/policy/readers.go`),
+as the customers' and the services' rules have: `policy.ReadersCondition`,
+a predicate over an Item row, and `policy.Reads`, the pure rule
+`policy.Project` applies. A property test holds both, and Get, Search and
+Count, to one evaluator written out in the test. The SQL reads the rules
+of every registered version as arrays (`ReaderRulesOf`), and the caller's
+roles, read for that call.
+
+**Every path.**
+
+| Path | How |
+| --- | --- |
+| Get, links, rollups, history | `seeCondition` (the scope test, the customer rule, the service rule, the readers); a link to a private Item is restricted and a rollup does not count it |
+| Search, List, Count, the Inbox's "waiting on me" and a role's queue | `pageSQL`, in SQL before the limit; Count counts what `Project` returns |
+| ListChanges | the window query takes `seeCondition`, so a cursor that continues inside a window names no Item the caller cannot read; then `visibleItem` and `Project` as before |
+| Update, Transition, Link, Migrate | `admit` judges the readers right after the scope, before a session's powers; a link checks both ends first |
+| Create inside, a move's destination, a session's scopes | the container by every rule (`checkSeesInTx`) |
+| Everything out | `policy.Project`, with the roles the item service read for the call (`Principal.Roles`, never a caller's claim; without them no role admits) |
+
+An outsider's call is answered as the same call on an Item that does not
+exist, whoever asks (a person, an assistant, a service): the tests compare
+the two, call by call. The kernel's own actors (a timer, a hook reading
+its input) are not readers and are not judged, as for visibility.
+
+**Two refusals.**
+
+- A write that would hide the Item from the one making it is `ErrInvalid`
+  (`INVALID_REQUEST` on `fields`), as a change of readers that does is:
+  the person asked cannot point `f_to` away from herself; whoever asked
+  may point it anywhere. A create that no entry admits its maker to is
+  refused the same way.
+- Nothing is created inside, or moved into, an Item whose Type version
+  declares readers: a child would sit in its container's scope, for
+  everyone there to read. A create is `START_NOT_IN`
+  (`*StartRefusedError`), a move `ErrForbidden`; over the API both are
+  `PERMISSION_DENIED` / `NOT_ALLOWED`.
+
+**The four askers** ask, wait with `ListChanges(mine)`, read the answer
+and withdraw as before, since each is the creator: a server agent acting
+for a user, a Temporal worker (the same session), the assistant in an
+exchanged session (it sets no readers: the Type does), and a service.
+`ori-mcp` now asks with `question@4` and `action_approval@4`; a worker
+asks privately with `askperson.WithVersions(4, 4)`; `askperson.New` keeps
+its @1 default.
+
+**Versions.** `question@4` and `action_approval@4` are @3 plus `readers`
+and `start.older_versions: [1, 2, 3]`. **Versions 1 to 3 stay creatable in
+this step, so an ask is private only when the asker names @4**; closing
+them is Later. Items on older versions stay readable by everyone in their
+scope: neither Type has a `migrate` block. A migrated Item would follow
+@4's readers at its next read, with nothing to rewrite.
+
+**The reading and `pli check`.** A Type with the key opens "Who sees it"
+with one sentence (part `readers`, with its witness on `w_secret@1`):
+"Only the requester and whoever `f_to` names see it, where they can see
+its container; an agent sees it only when it acts for the requester."
+`pli check` follows who moves an Item, not who reads it; its not-checked
+line now reads "who reads it: scopes decide, and a Type's readers (read,
+not checked)".
+
+**Gaps (journal, Later).**
+
+1. Versions 1 to 3 are open: privacy is the asker's choice of version.
+2. An approver who decided and then lost the role no longer reads the
+   decision.
+3. The agent write rule knows scopes, not readers: an agent that read a
+   private ask may write its content to an open Item with no approval
+   asked.
+4. A person's replay of an earlier write still gets the stored answer
+   after they lost access (already Later for step 2).
+5. `pli check` does not warn when a move's `allowed` names someone
+   `readers` leaves out, who can then never make it.
+6. No load check holds another Type's `own` or `shared` from naming a
+   Type with readers (stage 3).
+7. The answer, the note and the reason still reach a workflow's history
+   and an agent's transcript, outside the kernel.
+8. `policy.Project` called without the Item's Type does not judge the
+   readers; every path of the item service passes it.
+
+**Tests:** typedef 5, policy 2, item service 12 and a property test, API
+1, the client 2, check 2, reading 3 and a witness. Existing tests gained
+the two versions (counts, version, label, hints and older-version lists,
+`services` from @3 on, the golden findings), the not-checked line, the MCP
+server's versions and its helper's reader, and the reading's list of
+citable keys (the coordinator's commits, owner-approved).
+
 ## Out of scope for the spike
 
 The real UI (the generic web UI and the PoC apps above are
