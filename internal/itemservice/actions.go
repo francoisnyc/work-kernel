@@ -45,8 +45,9 @@ type HookFailedRequest struct {
 // HookFailed writes a hook_failed event: the hook and the reason, nothing
 // else. It changes no field and no state, but it takes an item_seq like any
 // write, so the failure is visible in the Item's history. Only an action
-// hook may write it: an enrich hook has its fallback, a check its
-// transition_failed.
+// hook may write it, and an enrich hook with no fallback, when it gives up;
+// that settles it (ticket triage: see enrichGaveUp). An enrich hook with a
+// fallback has its fallback, a check its transition_failed.
 func (in *Internal) HookFailed(ctx context.Context, req HookFailedRequest) (WriteResult, error) {
 	k := in.k
 	if req.IdempotencyKey == "" {
@@ -90,12 +91,24 @@ func (in *Internal) HookFailed(ctx context.Context, req HookFailedRequest) (Writ
 		if !ok {
 			return WriteResult{}, fmt.Errorf("%w: hook %s is not declared by %s v%d", ErrInvalid, kc.hookID, ty.ID, ty.Version)
 		}
-		if h.Kind != typedef.HookAction {
-			return WriteResult{}, fmt.Errorf("%w: %s is a %s hook; only an action hook records hook_failed",
-				ErrInvalid, kc.hookID, h.Kind)
+		switch {
+		case h.Kind == typedef.HookAction:
+		case h.Kind == typedef.HookEnrich && len(h.Fallback) == 0:
+			if req.Reason != ReasonBudgetExhausted && req.Reason != ReasonActionFailed {
+				return WriteResult{}, fmt.Errorf("%w: an enrich hook gives up as %s or %s, not %q",
+					ErrInvalid, ReasonBudgetExhausted, ReasonActionFailed, req.Reason)
+			}
+		default:
+			return WriteResult{}, fmt.Errorf("%w: %s is a %s hook; only an action hook records hook_failed, "+
+				"and an enrich hook with no fallback", ErrInvalid, kc.hookID, h.Kind)
 		}
 		if err := checkRun(ty, h, req.Timer, req.Run); err != nil {
 			return WriteResult{}, err
+		}
+		if h.Kind == typedef.HookEnrich {
+			if err := enrichGaveUp(ctx, tx, ty, h, req.ItemID, it.State, kc); err != nil {
+				return WriteResult{}, err
+			}
 		}
 		// A malformed record first (ErrInvalid); then the cause it names.
 		if err := confirmBound(ty, h, kc); err != nil {
@@ -117,6 +130,40 @@ func (in *Internal) HookFailed(ctx context.Context, req HookFailedRequest) (Writ
 		}
 		return appendEvent(ctx, tx, ty, req.ItemID, itemSeq, recorded, req.Attribution, bump, payload, nil)
 	})
+}
+
+// enrichGaveUp admits an enrich hook's hook_failed (ticket triage): the
+// record settles what the hook owed for the entry the Item is in, so it
+// must name that entry and no other. The event named must have entered the
+// hook's state (lifecycle.BoundTo), the Item must still be in that state,
+// and no later event may have entered it again. Anything else would be
+// false history and is refused as a cause not confirmed; nothing is
+// written. It runs under the Item's lock, so the entry cannot change
+// before the record is written.
+//
+// %w wraps the sentinel error so callers test it with errors.Is: Go's
+// stand-in for catching an exception type.
+func enrichGaveUp(ctx context.Context, tx pgx.Tx, ty *typedef.Type, h typedef.Hook, id uuid.UUID,
+	state string, kc *kernelCause) error {
+	refuse := func(why string) error {
+		return fmt.Errorf("%w: %s gave up for event %d, %s", ErrCauseNotConfirmed, h.ID, kc.causeSeq, why)
+	}
+	if !lifecycle.BoundTo(ty, h, kc.cause) {
+		return refuse("which did not enter " + h.State)
+	}
+	if state != h.State {
+		return refuse("and the Item has left " + h.State)
+	}
+	var entered int64
+	if err := tx.QueryRow(ctx,
+		`select item_seq from item_events where item_id = $1 and `+lifecycle.EntrySQL("item_events")+
+			` order by item_seq desc limit 1`, id).Scan(&entered); err != nil {
+		return fmt.Errorf("read the entering event: %w", err)
+	}
+	if entered != kc.causeSeq {
+		return refuse(fmt.Sprintf("but the Item entered %s again at event %d", h.State, entered))
+	}
+	return nil
 }
 
 // PendingAction is an action hook not yet completed for one entry of its
