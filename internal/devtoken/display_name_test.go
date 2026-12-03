@@ -61,7 +61,7 @@ func TestLoad_TheExampleFilesAgents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	want := map[string]string{"triage-bot": "Triage agent", "portal-bot": "Portal agent"}
+	want := map[string]string{"triage-bot": "Triage agent", "portal-bot": "Portal agent", "ask-worker": "Ask worker"}
 	for _, tok := range toks {
 		if w := want[tok.Name]; tok.DisplayName != w {
 			t.Errorf("%s: display_name = %q, want %q", tok.Name, tok.DisplayName, w)
