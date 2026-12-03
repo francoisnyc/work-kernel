@@ -190,13 +190,29 @@ type Client struct {
 	ApprovalType string // namespaces/{ns}/types/action_approval/versions/1
 }
 
+// Option changes a new client (a function that sets a field: Go's usual
+// stand-in for Java's builder).
+type Option func(*Client)
+
+// WithVersions asks with question@<question> and
+// action_approval@<approval>: a service asks with @3, the first versions
+// that name it (Ask a person, step 4). Phase B stub: it changes nothing
+// yet.
+func WithVersions(question, approval int) Option {
+	return func(*Client) {}
+}
+
 // New returns a client for the namespace, asking with question@1 and
-// action_approval@1.
-func New(k Kernel, namespace string) *Client {
+// action_approval@1 unless an option says otherwise.
+func New(k Kernel, namespace string, opts ...Option) *Client {
 	parent := "namespaces/" + namespace
-	return &Client{Kernel: k, Parent: parent,
+	c := &Client{Kernel: k, Parent: parent,
 		QuestionType: parent + "/types/question/versions/1",
 		ApprovalType: parent + "/types/action_approval/versions/1"}
+	for _, o := range opts {
+		o(c)
+	}
+	return c
 }
 
 // AskQuestion creates the question (or finds the one this key created) and

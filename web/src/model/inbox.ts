@@ -379,6 +379,26 @@ export function agentBadge(mark: AgentMark): string {
   return mark.forWhom === "" ? "Agent request" : `Agent request · for ${mark.forWhom}`;
 }
 
+// --- Ask a person, step 4: a service's request, shown as one. ---
+
+// Why a row is a service's request: the service, by its display name from
+// the dev-token file, else its ID without "service:". From Item.creator
+// when a service created it, else Item.state_actor when a service put it
+// in its state; undefined when neither. A service acts for nobody.
+export type ServiceMark = { service: string };
+// Phase B stub: no row is a service's request yet.
+export function serviceMark(item: Item, nameOf: NameOf): ServiceMark | undefined {
+  void item;
+  void nameOf;
+  return undefined;
+}
+
+// The row's badge: "Service request · Ask worker". Phase B stub.
+export function serviceBadge(mark: ServiceMark): string {
+  void mark;
+  return "";
+}
+
 // The panel's line: "triage-bot, for Ana", or "triage-bot".
 export function agentLine(mark: AgentMark): string {
   return mark.forWhom === "" ? mark.agent : `${mark.agent}, for ${mark.forWhom}`;

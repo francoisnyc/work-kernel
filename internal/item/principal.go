@@ -22,6 +22,10 @@ const (
 	// namespace's general audience. Phase B stub: declared, not yet known
 	// to KindOf.
 	KindCustomer = "customer"
+	// KindService is a program that runs as a server and acts as itself,
+	// for nobody (Ask a person, step 4): no session, no grant, no role,
+	// closed by default. Phase B stub: declared, not yet known to KindOf.
+	KindService = "service"
 )
 
 // ReactionParts splits a reaction principal, reaction:<type>:<id>, into its
