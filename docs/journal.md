@@ -5912,7 +5912,7 @@ asks, as built", README, roadmap, the Later lines above.
 
 **Existing-test edits (the coordinator's commits, owner-approved):** 10d1b6c (nine count and list tests), 3a50f22
 (the not-checked line; the MCP tests on @4, their helper reading as ana), 36680fd (the reading's list of citable
-keys gained `readers`). No test of mine changed after Phase B but one line: none.
+keys gained `readers`). None of the Phase B tests changed in Phase C.
 
 **Surprises in Phase C:**
 - `policy.Project`'s signature is pinned by existing tests and it is pure, so the caller's roles travel on the
