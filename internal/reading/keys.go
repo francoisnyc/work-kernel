@@ -126,6 +126,9 @@ var LeftOut = map[string]string{
 	// Ask a person, step 4: which services may create the Type. Its
 	// sentence would need a part and its witness, as exchanged's does.
 	"services":          "not read yet: its sentence waits for a part and a witness (Ask a person, step 4)",
+	// Private asks: who reads an Item of the Type. STUB (Phase B): the
+	// section "Who reads it" is not written yet; this line goes when it is.
+	"readers": "not read yet: the section Who reads it is not built (private asks, Phase B stub)",
 	"version":           "the reading's heading names it",
 	"fields[].id":       "the field list at the top names it",
 	"fields[].type":     "the field list at the top: a field's type is checked on every write, which is no rule of the Type's to read",
