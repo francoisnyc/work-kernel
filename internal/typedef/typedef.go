@@ -163,6 +163,10 @@ type Field struct {
 	// only a field that lists agents, or a role they hold.
 	WritableByPeople bool `yaml:"-" json:"writable_by_people,omitempty"`
 	WritableByAgents bool `yaml:"-" json:"writable_by_agents,omitempty"`
+	// WritableByServices (from writable_by: [service:<id>, ...]; Ask a
+	// person, step 4): the services that write the field. A service is
+	// neither people nor agents: it writes only a field that names it.
+	WritableByServices []string `yaml:"-" json:"writable_by_services,omitempty"`
 	// writers is the writable_by list as written, kept only when it names
 	// people or agents, so that check's problems point at the right entry
 	// (WritableByRoles holds the roles alone). Never stored.
@@ -389,6 +393,11 @@ type Type struct {
 	// on the user's machine) may do with Items of this Type: create, and
 	// withdraw the Items it created. Empty: nothing but read.
 	Exchanged []string `yaml:"exchanged" json:"exchanged,omitempty"`
+	// Services (Ask a person, step 4; see services.go): the services
+	// (service:<id>) that may create Items of this Type. A service is
+	// closed by default: it creates, writes and moves only where a Type
+	// names it. Empty: no service creates one.
+	Services []string `yaml:"services" json:"services,omitempty"`
 	// Summary (a presentation hint) names the fields that summarise an
 	// Item under its title (a list row, a card): at most 3. Empty: none.
 	Summary []string `yaml:"summary" json:"summary,omitempty"`

@@ -122,7 +122,10 @@ var LeftOut = map[string]string{
 	// ("the assistant on its person's machine may create it, and withdraw
 	// what it created") would need a new part and its witness; until then
 	// the key is left out, as the mirror's are.
-	"exchanged":         "not read yet: its sentence waits for a part and a witness (Ask a person, step 3)",
+	"exchanged": "not read yet: its sentence waits for a part and a witness (Ask a person, step 3)",
+	// Ask a person, step 4: which services may create the Type. Its
+	// sentence would need a part and its witness, as exchanged's does.
+	"services":          "not read yet: its sentence waits for a part and a witness (Ask a person, step 4)",
 	"version":           "the reading's heading names it",
 	"fields[].id":       "the field list at the top names it",
 	"fields[].type":     "the field list at the top: a field's type is checked on every write, which is no rule of the Type's to read",

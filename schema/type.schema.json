@@ -56,6 +56,7 @@
       }
     },
     "exchanged": {"description": "What a session the user's own credential started (the token exchange: an assistant on the user's machine) may do with Items of this Type: create, and withdraw the Items it created (a move allowed only to creator, giving nothing, into a canceled state). Absent: it only reads them.", "$ref": "#/$defs/texts"},
+    "services": {"description": "The services (service:<id>, a program that runs as a server and acts as itself) that may create Items of this Type. A service is closed by default: it writes only fields whose writable_by names it, and makes only moves its allowed lets in (creator, principal:service:<id>, or a field: holding it). Absent: no service creates one.", "$ref": "#/$defs/texts"},
     "summary": {"description": "A presentation hint: the fields that summarise an Item under its title (a list row, a card), at most 3. It enforces nothing.", "$ref": "#/$defs/texts"}
   },
   "$defs": {
@@ -65,7 +66,7 @@
     "count": {"description": "A whole number.", "type": ["integer", "null"]},
     "flag": {"description": "true or false.", "type": ["boolean", "null"]},
     "writableBy": {
-      "description": "kernel (only hooks and the kernel write it), or a list of writers: people, agents and role:<name> (a link takes role:<name> only). Absent: people, never agents.",
+      "description": "kernel (only hooks and the kernel write it), or a list of writers: people, agents, role:<name> and service:<id> (a link takes role:<name> only). Absent: people, never agents or services.",
       "type": ["string", "number", "boolean", "null", "array"],
       "items": {"$ref": "#/$defs/text"}
     },

@@ -224,6 +224,11 @@ func (w shapeWalker) writableBy(owner *yaml.Node, t reflect.Type, v *yaml.Node, 
 			if t == fieldType && (e.Value == WriterPeople || e.Value == WriterAgents) {
 				continue
 			}
+			// Ask a person, step 4: a field's list may name a service.
+			// Its form is check's (services.go).
+			if t == fieldType && strings.HasPrefix(e.Value, ServicePrefix) {
+				continue
+			}
 			if !strings.HasPrefix(e.Value, AllowedRolePrefix) {
 				if t == fieldType {
 					w.r.fail(CodeInvalidValue, at(path, i), "Write people, agents or role:<name>, or writable_by: kernel on its own",
