@@ -56,9 +56,14 @@ export function parseDevAgents(yamlText: string): DevAgent[] {
 }
 
 // The file's services (service:<id>, Ask a person, step 4), in the file's
-// order, with their display names, for their names on screens. Phase B
-// stub: none yet.
+// order, with their display names, for their names on screens.
 export function parseDevServices(yamlText: string): DevAgent[] {
-  void yamlText;
-  return [];
+  return tokensOf(yamlText)
+    .filter((t) => String(t.principal).startsWith("service:"))
+    .map((t) => ({
+      name: String(t.name),
+      principal: String(t.principal),
+      namespace: String(t.namespace),
+      displayName: typeof t.display_name === "string" ? t.display_name : "",
+    }));
 }

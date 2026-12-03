@@ -381,22 +381,23 @@ export function agentBadge(mark: AgentMark): string {
 
 // --- Ask a person, step 4: a service's request, shown as one. ---
 
+const SERVICE = "service:";
+
 // Why a row is a service's request: the service, by its display name from
 // the dev-token file, else its ID without "service:". From Item.creator
 // when a service created it, else Item.state_actor when a service put it
 // in its state; undefined when neither. A service acts for nobody.
 export type ServiceMark = { service: string };
-// Phase B stub: no row is a service's request yet.
 export function serviceMark(item: Item, nameOf: NameOf): ServiceMark | undefined {
-  void item;
-  void nameOf;
-  return undefined;
+  const actor = item.creator.startsWith(SERVICE) ? item.creator : item.stateActor.startsWith(SERVICE) ? item.stateActor : "";
+  if (actor === "") return undefined;
+  const named = nameOf(actor);
+  return { service: named !== actor ? named : actor.slice(SERVICE.length) };
 }
 
-// The row's badge: "Service request · Ask worker". Phase B stub.
+// The row's badge: "Service request · Ask worker".
 export function serviceBadge(mark: ServiceMark): string {
-  void mark;
-  return "";
+  return `Service request · ${mark.service}`;
 }
 
 // The panel's line: "triage-bot, for Ana", or "triage-bot".
