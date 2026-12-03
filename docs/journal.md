@@ -6,6 +6,13 @@ One entry per session, newest at the bottom.
 
 Ideas noted during the spike, not built yet.
 
+- **The two flaky tests' Later items** (journal, 2026-12-03):
+  - **The item page does not refresh when reactions write after it loads.** It reads its Items once, on load and
+    on Refresh (design.md says so), so a goal a reaction creates a moment later is not shown until the reader
+    refreshes. Whether the page should catch up by itself is a product question.
+  - **No test covers "the end moves before the run's first read".** A run is RUNNING before its first `LoadItem`:
+    an end moved in that gap is read once, and the timer must fire at the new end. It does, but only the flaky
+    run showed it.
 - **Ask a person, step 1's Later items** (design.md, "Ask a person, step 1, as built"):
   - **The next steps of the split:** the Temporal adapter and a Go client with replay-safe keys; the MCP server
     (`ask_person`, `request_approval`), which needs the exchanged session to ask (today it writes by MirrorItem
@@ -5809,3 +5816,37 @@ end 7, check 4, web 10 (11 Go tests passed from the start as guards). No test ch
 - The sandbox had no Docker daemon again: started `dockerd` by hand (nothing committed).
 
 **Open:** CI's result, in the PR. **Next session:** the Later items above, or MCP tasks once verified.
+
+## 2026-12-03 — Two flaky tests (Phases A to D)
+
+**Built:** no production code. Two test edits, each a wait for what the test depends on, and two Later notes.
+`TestE2E_At_ContinueAsNew_KeepsTheTimer` waits until the first run has read the end once before it moves the end.
+The customer journey (`web/e2e/customer.spec.ts`) asks the API until the incident has its two goals before sam
+opens its page. No assertion changed.
+
+**The causes, both in the tests:**
+- The timer test moved the end as soon as the run was RUNNING, which is before its first `LoadItem`. A move in
+  that gap is read once and its update is a duplicate: one `LoadInstant`, not two. The workflow is right (the lap
+  closed at the new end). CI saw it once (PR #130).
+- The journey opened sam's page as soon as the browser got there. The goals come from the incident's own
+  reactions (`sla_start_first_response`, then `sla_start_resolution`), 50 to 320 ms after the incident here, about
+  540 ms in the CI run that failed (PR #123); the page reads once, on load, so a 5 s wait on the page cannot help.
+
+**Decided (the owner, through the coordinator):** both edits as proposed, made by the coordinator (9703dab):
+`>= 1` reads, the poll inline with a 30 s limit, the two Later notes.
+
+**Measured** (this sandbox; -race for Go):
+- Timer test, before: 0 of 25 failed as it is; 10 of 10 with `LoadItem` delayed 400 ms (scratch only, never
+  committed), with CI's exact message. After, on the branch: 0 of 25 as it is, 0 of 25 with the delay.
+- Journey, before: 0 of 80 failed as it is; 30 of 30 with the worker held to 0.08 CPU (2 with CI's "Received: 1"),
+  20 of 20 at 0.04. After, on the branch: 0 of 30, 0 of 20, and 0 of 40 unthrottled. With the relay paused (no
+  goal ever) the fixed journey still fails, at the poll.
+
+**Surprises:**
+- Neither flake showed up by itself here, CPU stress or not: each needed its window widened to be seen.
+- The CI log was enough to time the journey: Item IDs are UUIDv7, so they say when each goal was made.
+- The sandbox had no Docker daemon, and image builds had no network: started `dockerd` by hand and packaged
+  host-built binaries and the web bundle on the same base images (nothing committed). The `poc` service was not
+  run, and the browser was the sandbox's Chromium, not the pinned build.
+
+**Open:** CI's result, in the PR. **Next session:** the Later items above.
