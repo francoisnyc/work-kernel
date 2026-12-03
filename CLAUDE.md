@@ -56,6 +56,7 @@ worker); the **item service** is the one program that reads and writes Items.
   row is locked during the write, so `item_seq` has no gaps.
 - Every write takes an idempotency key and returns `commit_seq`.
 - A mirrored Item's owned fields are written only by `MirrorItem`, by its Type's `mirror.by` acting for the Item's bound user in a session started with that user's credential; its order is the source's `source_seq`, and an older one writes nothing (`SUPERSEDED`). Its other fields, and its state when the Type owns it, follow the Type's rules; the mirror moves it only by moves whose `allowed` is `mirror`. Each field has one owner.
+- A service (`service:<id>`) acts as itself, for nobody, with its token alone: no session, no role. It is closed by default: it creates Items only of a Type whose `services` names it, writes only fields whose `writable_by` names it, makes only moves whose `allowed` lets it in (by name, as creator, or by a `field:` that holds it), and reads only the Items it created.
 - Lifecycle logic lives in one pure function in `internal/lifecycle/`, used by
   both the item service and the Temporal workflow. No lifecycle logic anywhere else.
 - No personal data (names, emails, free text) in `item_events.payload` —

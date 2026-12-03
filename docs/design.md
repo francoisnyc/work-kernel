@@ -610,7 +610,7 @@ client → item service (Go, stateless)
   agent session (`Principal.AgentSession`), on reads and writes alike.
 - Acting for a user: rights = user's rights ∩ agent's grant.
 - Every event records attribution:
-  - `actor`: whose permissions were checked (user, agent, `system:timer`, or
+  - `actor`: whose permissions were checked (user, agent, service, `system:timer`, or
     `hook:<type>:<hook-id>`, with no version, so `allowed` matches across versions)
   - `on_behalf_of`: the human at the root, if different. On a kernel write
     (timer, hook) the kernel fills it from the cause: the cause's
@@ -749,6 +749,9 @@ new call passes the kernel membership test.
   (`EnsureRoles`, one transaction), logging each one it adds; it never
   removes a role, and warns about roles of the file's namespaces that the
   file no longer names. Real sign-on brings roles from elsewhere.
+- A service (`service:<id>`) calls with its token alone; the
+  `Pli-Agent-Session` header with it is `INVALID_ARGUMENT`, and it never
+  starts or exchanges a session.
 - Agents (in practice an LLM with tools) start sessions in **capability mode**:
   `StartAgentSession` takes the agent's token, the user it acts for
   (`acting_for`: who must have granted the agent; empty for the agent
