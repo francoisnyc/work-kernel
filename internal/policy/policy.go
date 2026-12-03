@@ -72,8 +72,9 @@ func CanSee(ctx context.Context, q Querier, p item.Principal, scopeID uuid.UUID)
 // Roles returns the roles one principal holds in a namespace. They are the
 // server's own records; a request never carries its roles.
 func Roles(ctx context.Context, q Querier, namespaceID, principal string) ([]string, error) {
-	// A customer never holds a role, whatever the table says.
-	if item.IsKind(principal, item.KindCustomer) {
+	// A customer never holds a role, nor a service, whatever the table
+	// says.
+	if item.IsKind(principal, item.KindCustomer, item.KindService) {
 		return nil, nil
 	}
 	rows, err := q.Query(ctx,
@@ -280,6 +281,9 @@ func TookPartInCreation(actor, onBehalfOf, createdBy, createdOnBehalfOf string) 
 //     and for the user it acts for, and both must pass: an agent has its
 //     user's rights only where it also has its own.
 func MayTransition(tr typedef.Transition, who Who, it ItemFacts) bool {
+	if item.IsKind(who.Actor, item.KindService) {
+		return mayServiceTransition(tr, who, it)
+	}
 	// Items mirrored from a workflow, Phase M: a move whose allowed is
 	// mirror is the mirror's alone, and the mirror makes no other move.
 	if slices.Contains(tr.Allowed, typedef.AllowedMirror) {
@@ -317,6 +321,30 @@ func MayTransition(tr typedef.Transition, who Who, it ItemFacts) bool {
 	return who.OnBehalfOf == "" || AuthorizeTransitionOn(who.OnBehalfOf, who.OnBehalfOfRoles, tr, it.Fields)
 }
 
+// mayServiceTransition is MayTransition for a service (Ask a person, step
+// 4), closed by default: never by an empty allowed, a role, nobody or the
+// mirror's move; only by naming it (principal:service:<id>), as creator,
+// or by a field: that holds it. except: [creator] keeps it from what it
+// created, as for anyone.
+func mayServiceTransition(tr typedef.Transition, who Who, it ItemFacts) bool {
+	if who.OnBehalfOf != "" || len(tr.Allowed) == 0 ||
+		slices.Contains(tr.Allowed, typedef.AllowedNobody) || slices.Contains(tr.Allowed, typedef.AllowedMirror) {
+		return false
+	}
+	if slices.Contains(tr.Except, typedef.AllowedCreator) &&
+		TookPartInCreation(who.Actor, "", it.CreatedBy, it.CreatedOnBehalfOf) {
+		return false
+	}
+	if slices.Contains(tr.Except, typedef.AllowedContainerCreator) &&
+		TookPartInCreation(who.Actor, "", it.ContainerCreatedBy, it.ContainerCreatedOnBehalfOf) {
+		return false
+	}
+	if slices.Contains(tr.Allowed, typedef.AllowedCreator) && IsRequester(who.Actor, "", it.CreatedBy, it.CreatedOnBehalfOf) {
+		return true
+	}
+	return matchesEntry(tr.Allowed, who.Actor, nil, it.Fields)
+}
+
 // MayWriteField answers whether who may write the field on the public door
 // (fields closed to agents by default). A field's writable_by lists its
 // writers: people, agents and role:<name>; none means people only, so an
@@ -330,6 +358,11 @@ func MayTransition(tr typedef.Transition, who Who, it ItemFacts) bool {
 func MayWriteField(f typedef.Field, who Who) bool {
 	if f.WritableBy == typedef.WritableByKernel {
 		return false
+	}
+	// A service (Ask a person, step 4) is neither people nor agents, and
+	// holds no role: it writes only a field whose writable_by names it.
+	if item.IsKind(who.Actor, item.KindService) {
+		return who.OnBehalfOf == "" && f.WritableByService(who.Actor)
 	}
 	if CustomerOf(item.Principal{Actor: who.Actor, OnBehalfOf: who.OnBehalfOf}) != "" && who.OnBehalfOf != "" {
 		return writes(f, who.OnBehalfOf, who.OnBehalfOfRoles)
