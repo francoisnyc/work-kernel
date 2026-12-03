@@ -485,6 +485,20 @@ transitions:
 		old: "whose `allowed` list must include principal:system:timer",
 		fix: [][2]string{{`'role:lead'`, `'role:lead', 'principal:system:timer'`}},
 	},
+	{
+		name: "a writable_by service the Type does not list", code: typedef.CodeUnknownService,
+		src: `id: memo
+version: 1
+initial_state: open
+fields:
+  - {id: f_title, type: string, writable_by: [people, 'service:ask-worker']}
+states:
+  - {id: open, category: todo}
+`,
+		path: "fields[0].writable_by[1]", line: 5, col: 55, typeID: "memo", version: 1,
+		old: `field f_title: writable_by names service:ask-worker, which the Type's services does not list`,
+		fix: [][2]string{{"states:", "services: ['service:ask-worker']\nstates:"}},
+	},
 }
 
 // problemsOf returns the Problems inside err, failing the test if err is
