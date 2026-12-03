@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -39,8 +40,8 @@ func seeCondition(m string) string {
 }
 
 // seeArgs returns the named arguments seeCondition and the customer
-// relation read. Only a customer's reads need the rules, read from the
-// registered Types (cached).
+// relation read. Only a customer's reads need the customer rules, read
+// from the registered Types (cached).
 func (k *Service) seeArgs(ctx context.Context, p item.Principal) (pgx.NamedArgs, error) {
 	return k.seeArgsIn(ctx, k.pool, p)
 }
@@ -48,33 +49,110 @@ func (k *Service) seeArgs(ctx context.Context, p item.Principal) (pgx.NamedArgs,
 // seeArgsIn is seeArgs read through q: a write passes its transaction, so
 // that the check takes no second connection from the pool (a burst of
 // writes would otherwise wait on one another for good).
+//
+// What a Type's readers need costs a read as little as it can: the rules
+// are kept (readerRules), and a principal that asReader prepared for this
+// request carries its roles, so neither is read again.
 func (k *Service) seeArgsIn(ctx context.Context, q policy.Querier, p item.Principal) (pgx.NamedArgs, error) {
 	args := policy.VisibleArgs(p)
-	types, err := k.listTypes(ctx, q)
-	if err != nil {
-		return nil, err
-	}
 	var rules policy.CustomerRules
 	if policy.CustomerOf(p) != "" {
+		types, err := k.listTypes(ctx, q)
+		if err != nil {
+			return nil, err
+		}
 		rules = policy.RulesOf(types)
 	}
 	policy.CustomerArgs(p, rules, args)
 	policy.ServiceArgs(p, args)
-	// A Type's readers: the rules of every registered version, and the
-	// caller's roles, read now (never the ones a Principal came in with).
-	roles, err := k.readerRoles(ctx, q, p)
+	// asReader held the kept rules to the database for this request
+	// already; anyone else asks now.
+	readers, err := k.readerRules(ctx, q, p.Roles == nil)
 	if err != nil {
 		return nil, err
 	}
-	policy.ReadersArgs(p, roles, policy.ReaderRulesOf(types), args)
+	roles, err := k.rolesFor(ctx, q, p, readers.byRole)
+	if err != nil {
+		return nil, err
+	}
+	policy.ReadersArgs(p, roles, readers.rules, args)
 	return args, nil
 }
 
-// readerRoles are the roles a Type's readers may match for p: those the
-// actor holds in the namespace, read now, when p is a person acting as
-// themselves; none for anyone else (a role: entry matches people only).
-func (k *Service) readerRoles(ctx context.Context, q policy.Querier, p item.Principal) ([]string, error) {
-	if !item.IsKind(p.Actor, item.KindUser) || (p.OnBehalfOf != "" && p.OnBehalfOf != p.Actor) {
+// keptReaders is what the registered Types say about readers, kept in
+// memory: the rule rows for the SQL, and whether any entry names a role
+// (only then are a caller's roles worth reading).
+type keptReaders struct {
+	rules  policy.ReaderRules
+	byRole bool
+}
+
+// readerCache keeps keptReaders with the mark of the types table they
+// were read at: how many versions it holds and the newest row's
+// transaction. A version is only ever added, never edited or removed, so
+// an equal mark means equal rules.
+type readerCache struct {
+	mu    sync.Mutex
+	known bool
+	mark  string
+	kept  keptReaders
+}
+
+// readerRules returns the readers of every registered Type version. With
+// fresh, the kept rules are first held to the database (one small query:
+// the mark of the types table) and read again if a version was registered
+// since, by this process or another: the answer is never stale. Without
+// it they are returned as kept: for the later statements of a request
+// that already asked.
+func (k *Service) readerRules(ctx context.Context, q policy.Querier, fresh bool) (keptReaders, error) {
+	c := &k.readers
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.known && !fresh {
+		return c.kept, nil
+	}
+	var mark string
+	if err := q.QueryRow(ctx, `select count(*)::text || ':' || coalesce(max(xmin::text::bigint), 0)::text from types`).Scan(&mark); err != nil {
+		return keptReaders{}, fmt.Errorf("read the mark of the types: %w", err)
+	}
+	if c.known && mark == c.mark {
+		return c.kept, nil
+	}
+	rows, err := q.Query(ctx, `select id, version, definition -> 'readers' from types
+	                           where jsonb_typeof(definition -> 'readers') = 'array' order by id, version`)
+	if err != nil {
+		return keptReaders{}, fmt.Errorf("read the readers of the types: %w", err)
+	}
+	private, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (*typedef.Type, error) {
+		t := &typedef.Type{}
+		err := r.Scan(&t.ID, &t.Version, &t.Readers)
+		return t, err
+	})
+	if err != nil {
+		return keptReaders{}, fmt.Errorf("read the readers of the types: %w", err)
+	}
+	kept := keptReaders{rules: policy.ReaderRulesOf(private)}
+	kept.byRole = slices.Contains(kept.rules.Kinds, typedef.ReaderKindRole)
+	c.known, c.mark, c.kept = true, mark, kept
+	return kept, nil
+}
+
+// isPerson reports whether p is a person acting as themselves: the only
+// caller a role: entry of readers admits.
+func isPerson(p item.Principal) bool {
+	return item.IsKind(p.Actor, item.KindUser) && (p.OnBehalfOf == "" || p.OnBehalfOf == p.Actor)
+}
+
+// rolesFor are the roles a Type's readers may match for p. The roles a
+// principal carries (asReader read them for this request) are used as
+// they are. Otherwise they are read now, and only when they can matter:
+// p is a person acting as themselves and needed is true (an entry names a
+// role). None for anyone else.
+func (k *Service) rolesFor(ctx context.Context, q policy.Querier, p item.Principal, needed bool) ([]string, error) {
+	if p.Roles != nil {
+		return *p.Roles, nil
+	}
+	if !needed || !isPerson(p) {
 		return []string{}, nil
 	}
 	return policy.Roles(ctx, q, nsOf(p), p.Actor)
@@ -91,7 +169,9 @@ func (k *Service) checkReads(ctx context.Context, q policy.Querier, p item.Princ
 	if !ty.Private() {
 		return nil
 	}
-	roles, err := k.readerRoles(ctx, q, p)
+	byRole := slices.ContainsFunc(ty.ReaderEntries(), func(e typedef.ReaderEntry) bool { return e.Kind == typedef.ReaderKindRole })
+	p.Roles = nil // a write reads the roles itself, now
+	roles, err := k.rolesFor(ctx, q, p, byRole)
 	if err != nil {
 		return err
 	}
@@ -119,31 +199,50 @@ func (k *Service) checkStillReads(ctx context.Context, q policy.Querier, p item.
 	return nil
 }
 
-// privateItem reports whether the Item's Type version declares readers.
-func (k *Service) privateItem(ctx context.Context, q policy.Querier, id uuid.UUID) (bool, error) {
-	var (
-		typeID  string
-		version int
-	)
-	err := q.QueryRow(ctx, `select type_id, type_version from items where id = $1`, id).Scan(&typeID, &version)
+// readsContainer judges the Item a write lands in or names (a create's
+// container, a move's destination) for p, by the readers its Type version
+// declares: ErrNotFound when they do not admit p. It also reports whether
+// the version declares readers at all, since nothing is created in or
+// moved into such an Item. One read of the row; the scope test is the
+// caller's.
+func (k *Service) readsContainer(ctx context.Context, q policy.Querier, p item.Principal, id uuid.UUID) (private bool, err error) {
+	var it lockedItem
+	err = q.QueryRow(ctx, `select type_id, type_version, fields, created_by, coalesce(created_on_behalf_of, '')
+	                       from items where id = $1`, id).Scan(&it.TypeID, &it.TypeVersion, &it.Fields, &it.CreatedBy, &it.CreatedOnBehalfOf)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return false, ErrNotFound
 	}
 	if err != nil {
-		return false, fmt.Errorf("read the container's Type: %w", err)
+		return false, fmt.Errorf("read the container: %w", err)
 	}
-	ty, err := k.loadType(ctx, q, typeID, version)
+	ty, err := k.loadType(ctx, q, it.TypeID, it.TypeVersion)
 	if err != nil {
 		return false, err
 	}
-	return ty.Private(), nil
+	if !ty.Private() {
+		return false, nil
+	}
+	if !item.IsKernelActor(p.Actor) {
+		if err := k.checkReads(ctx, q, p, it); err != nil {
+			return true, err
+		}
+	}
+	return true, nil
 }
 
-// asReader returns p with its Roles set from the server's own records,
-// over whatever the caller's Principal held: what policy.Project needs to
-// judge a Type's readers. Every read calls it before Project.
+// asReader prepares p for a read: it holds the kept reader rules to the
+// database once for the request, and sets p.Roles from the server's own
+// records, over whatever the caller's Principal held (read only when a
+// Type's readers name a role and p is a person). policy.Project judges a
+// Type's readers with them, and the request's statements (seeArgs) use
+// them without reading again. Every read calls it first.
 func (k *Service) asReader(ctx context.Context, p item.Principal) (item.Principal, error) {
-	roles, err := k.readerRoles(ctx, k.pool, p)
+	p.Roles = nil
+	readers, err := k.readerRules(ctx, k.pool, true)
+	if err != nil {
+		return p, err
+	}
+	roles, err := k.rolesFor(ctx, k.pool, p, readers.byRole)
 	if err != nil {
 		return p, err
 	}

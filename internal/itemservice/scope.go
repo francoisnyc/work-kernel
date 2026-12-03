@@ -597,10 +597,7 @@ func (k *Service) move(ctx context.Context, tx pgx.Tx, p item.Principal, id uuid
 		}
 		// The destination's own rules too, then: nothing is moved into
 		// an Item whose Type version declares readers (private asks).
-		if err := k.checkSeesInTx(ctx, tx, p, *to); err != nil {
-			return uuid.Nil, err
-		}
-		if private, err := k.privateItem(ctx, tx, *to); err != nil {
+		if private, err := k.readsContainer(ctx, tx, p, *to); err != nil {
 			return uuid.Nil, err
 		} else if private {
 			return uuid.Nil, fmt.Errorf("%w: nothing is moved into an Item whose Type declares readers", ErrForbidden)

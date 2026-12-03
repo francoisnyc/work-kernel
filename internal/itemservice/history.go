@@ -133,23 +133,25 @@ func (k *Service) ListEvents(ctx context.Context, req ListEventsRequest) (ListEv
 		return ListEventsResult{}, err
 	}
 	// The Item is read like Get reads it (visibility, session scopes,
-	// namespace); an agent's read of it is recorded there.
-	it, err := k.Get(ctx, req.Principal, req.ItemID)
+	// namespace), for the caller as a reader; an agent's read of it is
+	// recorded below, once Project let it out.
+	reader, err := k.asReader(ctx, req.Principal)
+	if err != nil {
+		return ListEventsResult{}, err
+	}
+	req.Principal = reader
+	it, ty, read, err := k.load(ctx, reader, req.ItemID)
 	if err != nil {
 		return ListEventsResult{}, err
 	}
 	// The one door out: the history belongs to an Item the principal may
 	// see, as Project says.
-	ty, err := k.loadType(ctx, k.pool, it.TypeID, it.TypeVersion)
-	if err != nil {
-		return ListEventsResult{}, err
-	}
-	reader, err := k.asReader(ctx, req.Principal)
-	if err != nil {
-		return ListEventsResult{}, err
-	}
-	if _, ok := policy.Project(reader, []uuid.UUID{*it.ScopeID}, it, ty); !ok {
+	it, ok := policy.Project(reader, []uuid.UUID{*it.ScopeID}, it, ty)
+	if !ok {
 		return ListEventsResult{}, ErrNotFound
+	}
+	if err := recordReads(ctx, k.pool, reader, read); err != nil {
+		return ListEventsResult{}, err
 	}
 
 	var afterSeq int64

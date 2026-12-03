@@ -77,9 +77,10 @@ Ideas noted during the spike, not built yet.
   - **An auditor role:** `role:auditor` in `readers` is one more version; nobody asked for it yet.
   - **History and transcripts outside the kernel:** the answer, note and reason in a workflow's history and an
     agent's transcript.
-  - **Roles are read twice per read** (for the SQL and for `Project`), the registered Types are listed on every
-    read (the item service suite runs about 40% longer), and `policy.Project` without the Item's
-    Type judges no readers: one loader per request, and a required Type, would close both.
+  - **`policy.Project` without the Item's Type judges no readers** (every path of the item service passes it): a
+    required Type would close it.
+  - **One small query per read for the readers** (the mark of the types table, which keeps the rules in memory
+    exact across processes). A notification on registration, or Types per namespace, could take it away.
   - **A ListChanges cursor may still name an Item outside an agent session's scopes** (the window takes
     `seeCondition`, not the session filter).
 
@@ -5926,6 +5927,11 @@ keys gained `readers`). None of the Phase B tests changed in Phase C.
   requester observes those runs now.
 - A hook reads its input through `Project` as a kernel actor, who is no reader: the kernel's own actors are not
   judged, as for visibility.
-- The item service suite runs about 40% longer (the registered Types are listed on every read): Later.
+- The first build listed the registered Types and read the caller's roles on every read: 40% longer here, and
+  past go test's ten minutes in CI (a new Service per test starts with an empty Type cache, and the test database
+  holds hundreds of Types). Now the rules are kept in memory and held to the database by one small query per
+  request (the count and newest row of `types`: a version is only added, so an equal mark means equal rules);
+  roles are read once per request, and only for a person when some Type's readers name a role; a write judges
+  the readers in Go from the row it locked, and reads a container or a link's target only as before.
 
 **Open:** CI's result, in the PR. **Next session:** closing versions 1 to 3, or the other Later items above.

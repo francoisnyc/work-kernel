@@ -39,15 +39,18 @@ type CountResult struct {
 // recorded as for the search. So a count can never tell of an Item a page
 // would hide.
 func (k *Service) Count(ctx context.Context, req CountRequest) (CountResult, error) {
+	// The caller as a reader, first: its roles are read once, and every
+	// statement of the request uses them (private asks).
+	reader, err := k.asReader(ctx, req.Principal)
+	if err != nil {
+		return CountResult{}, err
+	}
+	req.Principal = reader
 	q, err := k.searchQuery(ctx, SearchRequest{Principal: req.Principal, Query: req.Query, Filter: req.Filter, Limit: CountCap + 1})
 	if err != nil {
 		return CountResult{}, err
 	}
 	found, _, err := k.page(ctx, q)
-	if err != nil {
-		return CountResult{}, err
-	}
-	reader, err := k.asReader(ctx, req.Principal)
 	if err != nil {
 		return CountResult{}, err
 	}

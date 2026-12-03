@@ -8021,7 +8021,16 @@ a predicate over an Item row, and `policy.Reads`, the pure rule
 `policy.Project` applies. A property test holds both, and Get, Search and
 Count, to one evaluator written out in the test. The SQL reads the rules
 of every registered version as arrays (`ReaderRulesOf`), and the caller's
-roles, read for that call.
+roles.
+
+**What a read pays.** The rules are kept in memory and held to the
+database once per request by one small query, the mark of the `types`
+table (how many versions, and the newest row): a version is only ever
+added, so an equal mark means equal rules, whatever process registered
+it. The caller's roles are read once per request (`asReader`), and only
+for a person when some registered Type's readers name a role. A write
+judges the readers in Go, from the row it locked and its cached Type: no
+query unless that Type declares readers.
 
 **Every path.**
 

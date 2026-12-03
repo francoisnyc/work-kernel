@@ -74,6 +74,13 @@ type SearchResult struct {
 // Today search reads the same Postgres the writes go to, so the wait ends at
 // once. The contract is here so it still holds when search has its own index.
 func (k *Service) Search(ctx context.Context, req SearchRequest) (SearchResult, error) {
+	// The caller as a reader, first: its roles are read once, and every
+	// statement of the request uses them (private asks).
+	reader, err := k.asReader(ctx, req.Principal)
+	if err != nil {
+		return SearchResult{}, err
+	}
+	req.Principal = reader
 	q, err := k.searchQuery(ctx, req)
 	if err != nil {
 		return SearchResult{}, err
@@ -89,10 +96,6 @@ func (k *Service) Search(ctx context.Context, req SearchRequest) (SearchResult, 
 	// version (a customer sees its customer fields only). Any count or
 	// total is taken from what Project returns, never before it. An
 	// agent's read of every result is recorded for the write rule.
-	reader, err := k.asReader(ctx, req.Principal)
-	if err != nil {
-		return SearchResult{}, err
-	}
 	items := make([]item.Item, 0, len(found))
 	var read []*uuid.UUID
 	for _, h := range found {

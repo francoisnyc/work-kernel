@@ -34,6 +34,13 @@ type ListResult struct {
 // is ErrNotFound; so is the top level for a session that does not cover the
 // whole namespace.
 func (k *Service) List(ctx context.Context, req ListRequest) (ListResult, error) {
+	// The caller as a reader, first: its roles are read once, and every
+	// statement of the request uses them (private asks).
+	reader, err := k.asReader(ctx, req.Principal)
+	if err != nil {
+		return ListResult{}, err
+	}
+	req.Principal = reader
 	q, err := k.listQuery(ctx, req)
 	if err != nil {
 		return ListResult{}, err
@@ -43,10 +50,6 @@ func (k *Service) List(ctx context.Context, req ListRequest) (ListResult, error)
 		return ListResult{}, fmt.Errorf("list: %w", err)
 	}
 	// Every outbound path goes through Project, as in Search.
-	reader, err := k.asReader(ctx, req.Principal)
-	if err != nil {
-		return ListResult{}, err
-	}
 	items := make([]item.Item, 0, len(found))
 	var read []*uuid.UUID
 	for _, h := range found {

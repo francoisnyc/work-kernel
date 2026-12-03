@@ -107,12 +107,14 @@ func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (List
 	// cursor every changesPoll until something does or the wait is over.
 	// The time is the server's own, not a workflow's: this is no workflow
 	// code.
-	// The caller's roles, for policy.Project (a Type's readers). Read once:
-	// a role given while the call waits counts from the next call.
+	// The caller as a reader: its roles are read once, for every statement
+	// of the call and for policy.Project (a Type's readers). A role given
+	// while the call waits counts from the next call.
 	reader, err := k.asReader(ctx, p)
 	if err != nil {
 		return ListChangesResult{}, err
 	}
+	p, req.Principal = reader, reader
 	deadline := time.Now().Add(req.Wait)
 	after := req.After
 	for {
