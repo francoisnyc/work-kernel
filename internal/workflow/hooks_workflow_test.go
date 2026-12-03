@@ -75,6 +75,7 @@ type resolveCall struct {
 type hookHarness struct {
 	*harness
 	enrich, fallback, check []hookCall
+	gaveUp                  []gaveUpCall // EnrichGaveUp: an enrich hook with no fallback gave up
 	resolves                []resolveCall
 	enrichErr, checkErr     map[string]error // by hook ID; returned on every attempt
 }
@@ -95,6 +96,12 @@ func newHookHarness(t *testing.T, loaded wf.Snapshot) *hookHarness {
 	}
 	h.env.RegisterActivityWithOptions(record(&h.enrich, h.enrichErr), activity.RegisterOptions{Name: wf.ActivityRunEnrich})
 	h.env.RegisterActivityWithOptions(record(&h.fallback, nil), activity.RegisterOptions{Name: wf.ActivityEnrichFallback})
+	h.env.RegisterActivityWithOptions(func(ctx context.Context, in wf.HookFailedInput) error {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.gaveUp = append(h.gaveUp, gaveUpCall{In: in, At: h.env.Now()})
+		return nil
+	}, activity.RegisterOptions{Name: wf.ActivityEnrichGaveUp})
 	h.env.RegisterActivityWithOptions(record(&h.check, h.checkErr), activity.RegisterOptions{Name: wf.ActivityRunCheck})
 	h.env.RegisterActivityWithOptions(func(ctx context.Context, in wf.ResolveInput) error {
 		h.mu.Lock()
@@ -274,7 +281,8 @@ func TestHooks_EnteringAState_RunsItsEnrichHooks(t *testing.T) {
 
 // When an enrich hook's budget runs out, its fallback is written (same key:
 // at most one write per hook and entry). A hook without a fallback leaves
-// its fields unset: nothing is called.
+// its fields unset and is recorded as given up (EnrichGaveUp; see
+// enrich_gave_up_workflow_test.go): no fallback is called for it.
 func TestHooks_EnrichBudgetRunsOut_WritesTheFallback(t *testing.T) {
 	h := newHookHarness(t, orderSnapshot("open", 5, 5))
 	h.enrichErr["get_plan"] = failing()

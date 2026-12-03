@@ -9,12 +9,10 @@
 package workflow_test
 
 import (
-	"context"
 	"reflect"
 	"testing"
 	"time"
 
-	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
@@ -26,22 +24,14 @@ type gaveUpCall struct {
 	At time.Time
 }
 
-// gaveUpHarness is hookHarness plus a fake for EnrichGaveUp.
+// gaveUpHarness is hookHarness, whose fakes include EnrichGaveUp.
 type gaveUpHarness struct {
 	*hookHarness
-	gaveUp []gaveUpCall
 }
 
 func newGaveUpHarness(t *testing.T, loaded wf.Snapshot) *gaveUpHarness {
 	t.Helper()
-	h := &gaveUpHarness{hookHarness: newHookHarness(t, loaded)}
-	h.env.RegisterActivityWithOptions(func(ctx context.Context, in wf.HookFailedInput) error {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		h.gaveUp = append(h.gaveUp, gaveUpCall{In: in, At: h.env.Now()})
-		return nil
-	}, activity.RegisterOptions{Name: wf.ActivityEnrichGaveUp})
-	return h
+	return &gaveUpHarness{hookHarness: newHookHarness(t, loaded)}
 }
 
 // failedForGood is what a hook activity returns when retrying cannot help

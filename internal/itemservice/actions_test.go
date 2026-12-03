@@ -278,9 +278,11 @@ func TestHookFailed_KeyConflict_AfterTheWriteBack(t *testing.T) {
 	}
 }
 
-// Only an action hook records hook_failed, with a reason code from a fixed
-// set: budget_exhausted, key_conflict, action_failed. An enrich hook has its
-// fallback and a check its transition_failed; the timer has neither.
+// Only an action hook records hook_failed, and an enrich hook with no
+// fallback, when it gives up; with a reason code from a fixed set:
+// budget_exhausted, key_conflict, action_failed. An enrich hook with a
+// fallback has its fallback and a check its transition_failed; the timer
+// has neither.
 func TestHookFailed_Refusals(t *testing.T) {
 	k := itemservice.New(pool)
 	id, _ := v4Approved(t, k)
