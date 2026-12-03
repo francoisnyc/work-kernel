@@ -367,7 +367,9 @@ client → item service (Go, stateless)
   through the internal door (payload: the hook and a reason code,
   `budget_exhausted`, `key_conflict` or `action_failed`; no field or state
   change), under its own key `hook_failed:<item>:<entered seq>:<hook>`. Only
-  an action hook may write it. (Two more reasons came later: `no_recipient`,
+  an action hook records `hook_failed`, and an enrich hook with no
+  fallback, when it gives up; that settles it (see "An enrich hook that
+  gives up is recorded, as built"). (Two more reasons came later: `no_recipient`,
   Jira part 2, step 3b; and `cause_not_confirmed`, which only the item
   service's `ConfirmCause` writes: see "An effect re-checks what caused it,
   as built".) Its write-back's key coming back with a
@@ -3448,7 +3450,8 @@ dropped first answer), and its version can be set for tests.
 - *Failure policy per binding, in the Type* (the report's table: timeouts
   by kind, `fail`, `ignore` audited, `degrade`). Today: a check fails
   closed, an enrich hook with a fallback degrades to it, an action records
-  `hook_failed`.
+  `hook_failed`, and so does an enrich hook with no fallback (see "An
+  enrich hook that gives up is recorded, as built").
 
 **Namespaces later: the connector name as an alias.** The report wants
 namespaced connector names (`acme.hr-directory`); renaming would change
@@ -7120,7 +7123,8 @@ list the Types changed with the owner's OK.
 **Later** (`docs/journal.md`): bulk RPCs and a web button; the web taking
 field, state and move labels from the newest version for Items left on
 old ones; lifting acting timers (`HAS_TIMER`); an enrich hook with nothing
-to read that stays owed.
+to read that stays owed. (The last is settled: see "An enrich hook that
+gives up is recorded, as built".)
 
 ## Items mirrored from a workflow, as built (Phase B) (2026-11-30)
 
@@ -8109,6 +8113,89 @@ the two versions (counts, version, label, hints and older-version lists,
 `services` from @3 on, the golden findings), the not-checked line, the MCP
 server's versions and its helper's reader, and the reading's list of
 citable keys (the coordinator's commits, owner-approved).
+
+## An enrich hook that gives up is recorded, as built (2026-12-03)
+
+The ticket triage step. Item 6, step 4 left nine tickets that no migrate
+would take: tickets in `triage` with no customer ID, refused with
+`ACTION_UNFINISHED` even for a version that adds only words.
+
+**What happened.** Entering `triage` runs two enrich hooks on the customer
+ID. With none, both fail for good at once. `get_plan` has a fallback and
+writes it. `get_credit_status` has none, so it wrote nothing and recorded
+nothing: the only trace was a line in the worker's log. "Gave up" then
+read the same as "not run yet": the hook stayed owed for as long as the
+ticket stayed in triage (`owedEnrich`), no run ever tried it again (the
+run had completed, and nothing in triage starts another), and the
+migrate's quiet check, which reads the same debt as the workflow's loader,
+refused. A person was never blocked: Accept worked, and the debt went with
+the state. The same happened with a customer ID when the ERP was down for
+the hook's whole budget. The quiet check was right; the missing record was
+the flaw.
+
+**The rule.** Only an action hook records `hook_failed`, and an enrich
+hook with no fallback, when it gives up; that settles it.
+
+- **The record** is a `hook_failed` event, by the hook, on behalf of the
+  person at the root, caused by the event that entered the state. Its
+  payload is `{hook, reason}` and nothing else. It changes no field, no
+  state and no content (the etag stays). It is one write like any other:
+  the Item row locked, the event, the outbox row, a `commit_seq`.
+- **The reasons** are two of the existing codes: `budget_exhausted` (the
+  budget ran out) and `action_failed` (failed for good: nothing to read,
+  a misconfigured connector). No new code, no contract change.
+- **The key** is the hook's own, `hook:<item>:<entered seq>:<hook>`, the
+  one its value would have been written under. So there is one write per
+  hook and entry: the hook's value, or this record. If the hook did write
+  after all, the record is a no-op; once recorded, an answer that comes
+  late writes nothing. (An action's `hook_failed` keeps a key of its own.)
+- **Settled** needs no new reader: an enrich hook is owed for an entry
+  until an event by the hook names that entry as its cause, and the record
+  is such an event. The Item is then quiet, and migrates where it stands.
+- **Only for the entry the Item is in.** The record is refused, as a cause
+  not confirmed (`ErrCauseNotConfirmed`), with nothing written, unless it
+  names the event that entered the hook's state, the Item is still in that
+  state, and it has not entered it again since. This is new for enrich
+  hooks: until now the item service bound only action hooks to their
+  entry, and left a left state's enrich hooks to the workflow to drop.
+- **Still refused:** an enrich hook with a fallback (its fallback is its
+  record), a check, the timer, any other reason. A hook that has neither
+  written nor given up is still owed, and still refuses a migrate.
+
+**The workflow.** When `RunEnrich` gives up and the hook has no fallback,
+the workflow calls a new activity, `EnrichGaveUp`, which writes the record
+through the item service. The call is behind `workflow.GetVersion`
+(change ID `enrich-gave-up-recorded`), asked only at that point: a run
+that reached it before the change keeps the old rule and records nothing,
+and a history recorded before the change replays
+(`credit_case_enrich_gave_up_before_the_record.json`). `Register` names
+the activity, so the worker and the story harness both have it.
+
+**The tickets already stuck** are not repaired: their runs are over, and
+nothing runs the hook again. They free themselves the moment someone
+accepts or cancels them out of triage, or with a reset of the stack.
+
+**What a reader sees.** The Item's history gains a line (a story renders
+it "who failed: REASON"). The Inbox does not change: nothing there says a
+lookup gave up, and the field stays empty.
+
+**What this does not do** (`docs/journal.md`, Later): an enrich hook does
+not run again when its input arrives. A ticket given its customer ID
+later, still in triage, keeps `f_plan: unknown` and an empty credit
+status. That is the rerun of "Next step: incidents", of which this step
+builds only the record.
+
+**Kernel changes (three):** `Internal.HookFailed` admits an enrich hook
+with no fallback, for its current entry and its two reasons
+(`enrichGaveUp`); the `EnrichGaveUp` activity; the workflow's call behind
+`GetVersion`. No Type, proto, schema or payload-shape change, no new
+dependency; no Type version was added. The tests:
+`internal/itemservice/enrich_gave_up_test.go`,
+`internal/workflow/enrich_gave_up_workflow_test.go`,
+`internal/workflow/enrich_gave_up_e2e_test.go`. Existing tests changed
+with the owner's OK (the coordinator's commit): the hook harness registers
+the new activity, and two comments say who records `hook_failed`; no
+assertion changed.
 
 ## Out of scope for the spike
 

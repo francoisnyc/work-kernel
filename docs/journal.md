@@ -5975,3 +5975,24 @@ should be run on a stack once the behaviour is built.
 enrich hook with no fallback (current entry only, two reasons), `EnrichGaveUp`, the workflow call behind
 `GetVersion`, design.md's as-built section, and the coordinator's edits to the two existing test comments and
 the harness registration.
+
+## 2026-12-03 — Ticket triage, Phase C: the record is built
+
+**Built.** `Internal.HookFailed` admits an enrich hook with no fallback, for the entry the Item is in and the
+reasons `budget_exhausted` and `action_failed` (`enrichGaveUp`, `internal/itemservice/actions.go`); the
+`EnrichGaveUp` activity writes it under the hook's own key; the workflow calls it when such a hook gives up,
+behind `workflow.GetVersion` (`enrich-gave-up-recorded`). design.md has the rule and an as-built section. The
+eight failing tests pass with no test changed; the whole suite is green and no existing test moved, the replay
+tests among them. The owner's OK to the tests and to the entry rule came through the coordinator, who also made
+the approved edits to existing tests (the harness registration and two comments).
+
+**Surprised by:** nothing needed a new reader. An enrich hook was already "done" for an entry once an event by
+the hook named that entry; the record is such an event, so `owedEnrich`, the loader and the quiet check agree
+without a change.
+
+**Open:** a mirrored Item's entry (a `mirrored` event with `to`) is not read as an entry by `causeOf`, so an
+enrich hook's record for such an entry would be refused. No Type has both a mirror and an enrich hook; noted,
+not built. The scenario and the web e2e need a stack.
+
+**Next session starts at:** the owner's review; then a PR if he asks for one.
+
