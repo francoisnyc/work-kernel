@@ -24,7 +24,7 @@ const (
 	KindCustomer = "customer"
 	// KindService is a program that runs as a server and acts as itself,
 	// for nobody (Ask a person, step 4): no session, no grant, no role,
-	// closed by default. Phase B stub: declared, not yet known to KindOf.
+	// closed by default. It is no one's user: nobody acts for it.
 	KindService = "service"
 )
 
@@ -53,7 +53,7 @@ func KindOf(id string) (kind string, ok bool) {
 		return "", false
 	}
 	switch kind {
-	case KindUser, KindAgent, KindGroup, KindSystem, KindCustomer:
+	case KindUser, KindAgent, KindGroup, KindSystem, KindCustomer, KindService:
 		return kind, true
 	case KindHook, KindReaction:
 		if _, _, ok := hookParts(rest); ok {
@@ -98,19 +98,19 @@ func IsKind(id string, kinds ...string) bool {
 }
 
 // Valid reports whether the principal is well formed: the actor is a user,
-// an agent, a customer, a system principal, a hook or a reaction;
+// an agent, a customer, a service, a system principal, a hook or a reaction;
 // on_behalf_of, when set, is a user or a customer (the person at the root
-// of a chain), never set for a customer acting themselves; and an agent, and only an agent, names its
+// of a chain), never set for a customer or a service acting themselves; and an agent, and only an agent, names its
 // session. Whether that session exists and is the agent's is checked against
 // the database by the item service. Which door a kind may use (public or
 // internal) is the item service's rule, not this one.
 func (p Principal) Valid() bool {
-	if !IsKind(p.Actor, KindUser, KindAgent, KindSystem, KindHook, KindReaction, KindCustomer) {
+	if !IsKind(p.Actor, KindUser, KindAgent, KindSystem, KindHook, KindReaction, KindCustomer, KindService) {
 		return false
 	}
 	// Someone acts for a user, or (an agent) for a customer; a customer
-	// acts for nobody.
-	if p.OnBehalfOf != "" && (!IsKind(p.OnBehalfOf, KindUser, KindCustomer) || IsKind(p.Actor, KindCustomer)) {
+	// and a service act for nobody.
+	if p.OnBehalfOf != "" && (!IsKind(p.OnBehalfOf, KindUser, KindCustomer) || IsKind(p.Actor, KindCustomer, KindService)) {
 		return false
 	}
 	return (p.AgentSession != "") == IsKind(p.Actor, KindAgent)

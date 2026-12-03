@@ -24,14 +24,15 @@ import (
 type Token struct {
 	Name      string `yaml:"name"`      // what pli --as takes
 	Token     string `yaml:"token"`     // the bearer token
-	Principal string `yaml:"principal"` // user:<id> or agent:<id>
+	Principal string `yaml:"principal"` // user:<id>, agent:<id>, customer:<id> or service:<id>
 	Namespace string `yaml:"namespace"` // the namespace the principal acts in
 	// Roles the principal holds in that namespace (approver, without the
 	// "role:" prefix). The item service adds them at start, in dev-token
 	// mode only; it never removes one.
 	Roles []string `yaml:"roles,omitempty"`
-	// DisplayName is an agent's name for screens (the Inbox, the look),
-	// until sign-on brings real names: optional, agents only (a person's
+	// DisplayName is an agent's or a service's name for screens (the
+	// Inbox, the look), until sign-on brings real names: optional, agents
+	// and services only (a person's
 	// screen name comes from Name), plain text of 1 to 60 characters.
 	DisplayName string `yaml:"display_name,omitempty"`
 }
@@ -183,11 +184,15 @@ func Parse(data []byte) ([]Token, error) {
 			return nil, fail("no token")
 		case !namespaceName.MatchString(t.Namespace):
 			return nil, fail("namespace %q must be lower-case letters, digits and dashes", t.Namespace)
-		// Only people, customers and agents call the public API. The
-		// kernel's own actors (system:, hook:) never hold a token, and
-		// groups are not readers yet.
-		case !item.IsKind(t.Principal, item.KindUser, item.KindAgent, item.KindCustomer):
-			return nil, fail("principal %q must be user:<id>, agent:<id> or customer:<id>", t.Principal)
+		// Only people, customers, agents and services call the public
+		// API. The kernel's own actors (system:, hook:) never hold a
+		// token, and groups are not readers yet.
+		case !item.IsKind(t.Principal, item.KindUser, item.KindAgent, item.KindCustomer, item.KindService):
+			return nil, fail("principal %q must be user:<id>, agent:<id>, customer:<id> or service:<id>", t.Principal)
+		// A service never holds a role (Ask a person, step 4): it acts
+		// only where a Type names it.
+		case item.IsKind(t.Principal, item.KindService) && len(t.Roles) > 0:
+			return nil, fail("principal %s is a service: a service never holds a role", t.Principal)
 		// A customer never holds a role (Jira part 2, step 4a).
 		case item.IsKind(t.Principal, item.KindCustomer) && len(t.Roles) > 0:
 			return nil, fail("principal %s is a customer: a customer never holds a role", t.Principal)
@@ -195,8 +200,8 @@ func Parse(data []byte) ([]Token, error) {
 			return nil, fail("token %q is used twice", t.Token)
 		case names[t.Name]:
 			return nil, fail("name %q is used twice", t.Name)
-		case hasDisplay && !item.IsKind(t.Principal, item.KindAgent):
-			return nil, fail("display_name is for an agent; %s's screen name is its name", t.Principal)
+		case hasDisplay && !item.IsKind(t.Principal, item.KindAgent, item.KindService):
+			return nil, fail("display_name is for an agent or a service; %s's screen name is its name", t.Principal)
 		case hasDisplay && !plainName(t.DisplayName):
 			return nil, fail("display_name %q must be plain text of 1 to 60 characters on one line, with no space at either end", t.DisplayName)
 		}
