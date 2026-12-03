@@ -54,7 +54,7 @@ const (
 	CodeRequesterDecides Code = "REQUESTER_DECIDES"
 	// A service (service:<id>, Ask a person, step 4) makes the move into a
 	// decision state, by an allowed that names it (principal:service:<id>
-	// or a field: that may hold it). Phase B stub: no finding yet.
+	// or a field: that may hold it); naming it is the Type's intent.
 	CodeServiceDecides Code = "SERVICE_DECIDES"
 	// Something in the Type the checker cannot model: never a silent
 	// clean.
