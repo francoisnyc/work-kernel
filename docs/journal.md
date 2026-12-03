@@ -6,6 +6,13 @@ One entry per session, newest at the bottom.
 
 Ideas noted during the spike, not built yet.
 
+- **The two flaky tests' Later items** (journal, 2026-12-03):
+  - **The item page does not refresh when reactions write after it loads.** It reads its Items once, on load and
+    on Refresh (design.md says so), so a goal a reaction creates a moment later is not shown until the reader
+    refreshes. Whether the page should catch up by itself is a product question.
+  - **No test covers "the end moves before the run's first read".** A run is RUNNING before its first `LoadItem`:
+    an end moved in that gap is read once, and the timer must fire at the new end. It does, but only the flaky
+    run showed it.
 - **Ask a person, step 1's Later items** (design.md, "Ask a person, step 1, as built"):
   - **The next steps of the split:** the Temporal adapter and a Go client with replay-safe keys; the MCP server
     (`ask_person`, `request_approval`), which needs the exchanged session to ask (today it writes by MirrorItem
@@ -5828,7 +5835,41 @@ end 7, check 4, web 10 (11 Go tests passed from the start as guards). No test ch
 
 **Open:** CI's result, in the PR. **Next session:** the Later items above, or MCP tasks once verified.
 
-## 2026-12-03 — Private asks (Phases A and B)
+## 2026-12-03 — Two flaky tests (Phases A to D)
+
+**Built:** no production code. Two test edits, each a wait for what the test depends on, and two Later notes.
+`TestE2E_At_ContinueAsNew_KeepsTheTimer` waits until the first run has read the end once before it moves the end.
+The customer journey (`web/e2e/customer.spec.ts`) asks the API until the incident has its two goals before sam
+opens its page. No assertion changed.
+
+**The causes, both in the tests:**
+- The timer test moved the end as soon as the run was RUNNING, which is before its first `LoadItem`. A move in
+  that gap is read once and its update is a duplicate: one `LoadInstant`, not two. The workflow is right (the lap
+  closed at the new end). CI saw it once (PR #130).
+- The journey opened sam's page as soon as the browser got there. The goals come from the incident's own
+  reactions (`sla_start_first_response`, then `sla_start_resolution`), 50 to 320 ms after the incident here, about
+  540 ms in the CI run that failed (PR #123); the page reads once, on load, so a 5 s wait on the page cannot help.
+
+**Decided (the owner, through the coordinator):** both edits as proposed, made by the coordinator (9703dab):
+`>= 1` reads, the poll inline with a 30 s limit, the two Later notes.
+
+**Measured** (this sandbox; -race for Go):
+- Timer test, before: 0 of 25 failed as it is; 10 of 10 with `LoadItem` delayed 400 ms (scratch only, never
+  committed), with CI's exact message. After, on the branch: 0 of 25 as it is, 0 of 25 with the delay.
+- Journey, before: 0 of 80 failed as it is; 30 of 30 with the worker held to 0.08 CPU (2 with CI's "Received: 1"),
+  20 of 20 at 0.04. After, on the branch: 0 of 30, 0 of 20, and 0 of 40 unthrottled. With the relay paused (no
+  goal ever) the fixed journey still fails, at the poll.
+
+**Surprises:**
+- Neither flake showed up by itself here, CPU stress or not: each needed its window widened to be seen.
+- The CI log was enough to time the journey: Item IDs are UUIDv7, so they say when each goal was made.
+- The sandbox had no Docker daemon, and image builds had no network: started `dockerd` by hand and packaged
+  host-built binaries and the web bundle on the same base images (nothing committed). The `poc` service was not
+  run, and the browser was the sandbox's Chromium, not the pinned build.
+
+**Open:** CI's result, in the PR. **Next session:** the Later items above.
+
+## 2026-12-03 — Private asks (Phases A to D)
 
 **Phase A (questions).** The owner's answers, as the coordinator relayed them: a question is read by whoever asked
 and by `f_to`, an approval by whoever asked and the holders of `approver`, nobody else (no admin or auditor);
@@ -5858,7 +5899,33 @@ client 2, check 2: 25 test functions. 17 fail for the right reason (the rule is 
   (`askmcp/kernel.go`, @2 today) and the documents.
 - The sandbox had no Docker daemon again: started `dockerd` by hand (nothing committed).
 
-**Open:** the reading's section (one "Who reads it", or sentences in "Who sees it"); whether a create that would
-hide the Item from its maker is refused like the re-pointing (the property test accepts either).
-**Next session:** Phase C, after the coordinator's existing-test edits: the load checks, the rule in
-`seeCondition`, `pageSQL` and `Project`, the two refusals, the cursor, `ori-mcp` on @4, the docs.
+**Decided after Phase B (the owner, through the coordinator):** the tests; the readers sentence opens "Who sees
+it" (no second section); a create that would hide the Item from its maker is refused like the re-pointing; the
+CLAUDE.md rule and the design.md Policy bullet (c3b19b3); the stage 3 load check is Later.
+
+**Phase C (built).** The load checks; `policy.Reads` and `ReadersCondition` (the rule rows of every registered
+version as arrays, the caller's roles read per call); the rule in `seeCondition`, `pageSQL` and `policy.Project`;
+`admit` judges the readers right after the scope, on every write; a link checks both ends before a session's
+powers; the two refusals; the `ListChanges` window takes `seeCondition`; `pli check`'s line; `ori-mcp` on @4; the
+reading's sentence (one new part, `readers`, its witness on a fixture `w_secret@1`). Docs: design.md "Private
+asks, as built", README, roadmap, the Later lines above.
+
+**Existing-test edits (the coordinator's commits, owner-approved):** 10d1b6c (nine count and list tests), 3a50f22
+(the not-checked line; the MCP tests on @4, their helper reading as ana), 36680fd (the reading's list of citable
+keys gained `readers`). No test of mine changed after Phase B but one line: none.
+
+**Surprises in Phase C:**
+- `policy.Project`'s signature is pinned by existing tests and it is pure, so the caller's roles travel on the
+  Principal (`Roles`, a pointer: a struct holding a slice cannot be compared or be a map key in Go, and tests do
+  both). The item service sets it itself on every read; without it no role admits (fail closed).
+- Writes checked visibility by scope alone (a customer and a service had an extra check): an outsider's update of
+  a private ask went through until `admit` judged the readers too.
+- The first full run hung in the burst test: the new check read roles and Types on the pool from inside a write's
+  transaction, and forty writers waited on one another for a connection. It now reads through the transaction.
+- `pli check` runs a witness story for each finding with a default observer who is nobody to a private Type: the
+  requester observes those runs now.
+- A hook reads its input through `Project` as a kernel actor, who is no reader: the kernel's own actors are not
+  judged, as for visibility.
+- The item service suite runs about 40% longer (the registered Types are listed on every read): Later.
+
+**Open:** CI's result, in the PR. **Next session:** closing versions 1 to 3, or the other Later items above.
