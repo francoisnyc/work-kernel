@@ -5823,7 +5823,7 @@ creating inside a private Item are refused; the `ListChanges` cursor fix is in t
 JSON Schema and `pli fmt`'s order, excused in the reading's key list; `policy.ReadersCondition` ("true"),
 `policy.Reads` (true), `ReaderRulesOf`, `ReadersArgs`. The two @4 Type files pass `pli fmt --check`; `pli check`
 finds on them what it finds on @3. New tests: typedef 5, policy 2, item service 12 and the property test, API 1,
-client 2, check 2. 15 fail for the right reason (the rule is not there); the rest are guards that pass.
+client 2, check 2: 25 test functions. 17 fail for the right reason (the rule is not there); 8 are guards that pass.
 
 **Existing tests that fail until the coordinator's edits (9):** the Type counts and lists gained two versions
 (`TestPli_Types`, `TestParseDir_ReadsTheRepositorysTypes`, `TestListTypes_EveryVersionInOrder`,
