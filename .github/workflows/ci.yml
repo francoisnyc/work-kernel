@@ -15,7 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # Formatting, generated code, the proto and contract checks, and vet: in a
+  # job of their own, beside the tests.
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -96,8 +98,81 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+  # The tests run in shards, one job each, so the step is not as long as the
+  # slowest package run serially (scripts/test-shard.sh: which packages are
+  # split, and into how many). Every test still runs once, with -race.
+  shard-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: List the shards
+        id: plan
+        run: echo "matrix=$(scripts/test-shard.sh matrix)" >>"$GITHUB_OUTPUT"
+
+  shard:
+    name: test (${{ matrix.name }})
+    needs: shard-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Every shard runs to the end, so a red run shows all its failures.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.shard-plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
       - name: Test (with race detector)
-        run: go test -race -count=1 ./...
+        env:
+          PKG: ${{ matrix.pkg }}
+          SHARD: ${{ matrix.i }}
+          SHARDS: ${{ matrix.n }}
+        run: |
+          if [ "$PKG" = rest ]; then
+            scripts/test-shard.sh run rest
+          else
+            scripts/test-shard.sh run "$PKG" "$SHARD" "$SHARDS"
+          fi
+
+  # The guard: a split package's shards run each of its tests exactly once,
+  # and the rest job runs every other package.
+  shard-guard:
+    name: test (every test in one shard)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Each test is in exactly one shard
+        run: scripts/test-shard.sh verify
+
+  # One result for the whole test run, under the name the single test job
+  # had: green only when every shard and the guard are.
+  test:
+    needs: [shard, shard-guard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard and the guard passed
+        env:
+          SHARD: ${{ needs.shard.result }}
+          GUARD: ${{ needs.shard-guard.result }}
+        run: |
+          echo "shards: $SHARD, guard: $GUARD"
+          [ "$SHARD" = success ] && [ "$GUARD" = success ]
 
   # The web UI (web/): its generated client is current, it typechecks, its
   # unit tests pass (the rank port against Go's golden vectors among them)
