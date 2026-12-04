@@ -35,8 +35,8 @@ tokens:
   - {name: portal-bot, token: dev-portal-bot-not-a-secret, principal: "agent:portal-bot", namespace: acme, display_name: Portal agent}
   # The dev stack's service (Ask a person, step 4): a worker that asks
   # people for a process, as itself, with its token alone. It never holds
-  # a role, and acts only where a Type names it (question@3,
-  # action_approval@3).
+  # a role, and acts only where a Type names it (question and
+  # action_approval, from @3).
   - {name: ask-worker, token: dev-ask-worker-not-a-secret, principal: "service:ask-worker", namespace: acme, display_name: Ask worker}
   # globex: another namespace, which sees nothing of acme.
   - {name: carol, token: dev-carol-not-a-secret, principal: "user:carol", namespace: globex}

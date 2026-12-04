@@ -432,9 +432,9 @@ Your user must grant the assistant `read`, `create` and `transition:*` (the
 example file does so for ana). The tools are `ask_person`,
 `request_approval`, `check_answer` (waits up to 50 s) and `withdraw`; see
 `docs/design.md`, "Ask a person, step 3, as built". What it asks is
-private (`question@4`, `action_approval@4`): a question is read by you and
-the person asked, an approval by you and the approvers ("Private asks, as
-built").
+private (`question@5`, `action_approval@5`, the only versions open to new
+asks): a question is read by you and the person asked, an approval by you
+and the approvers ("Private asks, as built").
 
 ## Reset
 

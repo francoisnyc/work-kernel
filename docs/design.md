@@ -8078,7 +8078,9 @@ and `start.older_versions: [1, 2, 3]`. **Versions 1 to 3 stay creatable in
 this step, so an ask is private only when the asker names @4**; closing
 them is Later. Items on older versions stay readable by everyone in their
 scope: neither Type has a `migrate` block. A migrated Item would follow
-@4's readers at its next read, with nothing to rewrite.
+@4's readers at its next read, with nothing to rewrite. (Closed since
+2026-12-04: `question@5` and `action_approval@5` keep no older version
+open, so every new ask is private. See "The older asks closed, as built".)
 
 **The reading and `pli check`.** A Type with the key opens "Who sees it"
 with one sentence (part `readers`, with its witness on `w_secret@1`):
@@ -8091,6 +8093,7 @@ not checked)".
 **Gaps (journal, Later).**
 
 1. Versions 1 to 3 are open: privacy is the asker's choice of version.
+   (Closed 2026-12-04: see "The older asks closed, as built".)
 2. An approver who decided and then lost the role no longer reads the
    decision.
 3. The agent write rule knows scopes, not readers: an agent that read a
@@ -8196,6 +8199,49 @@ dependency; no Type version was added. The tests:
 with the owner's OK (the coordinator's commit): the hook harness registers
 the new activity, and two comments say who records `hook_failed`; no
 assertion changed.
+
+## The older asks closed, as built (2026-12-04)
+
+Private asks left `question` and `action_approval` @1 to @3 open to new
+Items, so an ask was private only when the asker named @4. Now every new
+ask is private. The owner's answers at Phase A (through the
+coordinator): @4 closes too, no migrate block, `askperson.New` defaults to
+the new versions.
+
+**Versions.** `question@5` and `action_approval@5` are @4 with no start
+block, and nothing else changed: the same readers, fields, states and
+moves. A version without `start.older_versions` keeps no older version
+open ("A create names the latest version"), so only @5 is creatable. An
+ask naming @1 to @4 is refused as any closed version is:
+`INVALID_ARGUMENT` / `INVALID_REQUEST` on `type`. `GetType`, `ListTypes`
+and `pli type status` show `creatable` false for @1 to @4. No kernel,
+API, proto, schema or dependency change: the rule was already there.
+
+**The askers.** `askperson.New` asks with @5 unless `WithVersions` says
+otherwise (it was @1); `ori-mcp` asks with `New`'s versions (it named @4);
+the browser tests' seed asks with @5. A service is judged as before: its
+`services` check comes before the version check, so a service asking with
+a version that does not name it is still `NOT_ALLOWED`.
+
+**Items already on @1 to @4 stay as they are.** Neither @5 has a
+`migrate` block. Migrate refuses an Item that is done or canceled
+(`CLOSED`), so an answered, expired or withdrawn ask on @1 to @3 could
+never be made private that way, and stays readable by everyone in its
+scope. An open one could be migrated (its timer is a plain `to:` timer,
+and the asker reads it as its creator), but it would take the ask from
+people who already read it, mid-conversation; open asks expire on their
+own (a question after 72 hours, an approval after 24, which "Not yet"
+starts again). A Later item.
+
+**Tests.** New: `internal/typedef/close_old_asks_test.go` (2),
+`internal/api/close_old_asks_test.go` (4),
+`pkg/askperson/close_old_asks_test.go` (3). Existing tests that asked with
+@1 to @4 now ask with @5, and the lists and counts gained the two versions
+(98 to 100 Types); readers that are not the asker, the person asked or an
+approver now read as one (the coordinator's commit, owner-approved).
+`internal/itemservice` registers versions one file at a time into a
+database its tests share, so its ask tests keep @1 to @4: no test there
+registers @5, which would close them for the others.
 
 ## Out of scope for the spike
 

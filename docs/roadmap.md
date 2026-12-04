@@ -682,6 +682,11 @@ approvers; everyone else gets `NOT_FOUND` on every path. Agents read a
 private ask only as part of its creator. `ori-mcp` asks with @4. Versions
 1 to 3 stay creatable: closing them is next.
 
+**Older asks closed (2026-12-04)** (design.md, "The older asks closed, as
+built"): `question@5` and `action_approval@5` are @4 with no start block,
+so only @5 is creatable and every new ask is private. `askperson.New` and
+`ori-mcp` ask with @5. Items already on @1 to @4 stay as they are.
+
 **Two ways in:**
 
 1. **An MCP server** with `ask_person` and `request_approval`: each creates
