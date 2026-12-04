@@ -188,9 +188,9 @@ func TestReaders_TheRepositorysTypes(t *testing.T) {
 			t.Fatal(err)
 		}
 		stored[key] = m
-		isNew := (ty.ID == "question" || ty.ID == "action_approval") && ty.Version == 4
+		isNew := (ty.ID == "question" || ty.ID == "action_approval") && ty.Version >= 4
 		if isNew != ty.Private() {
-			t.Errorf("%s: Readers = %v; only question@4 and action_approval@4 have the key", key, ty.Readers)
+			t.Errorf("%s: Readers = %v; only question and action_approval, from @4, have the key", key, ty.Readers)
 		}
 	}
 	want := map[string][]any{

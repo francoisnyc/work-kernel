@@ -19,7 +19,7 @@ import (
 	"github.com/francoisnyc/work-kernel/internal/devtoken"
 )
 
-const paQuestionV4 = "namespaces/acme/types/question/versions/4"
+const paQuestionV4 = "namespaces/acme/types/question/versions/5"
 
 var paTokens = []devtoken.Token{
 	{Name: "ana", Token: "tok-pa-ana", Principal: "user:pa-ana", Namespace: "acme"},

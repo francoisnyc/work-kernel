@@ -42,6 +42,9 @@ var typeLabels = map[string]string{
 	// Private asks: @4 adds readers.
 	"question/versions/4":        "Question",
 	"action_approval/versions/4": "Approval",
+	// Closing the older asks: @5 drops the start block.
+	"question/versions/5":        "Question",
+	"action_approval/versions/5": "Approval",
 }
 
 func TestListTypes_TheTypesOwnLabel(t *testing.T) {

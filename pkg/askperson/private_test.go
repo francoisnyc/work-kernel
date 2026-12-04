@@ -19,7 +19,7 @@ func privateWorker(t *testing.T) *askperson.Client {
 	t.Helper()
 	s := svcServer()
 	return askperson.New(askperson.Dial(s.Client(), s.URL, "tok-ask-worker", "", connect.WithProtoJSON()), ns,
-		askperson.WithVersions(4, 4))
+		askperson.WithVersions(5, 5))
 }
 
 func TestPrivate_AQuestionIsReadByTheWorkerAndThePersonAsked(t *testing.T) {
@@ -38,7 +38,7 @@ func TestPrivate_AQuestionIsReadByTheWorkerAndThePersonAsked(t *testing.T) {
 	}
 	// ana is asked: she reads it and answers; the worker reads the answer.
 	res, err := svcUser("tok-ana").GetItem(testCtx(t), connect.NewRequest(&kernelv1.GetItemRequest{Name: q}))
-	if err != nil || res.Msg.Item.Type != "namespaces/acme/types/question/versions/4" {
+	if err != nil || res.Msg.Item.Type != "namespaces/acme/types/question/versions/5" {
 		t.Fatalf("ana reads the question she is asked: type %s, err %v", res.Msg.GetItem().GetType(), err)
 	}
 	if err := move(t, svcUser("tok-ana"), q, "answered", map[string]any{"f_answer": "yes"}); err != nil {

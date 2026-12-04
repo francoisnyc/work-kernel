@@ -21,8 +21,8 @@ import (
 )
 
 const (
-	questionV1       = "namespaces/acme/types/question/versions/1"
-	actionApprovalV1 = "namespaces/acme/types/action_approval/versions/1"
+	questionV1       = "namespaces/acme/types/question/versions/5"
+	actionApprovalV1 = "namespaces/acme/types/action_approval/versions/5"
 )
 
 // askBot is triage-bot acting for ana, over the whole of acme.

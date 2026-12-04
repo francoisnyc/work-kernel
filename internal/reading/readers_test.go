@@ -92,6 +92,8 @@ func TestReading_Readers_TheAskTypes(t *testing.T) {
 	want := map[string]string{
 		"question@4":        "Only the requester and whoever `f_to` names see it, where they can see its container; an agent sees it only when it acts for the requester.",
 		"action_approval@4": "Only the requester and anyone with the role approver see it, where they can see its container; an agent sees it only when it acts for the requester.",
+		"question@5":        "Only the requester and whoever `f_to` names see it, where they can see its container; an agent sees it only when it acts for the requester.",
+		"action_approval@5": "Only the requester and anyone with the role approver see it, where they can see its container; an agent sees it only when it acts for the requester.",
 	}
 	seen := 0
 	for _, ty := range types {

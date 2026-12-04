@@ -1,7 +1,7 @@
 // Package askperson is a Go client for "Ask a person": an agent asks a
 // person a question, or for an approval of a step it would take, and reads
-// the answer. The kernel holds the rules (question@1, action_approval@1);
-// this package only creates, reads and withdraws those Items.
+// the answer. The kernel holds the rules (the question and action_approval
+// Types); this package only creates, reads and withdraws those Items.
 //
 // It imports only the kernel's generated API (gen/kernel/v1) and connect,
 // never internal/, so it can move out of this repository.
@@ -192,8 +192,8 @@ func RequestID(run, pause string) string { return run + ":" + pause }
 type Client struct {
 	Kernel       Kernel
 	Parent       string // namespaces/{ns}
-	QuestionType string // namespaces/{ns}/types/question/versions/1
-	ApprovalType string // namespaces/{ns}/types/action_approval/versions/1
+	QuestionType string // namespaces/{ns}/types/question/versions/5
+	ApprovalType string // namespaces/{ns}/types/action_approval/versions/5
 }
 
 // Option changes a new client (a function that sets a field: Go's usual
@@ -201,8 +201,9 @@ type Client struct {
 type Option func(*Client)
 
 // WithVersions asks with question@<question> and
-// action_approval@<approval>: a service asks with @3, the first versions
-// that name it (Ask a person, step 4).
+// action_approval@<approval>. Only the latest versions are open to new
+// Items (since question@5 and action_approval@5, @1 to @4 are closed), so
+// it is for a kernel that has not registered them yet, or a later one.
 func WithVersions(question, approval int) Option {
 	return func(c *Client) {
 		c.QuestionType = fmt.Sprintf("%s/types/question/versions/%d", c.Parent, question)
@@ -210,13 +211,15 @@ func WithVersions(question, approval int) Option {
 	}
 }
 
-// New returns a client for the namespace, asking with question@1 and
-// action_approval@1 unless an option says otherwise.
+// New returns a client for the namespace, asking with question@5 and
+// action_approval@5 unless an option says otherwise: the only versions
+// open to new Items, and private (read only by whoever asked and the
+// person asked, or the approvers).
 func New(k Kernel, namespace string, opts ...Option) *Client {
 	parent := "namespaces/" + namespace
 	c := &Client{Kernel: k, Parent: parent,
-		QuestionType: parent + "/types/question/versions/1",
-		ApprovalType: parent + "/types/action_approval/versions/1"}
+		QuestionType: parent + "/types/question/versions/5",
+		ApprovalType: parent + "/types/action_approval/versions/5"}
 	for _, o := range opts {
 		o(c)
 	}

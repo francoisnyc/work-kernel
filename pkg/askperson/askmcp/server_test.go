@@ -236,8 +236,8 @@ func TestServer_AskPerson_ReturnsAtOnce_AsksTheUser(t *testing.T) {
 		t.Errorf("ask_person took %s, want it at once", d)
 	}
 	it := get(t, item)
-	if it.Type != "namespaces/acme/types/question/versions/4" || it.State != "asked" {
-		t.Errorf("Item %s is %s in %s, want question@4, asked", item, it.Type, it.State)
+	if it.Type != "namespaces/acme/types/question/versions/5" || it.State != "asked" {
+		t.Errorf("Item %s is %s in %s, want question@5, asked", item, it.Type, it.State)
 	}
 	if it.Creator != "agent:assistant" || it.CreatorOnBehalfOf != "user:ana" {
 		t.Errorf("created by %s for %s, want agent:assistant for user:ana", it.Creator, it.CreatorOnBehalfOf)
@@ -275,8 +275,8 @@ func TestServer_RequestApproval_GivesTheApprovedValues(t *testing.T) {
 	m := startAs(t, "tok-ana")
 	m.initialize()
 	item := str(ok(t, "request_approval", m.tool("request_approval", approval(5000))), "item")
-	if it := get(t, item); it.Type != "namespaces/acme/types/action_approval/versions/4" {
-		t.Errorf("Item type %s, want action_approval@4", it.Type)
+	if it := get(t, item); it.Type != "namespaces/acme/types/action_approval/versions/5" {
+		t.Errorf("Item type %s, want action_approval@5", it.Type)
 	}
 	move(t, "tok-bob", item, "approved", map[string]any{"f_approved_target": "order 42", "f_approved_amount": "500"})
 	got := ok(t, "check_answer", m.tool("check_answer", map[string]any{"item": item}))

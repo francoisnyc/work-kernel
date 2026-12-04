@@ -165,7 +165,7 @@ func move(t *testing.T, c kernelv1connect.ItemServiceClient, name, to string, f 
 
 func state(t *testing.T, name string) string {
 	t.Helper()
-	res, err := asUser("tok-bob").GetItem(testCtx(t), connect.NewRequest(&kernelv1.GetItemRequest{Name: name}))
+	res, err := asUser("tok-ana").GetItem(testCtx(t), connect.NewRequest(&kernelv1.GetItemRequest{Name: name}))
 	if err != nil {
 		t.Fatalf("GetItem %s: %v", name, err)
 	}
@@ -180,14 +180,14 @@ func expire(t *testing.T, name, typeID, from string) {
 	if err != nil {
 		t.Fatalf("item name %q: %v", name, err)
 	}
-	it, err := k.Get(testCtx(t), item.Principal{Actor: "user:bob", Namespace: ns}, id)
+	it, err := k.Get(testCtx(t), item.Principal{Actor: "user:ana", Namespace: ns}, id)
 	if err != nil {
 		t.Fatalf("get %s: %v", name, err)
 	}
 	if _, err := k.Internal().Transition(testCtx(t), itemservice.TransitionRequest{
 		IdempotencyKey: "timer-" + uuid.NewString(), Principal: item.Principal{Actor: "system:timer", Namespace: ns},
 		ItemID: id, ToState: "expired",
-		Attribution: item.Attribution{OriginatingHook: fmt.Sprintf("timer:%s@v1:%s", typeID, from),
+		Attribution: item.Attribution{OriginatingHook: fmt.Sprintf("timer:%s@v5:%s", typeID, from),
 			CausationID: fmt.Sprintf("%s:%d", id, it.ItemSeq), Hop: 1},
 	}); err != nil {
 		t.Fatalf("the timer's move: %v", err)
