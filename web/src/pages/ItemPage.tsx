@@ -1,11 +1,16 @@
 // One Item, whatever its Type: fields (a form built from GetType), state
 // and the moves its Type declares, links both ways, rollups, the Items it
-// contains, and its history. Every section reloads after an action.
+// contains, and its history. Every section reloads after an action, on
+// Refresh, and when a change that concerns the page is heard (useChanges:
+// a change to this Item, an Item it contains, a linked Item or its
+// container, by someone else or the kernel).
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { useState, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { useSession } from "../app/session";
+import { useChanges } from "../app/useChanges";
 import { useLoad } from "../app/useLoad";
 import { ItemEventKind, LinkDirection, type Item, type ItemEvent, type ItemRef, type Type } from "../gen/kernel/v1/kernel_pb";
+import { isCustomer } from "../model/customers";
 import { linkWrite } from "../model/links";
 import { emptySearch } from "../model/search";
 import { incomingLinkTypes, itemId, shortId } from "../model/typeinfo";
@@ -20,10 +25,63 @@ import { searchHash } from "./ItemsPage";
 export function ItemPage({ id }: { id: string }): ReactElement {
   const session = useSession();
   const name = `${session.parent}/items/${id}`;
-  // One counter reloads every section: bumped after each action.
+  // One counter reloads every section: bumped after each action, on
+  // Refresh and on a change heard.
   const [version, setVersion] = useState(0);
-  const refresh = () => setVersion((v) => v + 1);
-  const { data: item, error } = useLoad(async () => (await session.api.getItem({ name })).item, [name, version]);
+  // After the user's own action or Refresh, the form takes the Item as read.
+  const adopt = useRef(true);
+  const refresh = () => {
+    adopt.current = true;
+    setVersion((v) => v + 1);
+  };
+  // When the page last caught up by itself: shown next to Refresh.
+  const [updatedAt, setUpdatedAt] = useState<Date>();
+
+  // The names of the Items whose changes concern the page: this one, its
+  // container and the Items it links to (an Item it contains names it as
+  // its container). Read by useChanges at each answer.
+  const watched = useRef(new Set<string>());
+  const concerns = useCallback((other: Item) => other.container === name || watched.current.has(other.name), [name]);
+  const heard = useCallback(() => {
+    setUpdatedAt(new Date());
+    setVersion((v) => v + 1);
+  }, []);
+  const { ready } = useChanges(session.api, session.parent, !isCustomer(session.user), concerns, heard);
+
+  // Not before the cursor is taken: a change made in between would be lost.
+  const { data: item, error } = useLoad(
+    async () => (ready ? (await session.api.getItem({ name })).item : undefined),
+    [name, version, ready],
+  );
+  watched.current = new Set([name, item?.container ?? "", ...(item?.links ?? []).map((l) => l.item?.name ?? "")]);
+
+  // The Item the form was built from. A change heard rebuilds the form
+  // only when the user has not edited it and the etag has not moved (the
+  // kernel wrote a field only it writes); otherwise the form keeps what
+  // the user typed and the etag it was opened with, and says the Item
+  // changed. A save is judged against that etag: a real conflict is STALE.
+  const [formItem, setFormItem] = useState<Item>();
+  const [formStale, setFormStale] = useState(false);
+  const dirty = useRef(false);
+  const onDirty = useCallback((d: boolean) => {
+    dirty.current = d;
+  }, []);
+  useEffect(() => {
+    if (!item) return;
+    if (adopt.current || !formItem || formItem.name !== item.name) {
+      adopt.current = false;
+      setFormItem(item);
+      setFormStale(false);
+      return;
+    }
+    if (formKey(item) === formKey(formItem)) return;
+    if (!dirty.current && item.etag === formItem.etag) {
+      setFormItem(item);
+      return;
+    }
+    setFormStale(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item]);
 
   // The titles and states of the Items this one links to and of its
   // container: one read each, for the first 40 (a link itself carries only
@@ -84,6 +142,7 @@ export function ItemPage({ id }: { id: string }): ReactElement {
         <button type="button" className="quiet" onClick={refresh}>
           Refresh
         </button>
+        {updatedAt && <span className="hint"> updated {clock(updatedAt)}</span>}
       </p>
 
       <section aria-labelledby="h-moves">
@@ -108,21 +167,37 @@ export function ItemPage({ id }: { id: string }): ReactElement {
 
       <section aria-labelledby="h-fields">
         <h2 id="h-fields">Fields</h2>
+        {formStale && formItem && (
+          <p role="status" className="hint">
+            This Item changed since you opened the form.{" "}
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                setFormItem(item);
+                setFormStale(false);
+              }}
+            >
+              Reload form
+            </button>
+          </p>
+        )}
         <ItemForm
           // A new form when what it shows changed: its values and what is
           // frozen. Not the etag alone, which a kernel-written field
           // leaves as it is.
-          key={formKey(item)}
+          key={formKey(formItem ?? item)}
           type={type}
-          item={item}
+          item={formItem ?? item}
           principals={session.principals}
           roles={session.user.roles}
           submitLabel="Save"
+          onDirty={onDirty}
           onSubmit={async (fields) => {
             // With the etag: the user edited what they were shown. Except
             // a save that only adds to or removes from sets: those merge
             // with anyone else's change, so they need no etag.
-            const etag = onlySetOps(type, fields) ? "" : item.etag;
+            const etag = onlySetOps(type, fields) ? "" : (formItem ?? item).etag;
             const res = await session.api.updateItem({ name, requestId: crypto.randomUUID(), etag, fields });
             session.wrote(res.commitSeq);
             refresh();
@@ -208,6 +283,11 @@ export function ItemPage({ id }: { id: string }): ReactElement {
       <History key={`h${version}`} name={name} />
     </>
   );
+}
+
+// HH:MM:SS, 24 h.
+function clock(d: Date): string {
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
 }
 
 // The Items contained in this one (a space's issues, an issue's comments).
