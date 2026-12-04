@@ -78,8 +78,11 @@ Ideas noted during the spike, not built yet.
     `initialize` at 2025-11-25.
 
 - **Private asks' Later items** (design.md, "Private asks, as built"):
-  - **Close versions 1 to 3** of `question` and `action_approval` (`start.older_versions` dropped in a new
-    version): until then an ask is private only when the asker names @4. Every test that creates @1 to @3 changes.
+  - **Close versions 1 to 3:** built 2026-12-04 (design.md, "The older asks closed, as built").
+- **The older asks' Later item** (design.md, "The older asks closed, as built"):
+  - **Answered and expired asks on @1 to @3 stay readable by their scope.** Migrate cannot reach a done or
+    canceled Item (`CLOSED`), and neither @5 has a `migrate` block; making them private would need something
+    other than a migrate.
   - **Ex-approvers.** Someone who decided and then lost `approver` no longer reads the decision (the state's actor
     as a reader, say).
   - **The agent write rule and private asks.** The rule knows narrowing scopes, not readers: an agent that read a
@@ -6031,3 +6034,23 @@ naming the package and the test.
 
 **Next session starts at:** the first CI run of `claude/ci-speed`: the shard times, and whether the counts in
 `SPLIT` want moving.
+
+## 2026-12-04 — The older asks closed: question@5 and action_approval@5
+
+**Built.** `question@5` and `action_approval@5` are @4 with no start block, so @1 to @4 are closed to new Items
+and every new ask is private. `askperson.New` asks with @5 (it was @1); `ori-mcp` uses `New`'s versions (it
+named @4). No kernel, API, proto, schema or dependency change: closing a version was already the rule. No migrate
+block: Items already on @1 to @4 stay as they are. The owner's answers came through the coordinator, who also made
+the owner-approved edits to existing tests (d1fbf40: versions moved to @5, counts 98 to 100, and readers that are
+not the asker, the person asked or an approver now read as one). 9 new tests (typedef 2, api 4, askperson 3).
+
+**Surprised by:** a service's `services` check runs before the version check, so the API test that a service
+asking with `question@2` is `NOT_ALLOWED` still passes unchanged. `internal/itemservice` registers versions one
+file at a time into a database its tests share: registering @5 there would close @1 to @4 for its other ask
+tests, depending on run order, so the new tests live in typedef, api and askperson. The askperson test helper
+`expire` names its timer `@v1`; the kernel refuses a timer named for another version than the Item's.
+
+**Open:** answered and expired asks on @1 to @3 stay readable by their scope (Later). The web e2e
+(`inbox-ask.spec.ts`, its seed now on @5) and the scenario need a stack; not run here.
+
+**Next session starts at:** the owner's review of the PR.
