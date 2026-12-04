@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type DependencyList } from "react";
 
 // Runs a read when the component mounts, when deps change and on reload().
-// There are no live updates (the API has no Watch yet): pages reload after
-// an action and on demand.
+// It holds no live updates itself: pages reload after an action and on
+// demand, and the item page also when a change is heard (useChanges).
 export function useLoad<T>(read: () => Promise<T>, deps: DependencyList) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<unknown>();

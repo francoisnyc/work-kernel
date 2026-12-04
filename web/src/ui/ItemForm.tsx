@@ -1,7 +1,7 @@
 // The form for an Item's fields, built from its Type: create (no item) and
 // edit (an item, whose state decides what is frozen).
 import type { JsonObject } from "@bufbuild/protobuf";
-import { useState, type FormEvent, type ReactElement } from "react";
+import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import type { Item, Type } from "../gen/kernel/v1/kernel_pb";
 import { fieldAccess } from "../model/typeinfo";
 import { createFields, formValues, patchFields } from "../model/values";
@@ -23,9 +23,13 @@ export type ItemFormProps = {
   // fields only, null for an emptied one (values.patchFields). A rejection
   // is shown as the server's refusal; the form keeps what was typed.
   onSubmit: (fields: JsonObject) => Promise<void>;
+  // Edit: told whether the form holds a change of the user's (something
+  // to save), each time that changes. The item page keeps such a form as
+  // it is when the Item changes under it.
+  onDirty?: (dirty: boolean) => void;
 };
 
-export function ItemForm({ type, item, principals, roles, submitLabel, onSubmit }: ItemFormProps): ReactElement {
+export function ItemForm({ type, item, principals, roles, submitLabel, onSubmit, onDirty }: ItemFormProps): ReactElement {
   const [form, setForm] = useState(() => formValues(type, item?.fields));
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
@@ -33,6 +37,8 @@ export function ItemForm({ type, item, principals, roles, submitLabel, onSubmit 
   const fields = item ? patchFields(type, item.fields, form, roles) : createFields(type, form);
   // An edit with nothing changed has nothing to save; a create may be empty.
   const nothingToSave = item !== undefined && Object.keys(fields).length === 0;
+  const dirty = item !== undefined && !nothingToSave;
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

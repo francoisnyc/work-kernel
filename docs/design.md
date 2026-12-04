@@ -2448,7 +2448,8 @@ reaction: the page shows the bug's state by reading it.
 
 **Web UI.** Still no screen that knows a Type. A date-time value says how
 far away it is, labelled "(wall clock)"; a link shows the linked Item's
-state, read through visibility on load and on Refresh; a reaction record
+state, read through visibility on load, on Refresh, and when a change to
+it is heard (see "The item page catches up, as built"); a reaction record
 links to its target.
 
 **Measured** (journal). The queue and the breached search sort every match
@@ -8246,6 +8247,44 @@ approver now read as one (the coordinator's commit, owner-approved).
 `internal/itemservice` registers versions one file at a time into a
 database its tests share, so its ask tests keep @1 to @4: no test there
 registers @5, which would close them for the others.
+
+## The item page catches up, as built (2026-12-04)
+
+The item page read its Items once, on load, after the user's own action
+and on Refresh: a goal a reaction created a moment later was not shown
+until the reader refreshed. It now hears changes. Web only: no API,
+proto, schema or dependency change.
+
+- **How it hears** (`web/src/app/useChanges.ts`): while the page is open
+  and visible it long-polls `ListChanges(skip_own, wait 25 s, page 100)`
+  from a cursor taken **before** its first read, so no change falls
+  between the read and the cursor. A change to the Item, to an Item it
+  contains, or to a linked Item or its container reads the whole page
+  again; a full page of changes counts as one; any other change reads
+  nothing. The user's own writes read the page themselves, as before.
+- **Hidden tab**: no call is made; visible again, the poll goes on from
+  the saved cursor and reads what changed meanwhile. A page that goes
+  away aborts its call.
+- **A failed call**: 5 s later it starts again from a new cursor and
+  reads the page again (changes in between are not in any window it
+  holds).
+- **Customers**: `ListChanges` refuses them, so their page does not poll;
+  Refresh stays.
+- **What the reader sees**: the state, links, rollups, contained Items
+  and history change quietly, and "updated HH:MM:SS" appears next to
+  Refresh.
+- **The form**: a change heard rebuilds it only when the user has not
+  edited it and the etag has not moved (the kernel wrote a field only it
+  writes). Otherwise it keeps what the user typed and the etag it was
+  opened with, and says "This Item changed since you opened the form",
+  with "Reload form". A save is judged against the opened etag, so a real
+  conflict is still `ABORTED / STALE`; nothing typed is lost. The user's
+  own action and Refresh rebuild it as before.
+- **Cost**: one held call per open, visible page; a held call re-reads
+  Postgres every 500 ms. The web container's proxy allows 30 s per call.
+
+**Later** (journal): customers' pages catching up; a real push (a Watch
+RPC or server-sent events) in place of polling.
 
 ## Out of scope for the spike
 

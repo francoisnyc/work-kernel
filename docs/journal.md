@@ -19,10 +19,17 @@ Ideas noted during the spike, not built yet.
     enrich hooks once, on entering triage; giving the customer ID later, still in triage, fetches nothing:
     `f_plan` stays `unknown` and `f_on_hold` unset. This is the incidents step's rerun (design.md, "Next step:
     incidents").
+- **The item page catching up's Later items** (journal, 2026-12-04):
+  - **A customer's item page does not catch up.** `ListChanges` refuses customers, so their page reads on load,
+    after their action and on Refresh only. Options: let `ListChanges` answer a customer (their own Items), or a
+    short re-read after their own write.
+  - **A real push instead of polling.** Each open, visible item page holds one `ListChanges` call that re-reads
+    Postgres every 500 ms. A Watch RPC or server-sent events would push changes instead.
 - **The two flaky tests' Later items** (journal, 2026-12-03):
   - **The item page does not refresh when reactions write after it loads.** It reads its Items once, on load and
     on Refresh (design.md says so), so a goal a reaction creates a moment later is not shown until the reader
     refreshes. Whether the page should catch up by itself is a product question.
+    **Built 2026-12-04** (design.md, "The item page catches up, as built"), except for customers (below).
   - **No test covers "the end moves before the run's first read".** A run is RUNNING before its first `LoadItem`:
     an end moved in that gap is read once, and the timer must fire at the new end. It does, but only the flaky
     run showed it.
@@ -6077,5 +6084,25 @@ after the limit, which is where the cursor came from.
 
 **Open:** cursors and page tokens are unsigned (Later). The Docker daemon in the cloud container has to be started
 by hand (`dockerd`) for testcontainers.
+
+**Next session starts at:** the owner's review of the PR.
+
+## 2026-12-04 — The item page catches up (Phases A to C)
+
+**Built.** The web item page long-polls `ListChanges` (skip_own, 25 s) while open and visible, from a cursor taken
+before its first read, and reads itself again on a change to the Item, an Item it contains, a linked Item or its
+container (or a full page of changes); "updated HH:MM:SS" says so. Hidden tabs make no call and catch up from the
+saved cursor; a failed call starts again from a new cursor 5 s later and reads the page. Customers do not poll.
+The form is rebuilt by a change heard only when clean with an unmoved etag; otherwise it keeps the typed values
+and the opened etag and offers "Reload form" (`ItemForm` gained `onDirty`). No API, proto, schema or dependency
+change. The owner's answers (through the coordinator): option (a), the form rule, no customers, the design.md
+reword, the cue; cursor before the first read; retry from a new cursor. 13 new vitest tests and 1 new e2e test
+(`item-refresh.spec.ts`); no existing test changed.
+
+**Surprised by:** the existing e2e "a real conflict is still STALE" only stays valid because of the form rule: with
+a quiet rebuild, sam's change could reach ana's form before she types, and her save would be accepted.
+
+**Open:** the new e2e test needs the compose stack and was not run here (no Docker daemon); CI's scenario job runs
+it. Customers' pages and a real push are in Later.
 
 **Next session starts at:** the owner's review of the PR.
