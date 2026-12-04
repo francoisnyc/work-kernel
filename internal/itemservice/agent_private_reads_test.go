@@ -261,14 +261,17 @@ func TestAgentPrivateReads_ANarrowedSpaceNeedsApprovalToo(t *testing.T) {
 // --- 3. What stays free, and what does not ---
 
 // A write to the private Item itself lands where only its readers read it:
-// free. A write into another private ask is not: the bot read lea's answer
-// and would hand it to sam.
+// free. A write into another private ask is not: the bot read what ana
+// wrote in her question to lea and would hand it to sam.
 func TestAgentPrivateReads_TheItemItselfIsFreeAnotherAskIsNot(t *testing.T) {
 	w := newPaWorld(t)
 	ctx := testCtx(t)
 	bot := agentTokenSession(t, w.k, askBot, w.ana)
 	toLea := w.mustCreate(t, bot, "question", 4, paQuestion(w.lea.Actor))
 	toSam := w.mustCreate(t, bot, "question", 4, paQuestion(w.sam.Actor))
+	if err := w.update(t, w.ana, toLea, map[string]any{"f_context": "Between us: the fix is two lines."}); err != nil {
+		t.Fatalf("ana adds to the question to lea: %v", err)
+	}
 	if _, err := w.k.Get(ctx, bot, toLea); err != nil {
 		t.Fatalf("the bot reads its question to lea: %v", err)
 	}
