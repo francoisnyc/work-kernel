@@ -20,9 +20,11 @@ Ideas noted during the spike, not built yet.
     `f_plan` stays `unknown` and `f_on_hold` unset. This is the incidents step's rerun (design.md, "Next step:
     incidents").
 - **The item page catching up's Later items** (journal, 2026-12-04):
-  - **A customer's item page does not catch up.** `ListChanges` refuses customers, so their page reads on load,
-    after their action and on Refresh only. Options: let `ListChanges` answer a customer (their own Items), or a
-    short re-read after their own write.
+  - ~~A customer's item page does not catch up~~: done 2026-12-04 (design.md, "The item page catches up, as
+    built", Customers): their page reads itself every 20 s while visible and 2 s after their own write.
+  - **`ListChanges` for customers.** Would let their page hear a change within a second instead of 20 s. Waits for
+    sealed cursors (the cursor's transaction watermark, like `commit_seq`, counts everybody's writes), `commit_seq`
+    0 in its answer, and the owner's OK to turn the refusal into an answer (proto comment, design.md, three tests).
   - **A real push instead of polling.** Each open, visible item page holds one `ListChanges` call that re-reads
     Postgres every 500 ms. A Watch RPC or server-sent events would push changes instead.
 - **The two flaky tests' Later items** (journal, 2026-12-03):
@@ -6104,5 +6106,25 @@ a quiet rebuild, sam's change could reach ana's form before she types, and her s
 
 **Open:** the new e2e test needs the compose stack and was not run here (no Docker daemon); CI's scenario job runs
 it. Customers' pages and a real push are in Later.
+
+**Next session starts at:** the owner's review of the PR.
+
+## 2026-12-04 — A customer's item page catches up (Phases A to C)
+
+**Built.** A customer's item page (`ListChanges` refuses them) reads itself again every 20 s while open and
+visible, with the reads Refresh makes; none while hidden; at once on becoming visible when its last read is 20 s
+old; once more 2 s after the customer's own write (`web/src/app/useRereads.ts`). "updated HH:MM:SS" shows only
+when a timed read found the Item, its contained Items or its history changed; the form rule holds. Web only: no
+API, proto, schema, Go or dependency change. The owner's answers (through the coordinator): option (c)+(b), 20 s,
+the 2 s read, the design.md reword, agents for a customer still refused. 11 new vitest tests
+(`ItemPage.customer.test.tsx`); no existing test changed; no e2e (a 20 s timer against the stack would be slow
+and timing-flaky).
+
+**Surprised by:** under fake timers, three 20 s reads in one `advanceTimersByTimeAsync` merged into one React
+render (one read). A timed read now renders at once (`flushSync`), which is also right outside tests.
+
+**Open:** the e2e suites with customers (`customer.spec.ts`, `customer-inbox.spec.ts`) were not run here (no
+Docker daemon); a page held open over 20 s now reads again, which they should tolerate. `ListChanges` for
+customers is in Later, waiting for sealed cursors.
 
 **Next session starts at:** the owner's review of the PR.
