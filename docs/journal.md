@@ -97,8 +97,11 @@ Ideas noted during the spike, not built yet.
     required Type would close it.
   - **One small query per read for the readers** (the mark of the types table, which keeps the rules in memory
     exact across processes). A notification on registration, or Types per namespace, could take it away.
-  - **A ListChanges cursor may still name an Item outside an agent session's scopes** (the window takes
-    `seeCondition`, not the session filter).
+  - ~~A ListChanges cursor may still name an Item outside an agent session's scopes~~: done 2026-12-04 (design.md,
+    "ListChanges"; the session filter is in the window).
+  - **Signed or encrypted cursors and page tokens.** They are base64 JSON a caller can read; every read now filters
+    before its limit, so a token names only what its caller was shown, but a signature would also refuse forged ones
+    (a forged `lo` of 1 makes `ListChanges` read the namespace's whole history).
 
 - **Ask a person, step 4's Later items** (a service principal, design.md, "Ask a person, step 4, as built"):
   - **`field:` in `except`.** `except: [creator]` excludes only the service, so a person whose process the service
@@ -6052,5 +6055,27 @@ tests, depending on run order, so the new tests live in typedef, api and askpers
 
 **Open:** answered and expired asks on @1 to @3 stay readable by their scope (Later). The web e2e
 (`inbox-ask.spec.ts`, its seed now on @5) and the scenario need a stack; not run here.
+
+**Next session starts at:** the owner's review of the PR.
+
+## 2026-12-04 — A ListChanges cursor and an agent session's scopes (Phases A to C)
+
+**Built.** `changesOnce` takes the session filter (`sessionFilter`, as Search and List take it) in its window,
+before the limit; the session's scopes are read once per `ListChanges` call, not per poll. `visibleItem` and
+`policy.Project` still judge each Item. No API, proto, schema, cursor-format or dependency change; cursors already
+given keep working (`ax`/`ai` is a keyset position). The owner's answers at Phase A (through the coordinator): the
+fix in SQL; signed cursors to Later only; the reverse (a narrow cursor continued in a wide session) stated as
+designed. 5 new tests in `changes_scopes_test.go`, 3 failing on main; no existing test changed.
+
+**What leaked.** In a session narrower than its user, a page could fill with the user's Items outside the
+session, and the cursor that continued the window named the last one (`ai`, its UUID) and its transaction (`ax`):
+with `page_size` 1, every out-of-scope Item that changed, one per call. IDs and order only, the user's own Items
+only; no field left (Project ran per row). The other paged reads already filtered before their limit.
+
+**Surprised by:** the design already said `ListChanges` went "through the session's scopes"; it did, per Item,
+after the limit, which is where the cursor came from.
+
+**Open:** cursors and page tokens are unsigned (Later). The Docker daemon in the cloud container has to be started
+by hand (`dockerd`) for testcontainers.
 
 **Next session starts at:** the owner's review of the PR.

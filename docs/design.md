@@ -7264,6 +7264,10 @@ session's scopes and `policy.Project`.
   one window: a write still committing is returned by a later call, never
   skipped. A page too small for the window continues it (the token then
   holds the window's high end and the last Item).
+- An agent session's scopes are in the window, judged before the page's
+  limit as Search and List judge them (2026-12-04): a page fills with
+  Items inside the session, and a cursor that continues a window names
+  none outside it.
 - An empty cursor is "from now": no change, only a cursor. A cursor is
   bound to its caller (the agent and the person it acts for, not the agent session) and namespace (`INVALID_ARGUMENT` on `after`
   otherwise). Customers, and agents acting for one, are `NOT_ALLOWED`.
