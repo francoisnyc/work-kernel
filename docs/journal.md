@@ -6106,3 +6106,32 @@ a quiet rebuild, sam's change could reach ana's form before she types, and her s
 it. Customers' pages and a real push are in Later.
 
 **Next session starts at:** the owner's review of the PR.
+
+## 2026-12-04 — The agent write rule knows readers (Phases A to C)
+
+**Built.** Every Item an agent reads whose Type version declares `readers` is recorded for its session
+(`agent_session_private_reads`, migration 00016), on every read path, once it holds a write by another actor or
+session. A later write with content landing at any other Item needs approval (`NEEDS_APPROVAL`, unchanged shape);
+the private Item itself and plain transitions stay free; links are judged at both ends; a readers-widening change
+counts a private read. `recordReads` now writes both tables in one statement; `checkAgentWrite` reads both in its
+one query. No API, proto, lifecycle or dependency change. The owner's answers (through the coordinator): option
+A, the table with `on delete cascade`, no new approval kind, no `private_read` reason yet, a follow-up ask needs
+approval, Count records, "only what it learned". 11 new item service tests and 1 API test; two edits to tests by
+the coordinator (owner-approved): the role test's second approval is ana's, and my own "the Item itself" test
+gives the question someone else's write first.
+
+**Surprised by:** the API answers every write by reading the Item back with Get, so with the plain rule an
+agent's own ask counted as read at once, and its next write anywhere needed approval: six asker tests (askperson,
+ori-mcp) broke in the probe. Recording only Items that hold another actor's write fixed it without touching the
+API. Also: an earlier digest of mine miscounted the failing tests (8 of 10 itemservice tests failed on main, not 10).
+
+**Later:**
+- A `private_read` reason in `NEEDS_APPROVAL`'s details, so a client can say why.
+- Judge a create of a private Type by its own readers: a follow-up ask to the same people would then need no
+  approval.
+- Compare audiences exactly (the read Item's readers now against the target's audience), if rule A proves too
+  strict.
+
+**Open:** CI's result, in the PR. The Docker daemon in the cloud container has to be started by hand.
+
+**Next session starts at:** the owner's review of the PR.
