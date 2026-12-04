@@ -184,6 +184,9 @@ transitions:
 		// Private asks: the @4 versions carry @3's hints.
 		"question@4":        {`"label"`, `"primary"`, `"summary"`},
 		"action_approval@4": {`"label"`, `"primary"`, `"summary"`},
+		// Closing the older asks: the @5 versions carry @4's hints.
+		"question@5":        {`"label"`, `"primary"`, `"summary"`},
+		"action_approval@5": {`"label"`, `"primary"`, `"summary"`},
 	}
 	seen := 0
 	for _, ty := range append([]*typedef.Type{bare}, types...) {

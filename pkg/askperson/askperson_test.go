@@ -299,7 +299,7 @@ func TestAskQuestion_WritesTheTypesFields(t *testing.T) {
 	if f["f_question"] != "Refund order 42 in full?" || f["f_to"] != "user:ana" || f["f_recommended"] != "yes" {
 		t.Errorf("fields = %v", f)
 	}
-	if res.Msg.Item.Type != "namespaces/acme/types/question/versions/1" {
-		t.Errorf("type = %s, want question@1", res.Msg.Item.Type)
+	if res.Msg.Item.Type != "namespaces/acme/types/question/versions/5" {
+		t.Errorf("type = %s, want question@5", res.Msg.Item.Type)
 	}
 }

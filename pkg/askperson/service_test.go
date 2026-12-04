@@ -58,12 +58,12 @@ func svcServer() *httptest.Server {
 }
 
 // workerClient is the package's client as a service's worker builds it:
-// Dial with the service's token and no session, asking with @3.
+// Dial with the service's token and no session, asking with @5.
 func workerClient(t *testing.T) *askperson.Client {
 	t.Helper()
 	s := svcServer()
 	return askperson.New(askperson.Dial(s.Client(), s.URL, "tok-ask-worker", "", connect.WithProtoJSON()), ns,
-		askperson.WithVersions(3, 3))
+		askperson.WithVersions(5, 5))
 }
 
 // svcUser is a person on svcServer.
@@ -74,9 +74,9 @@ func svcUser(token string) kernelv1connect.ItemServiceClient {
 
 func svcItem(t *testing.T, name string) *kernelv1.Item {
 	t.Helper()
-	res, err := svcUser("tok-bob").GetItem(testCtx(t), connect.NewRequest(&kernelv1.GetItemRequest{Name: name}))
+	res, err := svcUser("tok-ask-worker").GetItem(testCtx(t), connect.NewRequest(&kernelv1.GetItemRequest{Name: name}))
 	if err != nil {
-		t.Fatalf("GetItem %s as bob: %v", name, err)
+		t.Fatalf("GetItem %s as the service that asked: %v", name, err)
 	}
 	return res.Msg.Item
 }
@@ -131,12 +131,12 @@ func TestNew_WithVersions_AsksWithThoseVersions(t *testing.T) {
 	}
 }
 
-func TestNew_WithoutOptions_StaysOnVersion1(t *testing.T) {
+func TestNew_WithoutOptions_AsksWithVersion5(t *testing.T) {
 	r := &recorder{}
 	c := askperson.New(r, "acme")
 	_, _ = c.AskQuestion(context.Background(), "k1", question())
 	_, _ = c.AskApproval(context.Background(), "k2", approval())
-	want := []string{"namespaces/acme/types/question/versions/1", "namespaces/acme/types/action_approval/versions/1"}
+	want := []string{"namespaces/acme/types/question/versions/5", "namespaces/acme/types/action_approval/versions/5"}
 	if len(r.types) != 2 || r.types[0] != want[0] || r.types[1] != want[1] {
 		t.Errorf("asked with %v, want %v", r.types, want)
 	}
@@ -150,8 +150,8 @@ func TestService_AsksAsItself_AndReadsTheAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the service asks ana: %v", err)
 	}
-	if it := svcItem(t, q); it.Creator != askWorker || it.CreatorOnBehalfOf != "" || it.Type != "namespaces/acme/types/question/versions/3" {
-		t.Errorf("the question: creator %q for %q, type %s; want %s for nobody, question@3", it.Creator, it.CreatorOnBehalfOf, it.Type, askWorker)
+	if it := svcItem(t, q); it.Creator != askWorker || it.CreatorOnBehalfOf != "" || it.Type != "namespaces/acme/types/question/versions/5" {
+		t.Errorf("the question: creator %q for %q, type %s; want %s for nobody, question@5", it.Creator, it.CreatorOnBehalfOf, it.Type, askWorker)
 	}
 	if err := move(t, svcUser("tok-ana"), q, "answered", map[string]any{"f_answer": "yes"}); err != nil {
 		t.Fatalf("ana answers: %v", err)

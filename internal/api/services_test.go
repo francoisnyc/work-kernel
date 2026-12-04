@@ -26,8 +26,8 @@ import (
 
 const (
 	svcQuestionV2 = "namespaces/acme/types/question/versions/2"
-	svcQuestionV3 = "namespaces/acme/types/question/versions/3"
-	svcApprovalV3 = "namespaces/acme/types/action_approval/versions/3"
+	svcQuestionV3 = "namespaces/acme/types/question/versions/5"
+	svcApprovalV3 = "namespaces/acme/types/action_approval/versions/5"
 )
 
 var svcTokens = []devtoken.Token{
@@ -160,9 +160,9 @@ func TestServiceAPI_AsksAsItself_APersonAnswers_ItHears(t *testing.T) {
 		t.Errorf("created: commit_seq %d, creator %q for %q; want > 0, service:ask-worker for nobody",
 			q.CommitSeq, q.Item.Creator, q.Item.CreatorOnBehalfOf)
 	}
-	ev, err := svcAs("tok-bob", "").ListItemEvents(ctx, connect.NewRequest(&kernelv1.ListItemEventsRequest{Parent: q.Item.Name}))
+	ev, err := svcAs("tok-ana", "").ListItemEvents(ctx, connect.NewRequest(&kernelv1.ListItemEventsRequest{Parent: q.Item.Name}))
 	if err != nil || len(ev.Msg.Events) == 0 {
-		t.Fatalf("bob reads the history: %v", err)
+		t.Fatalf("ana, the person asked, reads the history: %v", err)
 	}
 	if e := ev.Msg.Events[0]; e.Actor != "service:ask-worker" || e.OnBehalfOf != "" {
 		t.Errorf("history: actor %q for %q, want service:ask-worker for nobody", e.Actor, e.OnBehalfOf)
