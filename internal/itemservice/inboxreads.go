@@ -56,6 +56,7 @@ func (k *Service) Count(ctx context.Context, req CountRequest) (CountResult, err
 	}
 	n := 0
 	var read []*uuid.UUID
+	var priv []uuid.UUID
 	for _, h := range found {
 		ty, err := k.loadType(ctx, k.pool, h.it.TypeID, h.it.TypeVersion)
 		if err != nil {
@@ -64,9 +65,12 @@ func (k *Service) Count(ctx context.Context, req CountRequest) (CountResult, err
 		if _, ok := policy.Project(reader, []uuid.UUID{*h.it.ScopeID}, h.it, ty); ok {
 			n++
 			read = append(read, h.policyScope)
+			if ty.Private() {
+				priv = append(priv, h.it.ID)
+			}
 		}
 	}
-	if err := recordReads(ctx, k.pool, req.Principal, read); err != nil {
+	if err := recordReads(ctx, k.pool, req.Principal, read, priv); err != nil {
 		return CountResult{}, err
 	}
 	return CountResult{Count: min(n, CountCap), Capped: n > CountCap}, nil

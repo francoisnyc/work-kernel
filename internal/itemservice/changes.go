@@ -130,6 +130,7 @@ func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (List
 		}
 		var out []Change
 		var read []*uuid.UUID
+		var priv []uuid.UUID
 		for _, c := range found {
 			// Visibility, the agent session's scopes, then Project: the
 			// one door out. An Item the caller cannot read is not there.
@@ -150,9 +151,12 @@ func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (List
 			}
 			out = append(out, Change{Item: it, CommitSeq: c.commit})
 			read = append(read, policyScope)
+			if ty.Private() {
+				priv = append(priv, it.ID)
+			}
 		}
 		// An agent's read is recorded for the write rule, as for any read.
-		if err := recordReads(ctx, k.pool, p, read); err != nil {
+		if err := recordReads(ctx, k.pool, p, read, priv); err != nil {
 			return ListChangesResult{}, err
 		}
 		res := ListChangesResult{Changes: out, Next: next}

@@ -473,10 +473,10 @@ func (k *Service) Get(ctx context.Context, p item.Principal, id uuid.UUID) (item
 	if !ok {
 		return item.Item{}, ErrNotFound
 	}
-	// An agent's read is recorded for the write rule (narrowing scopes
-	// only): the Item's own scope, and the scopes of the Items a rollup
-	// counted.
-	if err := recordReads(ctx, k.pool, reader, read); err != nil {
+	// An agent's read is recorded for the write rule: the narrowing
+	// scopes (the Item's own, and those of the Items a rollup counted),
+	// and the Item itself when its Type declares readers.
+	if err := recordReads(ctx, k.pool, reader, read, privateRead(it, ty)); err != nil {
 		return item.Item{}, err
 	}
 	return it, nil
