@@ -1,0 +1,122 @@
+# question@5 (close the older asks): @4, and only @5 may be created. It has
+# no start block, so no older version stays open: every new ask is
+# private. Items already on @1 to @4 stay as they are (no migrate block).
+#
+# question@4 (private asks): @3, and only the people it concerns read it:
+# whoever asked (the person the agent works for, and their agents; or the
+# service itself) and the person asked (f_to). Nobody else: not a
+# colleague, not an approver, not the assistant of the person asked. The
+# rule is judged at every read, on top of the Item's scope, so a question
+# pointed at someone else is theirs to read at once. Nothing is created
+# inside a question. start.older_versions keeps @1 to @3 open: until they
+# are closed, a question is private only when the asker names @4.
+#
+# question@3 (Ask a person, step 4): @2, and the service ask-worker may ask.
+# A service (service:<id>) runs as a server and acts as itself, for
+# nobody: it is closed by default. This Type names it twice: services
+# lets it create Items of the Type, and service:ask-worker in the asker's
+# writable_by lets it write those fields. It is the creator of what it
+# asks, so it alone withdraws it (allowed: [creator]); it never answers or
+# decides: those fields stay people's, and it holds no role.
+# start.older_versions keeps @1 and @2 open.
+#
+# question@2 (Ask a person, step 3): @1, and an assistant on the user's
+# machine (a session the user's own credential started, the token
+# exchange) may ask: it creates Items of this Type and withdraws the ones
+# it created, and nothing else. It never answers or decides: the answer
+# and the decision fields stay closed to agents, and every other move
+# stays refused to it. start.older_versions keeps @1 open.
+#
+# question@1 (Ask a person, step 1): an agent asks a person, and only a
+# person answers.
+#
+#   - The agent writes the question, why it matters, the choices, its
+#     recommended answer and whom it asks (f_to). Its text is untrusted and
+#     inert: the Inbox shows it as the agent's.
+#   - Only f_to answers, and may be the person the agent works for.
+#   - The answer is people's only (no writable_by), given in the move
+#     itself, one of the choices when there are any, and frozen once
+#     answered.
+#   - The agent, or the person it works for, withdraws it.
+#   - Nobody answering in three days expires it, which only withholds.
+id: question
+version: 5
+label: Question
+initial_state: asked
+
+fields:
+  - id: f_question
+    type: string
+    writable_by: [people, agents, 'service:ask-worker']
+    label: Question
+  - id: f_context
+    type: string
+    writable_by: [people, agents, 'service:ask-worker']
+    label: Why it matters
+  - id: f_choices
+    type: string
+    multiple: true
+    max: 10
+    writable_by: [people, agents, 'service:ask-worker']
+    label: Choices
+  - id: f_recommended
+    type: string
+    writable_by: [people, agents, 'service:ask-worker']
+    label: Recommended
+  - id: f_to
+    type: principal
+    writable_by: [people, agents, 'service:ask-worker']
+    label: Asked
+  - id: f_answer
+    type: string
+    label: Answer
+
+states:
+  - id: asked
+    category: waiting
+    timer:
+      after: 72h
+      to: expired
+    label: Waiting for an answer
+  - id: answered
+    category: done
+    frozen: [f_question, f_context, f_choices, f_recommended, f_to, f_answer]
+    label: Answered
+  - id: expired
+    category: canceled
+    label: Expired
+  - id: withdrawn
+    category: canceled
+    label: Withdrawn
+
+transitions:
+  - from: asked
+    to: answered
+    required: [f_answer]
+    given: [f_answer]
+    allowed: ['field:f_to']
+    label: Answer
+    primary: true
+  - from: asked
+    to: withdrawn
+    allowed: [creator]
+    label: Withdraw
+  - from: asked
+    to: expired
+    allowed: ['principal:system:timer']
+
+invariants:
+  - id: question_missing
+    rule: 'f_question != null'
+  - id: asked_nobody
+    rule: 'f_to != null'
+  - id: answer_not_a_choice
+    rule: 'f_answer == null || f_choices == null || f_answer in f_choices'
+
+exchanged: [create, withdraw]
+
+services: ['service:ask-worker']
+
+readers: [creator, 'field:f_to']
+
+summary: [f_to, f_recommended]
