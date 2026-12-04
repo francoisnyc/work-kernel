@@ -115,10 +115,16 @@ func (k *Service) ListChanges(ctx context.Context, req ListChangesRequest) (List
 		return ListChangesResult{}, err
 	}
 	p, req.Principal = reader, reader
+	// An agent session's scopes, read once for the call: the window takes
+	// them, so a page fills, and a cursor names, only Items inside them.
+	c, err := loadCaps(ctx, k.pool, p)
+	if err != nil {
+		return ListChangesResult{}, err
+	}
 	deadline := time.Now().Add(req.Wait)
 	after := req.After
 	for {
-		found, next, err := k.changesOnce(ctx, req, after, limit)
+		found, next, err := k.changesOnce(ctx, req, c, after, limit)
 		if err != nil {
 			return ListChangesResult{}, err
 		}
@@ -177,9 +183,10 @@ type windowChange struct {
 }
 
 // changesOnce reads one window from the cursor after: the Items that
-// changed, each once, not yet checked against the caller (ListChanges
-// does that, and projects them), and the next cursor.
-func (k *Service) changesOnce(ctx context.Context, req ListChangesRequest, after string, limit int) ([]windowChange, string, error) {
+// changed, each once, among those the caller reads inside the agent
+// session's scopes c (nil: no session), and the next cursor. ListChanges
+// still checks each one (visibleItem) and projects it.
+func (k *Service) changesOnce(ctx context.Context, req ListChangesRequest, c *caps, after string, limit int) ([]windowChange, string, error) {
 	p := req.Principal
 	key := requestKey("changes", p, nil)
 	// The watermark now: every transaction with an ID below it has
@@ -204,25 +211,32 @@ func (k *Service) changesOnce(ctx context.Context, req ListChangesRequest, after
 	// every transaction in the window has finished.
 	// Only the Items the caller reads enter the window (seeCondition: the
 	// scope test, the customer rule, the service rule, a Type's readers),
-	// so a cursor that continues inside it never names an Item they cannot
-	// read (private asks). ListChanges still passes each one through
-	// visibleItem and Project.
+	// and of an agent session's, only those inside its scopes (the session
+	// filter, as Search and List take it), both before the limit: a page
+	// fills with them, and a cursor that continues inside the window never
+	// names an Item the caller cannot read (private asks) or one outside
+	// the session. ListChanges still passes each one through visibleItem
+	// and Project.
 	args, err := k.seeArgs(ctx, p)
 	if err != nil {
 		return nil, "", err
+	}
+	with, inSession := "", ""
+	if cte, cond := sessionFilter(c, "i", args); cte != "" {
+		with, inSession = "with recursive "+cte+"\n", cond
 	}
 	args["ns"], args["lo"], args["hi"] = nsOf(p), strconv.FormatUint(t.Lo, 10), strconv.FormatUint(hi, 10)
 	args["after_x"], args["after_id"], args["limit"] = int64(t.AfterXid), t.AfterID, limit+1
 	args["mine"], args["skip_own"], args["c_actor"], args["c_behalf"] = req.Mine, req.SkipOwn, p.Actor, p.OnBehalfOf
 	rows, err := k.pool.Query(ctx,
-		`select id, commit_seq, x from (
+		with+`select id, commit_seq, x from (
 		     select distinct on (e.item_id) e.item_id as id, e.commit_seq, e.xid::text::numeric::bigint as x
 		       from item_events e join items i on i.id = e.item_id join scopes s on s.id = i.scope_id
 		      where i.namespace_id = @ns
 		        and e.xid >= @lo::text::xid8 and e.xid < @hi::text::xid8
 		        and (not @mine or (i.created_by = @c_actor and i.created_on_behalf_of is not distinct from nullif(@c_behalf, '')))
 		        and (not @skip_own or not (e.actor = @c_actor and coalesce(e.on_behalf_of, '') = @c_behalf))
-		        and `+seeCondition("i")+`
+		        and `+seeCondition("i")+inSession+`
 		      order by e.item_id, e.item_seq desc
 		 ) latest
 		 where (x, id) > (@after_x, @after_id::uuid)
