@@ -187,7 +187,7 @@ func expire(t *testing.T, name, typeID, from string) {
 	if _, err := k.Internal().Transition(testCtx(t), itemservice.TransitionRequest{
 		IdempotencyKey: "timer-" + uuid.NewString(), Principal: item.Principal{Actor: "system:timer", Namespace: ns},
 		ItemID: id, ToState: "expired",
-		Attribution: item.Attribution{OriginatingHook: fmt.Sprintf("timer:%s@v5:%s", typeID, from),
+		Attribution: item.Attribution{OriginatingHook: fmt.Sprintf("timer:%s@v%d:%s", typeID, it.TypeVersion, from),
 			CausationID: fmt.Sprintf("%s:%d", id, it.ItemSeq), Hop: 1},
 	}); err != nil {
 		t.Fatalf("the timer's move: %v", err)

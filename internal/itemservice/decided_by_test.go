@@ -96,7 +96,7 @@ func (w paWorld) tdFrom(t *testing.T, p item.Principal) string {
 }
 
 // tdPaths are the paths a reader of the decision must find it on.
-var tdPaths = []string{"Search (its Type)", "Search (everything)", "Search (words of the approval)", "Count (its Type)", "ListChanges"}
+var tdPaths = []string{"Search (its Type)", "Search (words of the approval)", "List (the top level)", "Count (its Type)", "ListChanges"}
 
 func TestDecidedBy_AnExApproverWhoDecidedStillReads(t *testing.T) {
 	for _, c := range []struct {
