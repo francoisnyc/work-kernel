@@ -216,7 +216,7 @@ func TestDecidedByAPI_NobodyWritesTheDecider(t *testing.T) {
 	name := dbAsk(t, "dbword"+newID()[:8])
 	err = dbMove(t, "ana", name, "approved", map[string]any{"f_approved_target": "order 42", "f_approved_amount": "500",
 		"f_decided_by": "user:db-bob"})
-	invalid(t, "ana approves naming bob the decider", err, "f_decided_by")
+	invalid(t, "ana approves naming bob the decider", err, "fields.f_decided_by")
 	_, err = dbAs("bob").GetItem(testCtx(t), connect.NewRequest(&kernelv1.GetItemRequest{Name: name}))
 	notFound(t, "bob reads it", err)
 }
