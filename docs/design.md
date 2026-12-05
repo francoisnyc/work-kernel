@@ -2072,7 +2072,9 @@ the fields, **on the guard's view** (after the patch, before the clears);
 written; and `today`, which to an effect is **the UTC date of `cause.at`**
 (guards keep the service's clock in this step). Expressions do not see
 each other's results. No links, and nobody's identity: "resolved by" waits
-for a declared keyword resolved by `policy`.
+for a declared keyword resolved by `policy`. (Since 2026-12-05 that keyword
+is `mover`, the move's effective user: see "An approver who decided still
+reads it, as built".)
 - *Order of checks, on every door:* malformed (a patch that names, with a
   value or with null, a field the move sets; or sets a field it clears) ->
   not writable -> frozen -> held -> required fields and the guard -> the
@@ -8107,7 +8109,8 @@ not checked)".
 1. Versions 1 to 3 are open: privacy is the asker's choice of version.
    (Closed 2026-12-04: see "The older asks closed, as built".)
 2. An approver who decided and then lost the role no longer reads the
-   decision.
+   decision. (Closed 2026-12-05 for new approvals: see "An approver who
+   decided still reads it, as built".)
 3. The agent write rule knows scopes, not readers: an agent that read a
    private ask may write its content to an open Item with no approval
    asked. (Closed 2026-12-04: see "The agent write rule knows readers, as
@@ -8408,6 +8411,68 @@ No API, proto, schema, Type or dependency change. **Tests:**
 **Later** (journal): agents by role; `NEVER_FIRES` and
 `UNREACHABLE_STATE` judging readers (a move nobody can both read and
 make).
+
+## An approver who decided still reads it, as built (2026-12-05)
+
+Gap 2 of private asks. `action_approval@4` and `@5` are read by the asker
+and the holders of `approver`, judged at every read, so an approver who
+decided and then lost the role read nothing of the decision. The owner's
+answers at Phase A (through the coordinator): a field the decision writes
+(option B), written by a new `sets` value, `mover`; only Approve and
+Refuse record it; `@6` closes `@5`; decided `@5` approvals stay as they
+are.
+
+**`mover`.** A transition's `sets` may give a field `mover`, the move's
+effective user: the user an agent acts for, else the actor (a timer's
+move would give `system:timer`). The kernel records who made the move, so
+nobody can name someone else.
+
+```yaml
+sets:
+  f_decided_by: mover
+```
+
+- Only as the whole expression, and only into a field that holds one
+  principal: anything else is `WRONG_FIELD_TYPE` at
+  `transitions[i].sets.<id>`. `size(mover)`, a guard, a timer's or a
+  reaction's `sets` do not know it (`EXPRESSION_INVALID`).
+- The rules of `sets` hold as before: the field is the Type's to write
+  (usually `writable_by: kernel`), and a patch that names it is malformed
+  (`INVALID_REQUEST` on the field).
+- `lifecycle.Input.Mover` carries it into `evalSets`; the item service
+  fills it for every move. No other lifecycle change.
+- The reading words it "the move sets `f_decided_by` to whoever makes it".
+
+**`action_approval@6`** is `@5` plus `f_decided_by` (a principal only the
+kernel writes, frozen in `approved` and `refused`), which Approve and
+Refuse set to `mover`; "Not yet", Withdraw and the expiry record nobody.
+Its readers:
+
+```yaml
+readers: [creator, 'role:approver', 'field:f_decided_by']
+```
+
+So whoever decided reads it on every path (Get, history, Search, Count,
+ListChanges), whatever roles they hold later; an approver who said "Not
+yet" and lost the role reads nothing. Agents are unaffected: no agent
+decides (the decision fields are closed to agents), and `field:` matches
+people only, so the decider's assistant reads nothing by the field. The
+agent write rule and the read cost are as before: `field:` entries are
+already in the cached rules and the SQL.
+
+`@6` has no start block, so only `@6` is creatable; `askperson.New` (and
+so `ori-mcp`) asks for approval with `@6`, questions with `question@5`.
+Approvals already decided on `@5` stay closed to ex-approvers: neither
+version has a `migrate` block, and migrate refuses a closed Item (Later).
+`pli check` finds `@6` as it found `@5` (no `MOVER_CANNOT_READ`).
+
+No API, proto, schema or dependency change. **Tests:**
+`internal/typedef/decided_by_test.go`, `internal/itemservice/decided_by_test.go`
+(on a fixture of `@6`'s shape, since registering `@6` in that package's
+shared database would close `@1` to `@5` for its other tests),
+`internal/api/decided_by_test.go`, `pkg/askperson/decided_by_test.go`.
+Existing tests gained `@6` (counts, lists, labels, hints, the reading's
+sentence) and ask with it (the coordinator's commits, owner-approved).
 
 ## Out of scope for the spike
 

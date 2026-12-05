@@ -19,7 +19,7 @@ func privateWorker(t *testing.T) *askperson.Client {
 	t.Helper()
 	s := svcServer()
 	return askperson.New(askperson.Dial(s.Client(), s.URL, "tok-ask-worker", "", connect.WithProtoJSON()), ns,
-		askperson.WithVersions(5, 5))
+		askperson.WithVersions(5, 6))
 }
 
 func TestPrivate_AQuestionIsReadByTheWorkerAndThePersonAsked(t *testing.T) {

@@ -63,7 +63,7 @@ func workerClient(t *testing.T) *askperson.Client {
 	t.Helper()
 	s := svcServer()
 	return askperson.New(askperson.Dial(s.Client(), s.URL, "tok-ask-worker", "", connect.WithProtoJSON()), ns,
-		askperson.WithVersions(5, 5))
+		askperson.WithVersions(5, 6))
 }
 
 // svcUser is a person on svcServer.
@@ -136,7 +136,7 @@ func TestNew_WithoutOptions_AsksWithVersion5(t *testing.T) {
 	c := askperson.New(r, "acme")
 	_, _ = c.AskQuestion(context.Background(), "k1", question())
 	_, _ = c.AskApproval(context.Background(), "k2", approval())
-	want := []string{"namespaces/acme/types/question/versions/5", "namespaces/acme/types/action_approval/versions/5"}
+	want := []string{"namespaces/acme/types/question/versions/5", "namespaces/acme/types/action_approval/versions/6"}
 	if len(r.types) != 2 || r.types[0] != want[0] || r.types[1] != want[1] {
 		t.Errorf("asked with %v, want %v", r.types, want)
 	}

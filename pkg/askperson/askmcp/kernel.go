@@ -89,7 +89,7 @@ func (s *session) actingUser() string {
 }
 
 // client is the askperson client of the exchanged session, asking with
-// New's versions, question@5 and action_approval@5: private asks, which
+// New's versions, question@5 and action_approval@6: private asks, which
 // an exchanged session may create.
 func (s *session) client() *askperson.Client {
 	return askperson.New(bearer(s.hc, s.cfg.URL, s.currentToken), s.cfg.Namespace)

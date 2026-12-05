@@ -1214,6 +1214,10 @@ func assignments(c exprCtx, sets map[string]string) string {
 	var out []string
 	r := &renderer{ctx: c}
 	for _, f := range slices.Sorted(maps.Keys(sets)) {
+		if sets[f] == typedef.VarMover {
+			out = append(out, at("`%s` to whoever makes it", f))
+			continue
+		}
 		v, _ := r.valueWords(c, sets[f])
 		out = append(out, at("`%s` to %s", f, v))
 	}

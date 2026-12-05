@@ -111,6 +111,14 @@ const DateTimeLayout = "2006-01-02T15:04:05.000000Z"
 // from: the timestamp of the event being written.
 const VarCauseAt = "cause.at"
 
+// VarMover is the value a transition's `sets` may give a field: the
+// move's effective user (the user an agent acts for, else the actor), as
+// in `sets: {f_decided_by: mover}`. Only as the whole expression, only
+// into a field that holds one principal, and only on a transition: a
+// guard, a timer's or a reaction's effects do not know it (gap 2 of
+// private asks, ex-approvers).
+const VarMover = "mover"
+
 // AtTimer moves an Item out of a state when the instant held by one of its
 // datetime fields passes. Like Timer, it names a transition the Type
 // declares from that state.

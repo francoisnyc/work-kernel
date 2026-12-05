@@ -19,7 +19,7 @@ import (
 
 const (
 	closeQuestionV5 = "namespaces/acme/types/question/versions/5"
-	closeApprovalV5 = "namespaces/acme/types/action_approval/versions/5"
+	closeApprovalV5 = "namespaces/acme/types/action_approval/versions/6"
 )
 
 func closeAsk(t *testing.T, c kernelv1connect.ItemServiceClient, typ string) (*kernelv1.Item, error) {
@@ -63,7 +63,7 @@ func TestCloseOldAsksAPI_OnlyVersion5IsCreatable(t *testing.T) {
 				t.Errorf("GetType %s@%d: %v", id, v, err)
 				continue
 			}
-			if got, want := res.Msg.Type.GetCreatable(), v == 5; got != want {
+			if got, want := res.Msg.Type.GetCreatable(), v == 5 && id == "question"; got != want {
 				t.Errorf("GetType %s@%d: creatable = %v, want %v", id, v, got, want)
 			}
 		}

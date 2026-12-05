@@ -1,0 +1,171 @@
+# action_approval@6 (ex-approvers): @5, and the decision records who made
+# it. Approve and Refuse set f_decided_by to mover, the move's effective
+# user (a person: no agent decides), and readers names the field: an
+# approver who decided and then lost the role still reads the approval.
+# Nobody writes f_decided_by but the kernel; "Not yet", Withdraw and the
+# expiry record nobody. It has no start block, so only @6 is creatable;
+# Items on @5 stay as they are (no migrate block).
+#
+# action_approval@5 (close the older asks): @4, and only @5 may be
+# created. It has no start block, so no older version stays open: every
+# new ask is private. Items already on @1 to @4 stay as they are (no
+# migrate block).
+#
+# action_approval@4 (private asks): @3, and only the people it concerns
+# read it: whoever asked (the person the agent works for, and their
+# agents; or the service itself) and the people who may decide it (the
+# holders of approver, read at every read). Nobody else: not a colleague,
+# not an approver's assistant. The requester reads the decision. Nothing
+# is created inside an approval. start.older_versions keeps @1 to @3 open:
+# until they are closed, an approval is private only when the asker names
+# @4.
+#
+# action_approval@3 (Ask a person, step 4): @2, and the service ask-worker
+# may ask.
+# A service (service:<id>) runs as a server and acts as itself, for
+# nobody: it is closed by default. This Type names it twice: services
+# lets it create Items of the Type, and service:ask-worker in the asker's
+# writable_by lets it write those fields. It is the creator of what it
+# asks, so it alone withdraws it (allowed: [creator]); it never answers or
+# decides: those fields stay people's, and it holds no role.
+# start.older_versions keeps @1 and @2 open.
+#
+# action_approval@2 (Ask a person, step 3): @1, and an assistant on the user's
+# machine (a session the user's own credential started, the token
+# exchange) may ask: it creates Items of this Type and withdraws the ones
+# it created, and nothing else. It never answers or decides: the answer
+# and the decision fields stay closed to agents, and every other move
+# stays refused to it. start.older_versions keeps @1 open.
+#
+# action_approval@1 (Ask a person, step 1): an agent asks a person to
+# approve a step it would take. What is approved lives in structured
+# fields, not only in the agent's prose: the agent proposes an action, a
+# target and an amount (0 when there is none); the approver gives the
+# approved target and amount in the move itself, and the action uses
+# those, never the proposal. Approving a proposed 5000 as 500 approves 500.
+#
+#   - People only decide: every decision gives a field closed to agents
+#     (no writable_by), so no agent decides, even one holding approver.
+#   - Never the person the agent works for (except: [creator]).
+#   - "Not yet" is a move of its own (pending -> pending) with a note; it
+#     enters pending again, so the day's expiry starts over.
+#   - A refusal gives its reason, in the move.
+#   - Everything is frozen once decided. The proposal is not frozen while
+#     it waits: after "Not yet" the agent may revise it, and only the
+#     approved values count.
+#   - Nobody deciding in a day expires it, which means no.
+#
+# A Type of its own, not a version of approval: approval@1 to @3 are the
+# child approval of an access request, whose reactions move every version
+# of approval into canceled.
+id: action_approval
+version: 6
+label: Approval
+initial_state: pending
+
+fields:
+  - id: f_action
+    type: string
+    writable_by: [people, agents, 'service:ask-worker']
+    label: Action
+  - id: f_target
+    type: string
+    writable_by: [people, agents, 'service:ask-worker']
+    label: Target
+  - id: f_amount
+    type: int
+    writable_by: [people, agents, 'service:ask-worker']
+    label: Amount
+  - id: f_why
+    type: string
+    writable_by: [people, agents, 'service:ask-worker']
+    label: Why
+  # The approver's: closed to agents, given in the move.
+  - id: f_approved_target
+    type: string
+    label: Approved target
+  - id: f_approved_amount
+    type: int
+    label: Approved amount
+  - id: f_note
+    type: string
+    label: Note
+  - id: f_reason
+    type: string
+    label: Reason
+  # Who decided: the kernel's, set by Approve and Refuse.
+  - id: f_decided_by
+    type: principal
+    writable_by: kernel
+    label: Decided by
+
+states:
+  - id: pending
+    category: waiting
+    timer:
+      after: 24h
+      to: expired
+    label: Waiting for a decision
+  - id: approved
+    category: done
+    frozen: [f_action, f_target, f_amount, f_why, f_approved_target, f_approved_amount, f_note, f_reason, f_decided_by]
+    label: Approved
+  - id: refused
+    category: done
+    frozen: [f_action, f_target, f_amount, f_why, f_approved_target, f_approved_amount, f_note, f_reason, f_decided_by]
+    label: Refused
+  - id: expired
+    category: canceled
+    label: Expired
+  - id: withdrawn
+    category: canceled
+    label: Withdrawn
+
+transitions:
+  - from: pending
+    to: approved
+    required: [f_approved_target, f_approved_amount]
+    given: [f_approved_target, f_approved_amount]
+    allowed: ['role:approver']
+    except: [creator]
+    sets:
+      f_decided_by: mover
+    label: Approve
+    primary: true
+  - from: pending
+    to: pending
+    required: [f_note]
+    given: [f_note]
+    allowed: ['role:approver']
+    except: [creator]
+    label: Not yet
+  - from: pending
+    to: refused
+    required: [f_reason]
+    given: [f_reason]
+    allowed: ['role:approver']
+    except: [creator]
+    sets:
+      f_decided_by: mover
+    label: Refuse
+  - from: pending
+    to: withdrawn
+    allowed: [creator]
+    label: Withdraw
+  - from: pending
+    to: expired
+    allowed: ['principal:system:timer']
+
+invariants:
+  - id: action_missing
+    rule: 'f_action != null && f_target != null && f_amount != null'
+
+placement_writable_by: [kernel]
+
+exchanged: [create, withdraw]
+
+services: ['service:ask-worker']
+
+readers: [creator, 'role:approver', 'field:f_decided_by']
+
+summary: [f_action, f_target, f_amount]

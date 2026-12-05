@@ -70,6 +70,10 @@ type Input struct {
 	// a transition's `given` asks for (track 1 item 3). Nil for a move with
 	// no patch, the kernel's own moves included, which so never give one.
 	Given map[string]bool
+	// Mover is the move's effective user (the user an agent acts for, else
+	// the actor): what a transition's `sets` gives a field as mover (gap 2
+	// of private asks). The item service fills it for every move.
+	Mover string
 }
 
 func (r *Rejection) Error() string { return r.Reason }
@@ -207,8 +211,8 @@ func checkRequired(tr typedef.Transition, fields map[string]any, given map[strin
 }
 
 // evalSets evaluates a transition's `sets` expressions, each on the fields
-// as given plus cause.at and today (the UTC date of cause.at); they do not
-// see each other's results.
+// as given plus cause.at, today (the UTC date of cause.at) and mover (the
+// move's effective user); they do not see each other's results.
 // A value comes back in its field's stored form, nil for null (unset).
 //
 // An effect that cannot be computed refuses the move (EffectFailed, naming
@@ -236,6 +240,7 @@ func evalSets(t *typedef.Type, tr typedef.Transition, in Input) (map[string]any,
 	// now. (in.Today, the service's clock, is what guards read; around
 	// midnight the two can be different days.)
 	vars[typedef.VarToday] = dateOf(in.CauseAt)
+	vars[typedef.VarMover] = in.Mover
 	addFieldVars(vars, t, in.Fields)
 	if len(tr.SetsContainer) > 0 {
 		vars[typedef.ContainerVar] = containerVars(in.Container, tr.SetsContainer)

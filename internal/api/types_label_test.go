@@ -45,6 +45,8 @@ var typeLabels = map[string]string{
 	// Closing the older asks: @5 drops the start block.
 	"question/versions/5":        "Question",
 	"action_approval/versions/5": "Approval",
+	// Ex-approvers: @6 records who decided.
+	"action_approval/versions/6": "Approval",
 }
 
 func TestListTypes_TheTypesOwnLabel(t *testing.T) {

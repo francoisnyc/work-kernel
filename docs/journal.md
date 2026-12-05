@@ -92,8 +92,10 @@ Ideas noted during the spike, not built yet.
   - **Answered and expired asks on @1 to @3 stay readable by their scope.** Migrate cannot reach a done or
     canceled Item (`CLOSED`), and neither @5 has a `migrate` block; making them private would need something
     other than a migrate.
-  - **Ex-approvers.** Someone who decided and then lost `approver` no longer reads the decision (the state's actor
-    as a reader, say).
+  - ~~Ex-approvers~~: done 2026-12-05 for new approvals (design.md, "An approver who decided still reads it, as
+    built": `action_approval@6`, `f_decided_by` set to `mover`). Its own Later item:
+    - **Approvals decided on @4 and @5 stay closed to ex-approvers.** Migrate refuses a done Item (`CLOSED`), and
+      neither version has a `migrate` block; reaching them needs something other than a migrate.
   - **The agent write rule and private asks.** The rule knows narrowing scopes, not readers: an agent that read a
     private ask may write its content to an open Item with no approval asked.
   - **Replay after losing access.** A person's replay still gets the stored answer (also step 2's Later).
@@ -6179,3 +6181,24 @@ Docker daemon stopped once mid-session and had to be started again.
 **Later:** agents by role; `NEVER_FIRES` and `UNREACHABLE_STATE` judging readers (the Later list).
 
 **Next session starts at:** gap 2, from the new main once this PR merges.
+
+## 2026-12-05 — An approver who decided still reads it (gap 2, Phases A to C)
+
+**Built.** A transition's `sets` may give a field `mover`, the move's effective user (the user an agent acts for,
+else the actor): only as the whole expression, only into a field that holds one principal, only on a transition.
+`lifecycle.Input.Mover` carries it into `evalSets`; the item service fills it for every move. `action_approval@6`
+is `@5` plus `f_decided_by` (kernel-written, set to `mover` by Approve and Refuse, frozen once decided) and
+`field:f_decided_by` in its readers; it closes `@1` to `@5`. `askperson.New` (and so `ori-mcp`) asks for approval
+with `@6`, questions with `@5`. The reading says the move sets the field "to whoever makes it". 17 new tests in
+four files; existing tests gained `@6` (the coordinator's commits, owner-approved). No API, proto, schema or
+dependency change.
+
+**Surprised by:** the item service's tests could not use the real `@6`: they share one database, and registering
+`@6` would close `@1` to `@5` for the other tests, so they run on a fixture of `@6`'s shape. Three of my own test
+expectations were wrong and needed the owner's OK to fix: a search with no words and no filter finds nothing; a
+patch naming a field the move sets is malformed (`INVALID_REQUEST` on `fields.<id>`), not `FIELD_NOT_WRITABLE`; and a
+test helper hard-coded the approval's version for its timer.
+
+**Later:** approvals already decided on `@4` and `@5` stay closed to ex-approvers (the Later list).
+
+**Next session starts at:** the owner's review of the PR.
