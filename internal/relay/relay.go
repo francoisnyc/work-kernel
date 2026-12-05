@@ -258,6 +258,8 @@ func (r *Relay) delivery(ctx context.Context, id uuid.UUID, ev pendingEvent) (d 
 		HoldID         string `json:"hold_id"`          // every event that opens or closes a hold
 		CanceledHoldID string `json:"canceled_hold_id"` // an escape
 		Reaction       string `json:"reaction"`         // reaction_applied: <type>:<reaction>
+		Hook           string `json:"hook"`             // incident_retried: the action hook to run again
+		CauseSeq       int64  `json:"cause_seq"`        // incident_retried: the event it is bound to
 		// The fields the event set and cleared: IDs, never values.
 		FieldIDs        []string `json:"field_ids"`
 		ClearedFieldIDs []string `json:"cleared_field_ids"`
@@ -280,6 +282,14 @@ func (r *Relay) delivery(ctx context.Context, id uuid.UUID, ev pendingEvent) (d 
 	var reaction string
 	if ev.Op == lifecycle.OpReactionApplied {
 		_, reaction, _ = strings.Cut(shape.Reaction, ":")
+	}
+
+	// A retry of an action hook that gave up (incidents) names the hook
+	// and the event it is bound to; no other event names a hook to run.
+	var retryHook string
+	var retryCause int64
+	if ev.Op == lifecycle.OpIncidentRetried {
+		retryHook, retryCause = shape.Hook, shape.CauseSeq
 	}
 
 	ty, err := r.types.Load(ev.TypeID, ev.TypeVersion, func() (*typedef.Type, error) {
@@ -316,8 +326,9 @@ func (r *Relay) delivery(ctx context.Context, id uuid.UUID, ev pendingEvent) (d 
 		Event: workflow.Event{
 			Seq: ev.Seq, Op: ev.Op, From: shape.From, To: entered, At: ev.At,
 			RequestedTo: shape.RequestedTo, HoldID: holdID, Canceled: canceled, Reaction: reaction,
-			FieldIDs:      atFields,
-			EnrichInputs:  inputs,
+			FieldIDs:     atFields,
+			EnrichInputs: inputs,
+			Hook:         retryHook, CauseSeq: retryCause,
 			CorrelationID: ev.CorrelationID, Hop: ev.Hop,
 		},
 		Start: start,
