@@ -97,7 +97,13 @@ Ideas noted during the spike, not built yet.
   - **The agent write rule and private asks.** The rule knows narrowing scopes, not readers: an agent that read a
     private ask may write its content to an open Item with no approval asked.
   - **Replay after losing access.** A person's replay still gets the stored answer (also step 2's Later).
-  - **A `pli check` warning** for a move whose `allowed` names someone `readers` leaves out: they can never make it.
+  - ~~A `pli check` warning for a move whose `allowed` names someone `readers` leaves out~~: done 2026-12-05
+    (design.md, "pli check warns of a mover readers leaves out, as built"). Its own Later items:
+    - **Agents by role.** `role:` in `readers` admits people only, so an agent holding a role a move names and
+      `readers` names never reads by it; not a finding, since warning would flag every private Type that lets
+      agents in by role, even where the field rules keep them out.
+    - **`NEVER_FIRES` and `UNREACHABLE_STATE` judging readers**: a move nobody can both read and make is dead,
+      and what only it reaches is unreachable; today only the warning says so.
   - **The stage 3 load check:** another Type's `own` or `shared` naming a Type with readers.
   - **An auditor role:** `role:auditor` in `readers` is one more version; nobody asked for it yet.
   - **History and transcripts outside the kernel:** the answer, note and reason in a workflow's history and an
@@ -6157,3 +6163,19 @@ API. Also: an earlier digest of mine miscounted the failing tests (8 of 10 items
 **Open:** CI's result, in the PR. The Docker daemon in the cloud container has to be started by hand.
 
 **Next session starts at:** the owner's review of the PR.
+
+## 2026-12-05 — pli check warns of a mover readers leaves out (gap 5, Phases A to C)
+
+**Built.** `MOVER_CANNOT_READ`, a WARNING on `transitions[i]`, one per `allowed` entry (`role:`, `field:`,
+`creator`, `principal:user:`) that the Type's `readers` leaves out; no witness. The kernel's actors, services, an
+empty `allowed` and agents by role are not judged. No shipped Type triggers it. 10 new tests in
+`internal/check/mover_reads_test.go`; no existing test changed. Phase A also planned gap 2 (ex-approvers):
+`action_approval@6` with a kernel-written `f_decided_by` set by a new `sets` value `mover`, as its own PR after
+this one merges (owner-approved).
+
+**Surprised by:** an allowed entry `principal:hook:<id>` must name the Type too (`hook:<type>:<hook-id>`). The
+Docker daemon stopped once mid-session and had to be started again.
+
+**Later:** agents by role; `NEVER_FIRES` and `UNREACHABLE_STATE` judging readers (the Later list).
+
+**Next session starts at:** gap 2, from the new main once this PR merges.

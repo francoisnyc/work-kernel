@@ -8115,7 +8115,8 @@ not checked)".
 4. A person's replay of an earlier write still gets the stored answer
    after they lost access (already Later for step 2).
 5. `pli check` does not warn when a move's `allowed` names someone
-   `readers` leaves out, who can then never make it.
+   `readers` leaves out, who can then never make it. (Closed 2026-12-05:
+   see "pli check warns of a mover readers leaves out, as built".)
 6. No load check holds another Type's `own` or `shared` from naming a
    Type with readers (stage 3).
 7. The answer, the note and the reason still reach a workflow's history
@@ -8366,6 +8367,47 @@ with the owner's OK (the coordinator's commit): in
 `TestPrivateAsk_ARoleTakenAwayHidesItAndARoleGivenShowsIt`, ana, not her
 agent, creates the second approval (the agent had read a decision, so
 that create now needs approval).
+
+## pli check warns of a mover readers leaves out, as built (2026-12-05)
+
+Gap 5 of private asks. A Type version's `readers` answers everyone else
+`NOT_FOUND`, a move included, so a move whose `allowed` names someone
+`readers` leaves out is never theirs. `pli check` said nothing. The
+owner's answers (through the coordinator): one new WARNING, entries
+compared as written, services, agents and the dead-rule codes left as
+they are.
+
+| Code | Severity | What | Path |
+|---|---|---|---|
+| `MOVER_CANNOT_READ` | WARNING (the entry) | a move's `allowed` names someone the Type's `readers` leaves out | `transitions[i]` |
+
+- **One finding per entry left out**, depending on that entry: `role:`,
+  `field:` and `creator` must be in `readers` themselves; a named user
+  (`principal:user:<id>`) never is, as `readers` has no `principal:`
+  entry. A WARNING, since someone another entry admits (the requester
+  holding the role, say) may still make the move.
+- **Not judged:** the kernel's own actors (`principal:system:timer`, a
+  hook), which are not readers; a service (`principal:service:<id>`),
+  which reads only what it created by the service rule, not by
+  `readers`; an empty `allowed`, which names nobody; a Type without
+  `readers`. Agents are not judged (Later): `role:` and `field:` in
+  `readers` admit people only, so an agent holding a role `readers` names
+  never reads by it, and that is no finding.
+- **No witness**, as for a dead rule: it is a fact of the Type, not a
+  path, so it has no witness run. The rule is `moverCannotRead` in
+  `internal/check/readers.go`.
+- **The not-checked line stays** "who reads it: scopes decide, and a
+  Type's readers (read, not checked)": the checker still does not judge
+  who reads, only whether those who move can.
+- **No shipped Type triggers it**: every mover of `question` and
+  `action_approval` (from @4) reads them, and no other Type, nor the
+  bake-offs', has `readers`. The golden lists are unchanged.
+
+No API, proto, schema, Type or dependency change. **Tests:**
+`internal/check/mover_reads_test.go` (10); no existing test changed.
+**Later** (journal): agents by role; `NEVER_FIRES` and
+`UNREACHABLE_STATE` judging readers (a move nobody can both read and
+make).
 
 ## Out of scope for the spike
 
