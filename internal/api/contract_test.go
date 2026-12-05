@@ -64,6 +64,8 @@ func TestContract_OnlyPublicOperations(t *testing.T) {
 	// ListChanges after ListItemEvents (the owner's decision).
 	want = slices.Insert(want, slices.Index(want, "MigrateItem")+1, "MirrorItem")
 	want = slices.Insert(want, slices.Index(want, "ListItemEvents")+1, "ListChanges")
+	// Incidents: RetryIncident and SkipIncident, after UnlinkItems (the owner's decision).
+	want = append(want, "RetryIncident", "SkipIncident")
 	if !slices.Equal(got, want) {
 		t.Errorf("ItemService methods = %v, want %v", got, want)
 	}

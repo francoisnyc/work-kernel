@@ -133,6 +133,8 @@ var contentRows = []contentRow{
 	// A migrate changes the Type version and nothing a caller could
 	// overwrite (track 1, item 6, step 2; the owner's decision).
 	{"migrated", "incident.v1.yaml", lifecycle.OpMigrated, map[string]any{"from_version": 1, "to_version": 2}, false},
+	{"incident_retried", "incident.v1.yaml", lifecycle.OpIncidentRetried, map[string]any{"hook": "notify", "incident": "i", "cause_seq": 3}, false},
+	{"hook_skipped", "incident.v1.yaml", lifecycle.OpHookSkipped, map[string]any{"hook": "notify", "incident": "i", "reason": "not_needed"}, false},
 	// A mirror write replaces content (items mirrored from a workflow,
 	// Phase B; the owner's decision).
 	{"mirrored", "order_case.v1.yaml", lifecycle.OpMirrored, map[string]any{"state": "picking", "source_seq": 2}, true},
@@ -158,7 +160,7 @@ func TestChangesContent_EveryEventKind(t *testing.T) {
 	}
 }
 
-// The fifteen event kinds the kernel writes today. A new kind has no
+// The seventeen event kinds the kernel writes today. A new kind has no
 // decision until someone adds one: the rule answers with an error (the
 // write fails), it never guesses.
 var allOps = []string{
@@ -169,6 +171,7 @@ var allOps = []string{
 	lifecycle.OpLinkAdded, lifecycle.OpLinkRemoved,
 	lifecycle.OpMigrated,
 	lifecycle.OpMirrored,
+	lifecycle.OpIncidentRetried, lifecycle.OpHookSkipped,
 }
 
 func TestChangesContent_AnUndecidedKindIsAnError(t *testing.T) {
