@@ -202,6 +202,11 @@ type Snapshot struct {
 	// if any. LoadItem fills both, because a run started by the very event
 	// that needs a hook loads that event as already applied.
 	PendingEnrich []string
+	// PendingReruns are enrich hooks of the current entry to run again for
+	// a change of their input, one per hook, the latest change: LoadItem
+	// reports those owed, and an update naming an input adds one. Entering
+	// a state drops them.
+	PendingReruns []PendingRerun
 	Hold          *OpenHold
 	// PendingActions are action hooks not yet started, for any entry of
 	// their state: LoadItem reports those not yet completed, and entering a
@@ -444,6 +449,18 @@ type PendingAction struct {
 type HookSpec struct {
 	ID          string
 	HasFallback bool
+	// Reads are the hook's inputs: a change of one runs it again while
+	// the Item is in its state ("an enrich hook follows its input").
+	Reads []string
+}
+
+// PendingRerun is an enrich hook to run again for a change of its input,
+// caused by that change (an update), under the change's key.
+type PendingRerun struct {
+	HookID        string
+	CauseSeq      int64
+	CorrelationID string
+	Hop           int // of the change
 }
 
 // OpenHold is an open hold: which check to run, caused by which request.
@@ -521,6 +538,12 @@ type Event struct {
 	// other Type and event. The workflow reads them to re-arm a timer at a
 	// field's instant.
 	FieldIDs []string
+	// EnrichInputs are the enrich hooks' inputs an update by a person, an
+	// agent, a service or a customer set or cleared (lifecycle.EnrichInputs):
+	// IDs only, sorted; nil for every other event. The workflow runs the
+	// current state's hooks that read them again ("an enrich hook follows
+	// its input").
+	EnrichInputs []string
 	// Canceled: the event closes HoldID by canceling it (an escape,
 	// canceled_hold_id), never by allowing it (consolidation, item 5).
 	Canceled bool
