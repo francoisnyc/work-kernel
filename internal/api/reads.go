@@ -21,7 +21,8 @@ type filter struct{ itemservice.Filter }
 
 func (f filter) empty() bool {
 	return len(f.TypeIDs) == 0 && len(f.States) == 0 && len(f.Categories) == 0 && len(f.Fields) == 0 &&
-		len(f.Links) == 0 && f.WaitingOn == "" && f.In == nil && !f.Claimed && f.ExternalID == ""
+		len(f.Links) == 0 && f.WaitingOn == "" && f.In == nil && !f.Claimed && f.ExternalID == "" &&
+		f.Incident == nil
 }
 
 // parseTypeID reads a Type's name without a version: namespaces/{ns}/types/{type}.
@@ -61,6 +62,11 @@ func (s *server) filterIn(ctx context.Context, p item.Principal, f *kernelv1.Ite
 	out.Claimed = f.Claimed
 	// A mirrored Item's external ID: opaque, equality.
 	out.ExternalID = f.ExternalId
+	// The open incidents (the ops list): the kernel refuses a customer, at
+	// filter.incident.
+	if f.Incident != nil {
+		out.Incident = &itemservice.IncidentFilter{Hook: f.Incident.Hook}
+	}
 	// A container to search below: a name in the caller's namespace; the
 	// kernel says whether the caller can see it.
 	in, cerr := optionalItem(p, f.In, "filter.in")
