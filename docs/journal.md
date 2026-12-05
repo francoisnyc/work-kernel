@@ -23,7 +23,10 @@ Ideas noted during the spike, not built yet.
     would name the run.
   - **An ops list of open incidents.** Today an incident is found on its Item only (`Get`, `pli item get`); ops has
     no Inbox row or search filter for "has an open incident".
-  - **The web item page** shows an incident and its Retry and Skip: PR 2 of the step, after PR 1 merges.
+  - ~~The web item page shows an incident and its Retry and Skip~~: done 2026-12-05 (PR 2).
+  - **A browser test of the banner on the stack.** It needs the ERP stub to take an outage over HTTP and a short
+    `HOOK_BUDGET` for the e2e stack (today 15 minutes), or a customer the approval check allows and the invoice
+    refuses: a compose and stub change.
   - **`watchedKernel` does not record `RetryIncident` and `SkipIncident`** (`internal/api/kernel_calls_test.go`):
     they are promoted from the embedded kernel, so the namespace guard does not see them. Overriding them is an
     edit to an existing test (the owner's OK).
@@ -6267,3 +6270,19 @@ which `ListEvents` refuses; its fix went to the coordinator. The Docker daemon s
 **Later:** acting-timer runs; an ops list; the web item page (PR 2); `watchedKernel` and the two new calls.
 
 **Next session starts at:** the owner's review of PR 1; then PR 2, the web item page.
+
+## 2026-12-05 — Incidents for action hooks, PR 2: the web item page (Phases B and C)
+
+**Built.** The item page shows a banner for each incident (`web/src/ui/IncidentBanner.tsx`), in words from the
+hook's ID (`web/src/model/incidents.ts`): "Create invoice did not finish (budget exhausted)", or "… is running
+again" with nothing to press. Retry for every staff reader, Skip with "Done by hand" or "Not needed" for those who
+hold `ops`; no etag on either. `INCIDENT_NOT_OPEN`, `STALE` and `NOT_ALLOWED` in words, anything else as it came;
+the page reads itself after either move, and its catch-up updates the banners. A customer is never shown one. 26 new
+vitest tests in three files; no existing test, API, proto or package change.
+
+**Surprised by:** a Type carries no label for a hook, so the words come from its ID. A force-push to restart the
+branch was refused by the session's permission check; the old head was already in main, so a plain push did.
+
+**Later:** the browser test (an ERP outage switch and a short budget); an ops list of open incidents.
+
+**Next session starts at:** the owner's review of PR 2.

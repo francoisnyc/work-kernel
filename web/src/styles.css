@@ -109,6 +109,16 @@ button.quiet {
 .refusal ul {
   margin: 0.2rem 0;
 }
+/* An action hook that gave up (an incident), on the item page. */
+.incident {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #b26a00;
+  background: #fff4e0;
+}
+.incident p {
+  margin: 0.2rem 0;
+}
 .outcome {
   padding: 0.4rem 0.75rem;
   border-left: 4px solid #777;
