@@ -337,7 +337,13 @@ func (k *Service) notQuiet(ctx context.Context, tx pgx.Tx, id uuid.UUID, it lock
 	if err != nil {
 		return nil, err
 	}
-	if len(actions) > 0 || len(enrich) > 0 || len(reruns) > 0 {
+	// An incident not yet closed: the action is not complete for its
+	// entry until it is retried to a write-back or skipped (incidents).
+	unclosed, err := hasUnclosedIncident(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(actions) > 0 || len(enrich) > 0 || len(reruns) > 0 || unclosed {
 		add(lifecycle.ActionUnfinished)
 	}
 	undos, err := k.pendingUndos(ctx, tx, id, old)

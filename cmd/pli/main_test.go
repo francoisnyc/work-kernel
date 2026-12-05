@@ -83,6 +83,7 @@ func runTests(m *testing.M) int {
 	}
 	defer stop()
 	k := itemservice.New(pool)
+	pliKernel, pliPool = k, pool
 	if err := k.EnsureNamespace(ctx, "acme"); err != nil {
 		log.Printf("ensure namespace: %v", err)
 		return 1

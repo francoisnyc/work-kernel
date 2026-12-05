@@ -197,6 +197,7 @@ func projectForCustomer(it item.Item, ty *typedef.Type) (item.Item, bool) {
 		}
 	}
 	out.Hold = nil
+	out.Incidents = nil
 	out.ContentSeq = 0
 	return out, true
 }

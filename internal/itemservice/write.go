@@ -320,6 +320,12 @@ func appendEvent(ctx context.Context, tx pgx.Tx, ty *typedef.Type, id uuid.UUID,
 		}
 	}
 
+	// A hook's write for a cause closes that cause's incident, if one is
+	// not closed (incidents): the write-back of a retried action.
+	if err := resolveIncident(ctx, tx, id, itemSeq, p, a, op); err != nil {
+		return WriteResult{}, err
+	}
+
 	// Pay for what you use: with nothing listening, there is nothing to send.
 	if lifecycle.HasListeners(ty) {
 		_, err = tx.Exec(ctx, `insert into outbox (item_id, item_seq) values ($1, $2)`, id, itemSeq)

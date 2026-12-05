@@ -44,6 +44,9 @@ type ConfirmCauseRequest struct {
 	// one the kernel derives from the cause, or one cause could be used
 	// under many keys, each a new order.
 	IdempotencyKey string
+	// RetrySeq is the incident_retried event a retry of the hook names
+	// (incidents); 0 for the hook's first run.
+	RetrySeq int64 `json:",omitempty"`
 }
 
 // ConfirmCause confirms the cause of one run of an action hook, from
@@ -107,7 +110,10 @@ func (in *Internal) ConfirmCause(ctx context.Context, req ConfirmCauseRequest) e
 		return err
 	}
 	if why == "" {
-		return nil
+		// The cause is real. A run after the hook gave up for it must be
+		// the retry that is running (incidents); this refusal is not
+		// recorded on the Item: its cause is true, its retry is not.
+		return confirmRetry(ctx, k.pool, req, h)
 	}
 	if err := k.recordCauseRefusal(ctx, ns, ty, h, req.ItemID, req.CauseSeq); err != nil {
 		return err // not recorded: let the caller try again
@@ -268,4 +274,23 @@ func confirmBound(ty *typedef.Type, h typedef.Hook, kc *kernelCause) error {
 		return nil
 	}
 	return fmt.Errorf("%w: event %d is not the event %s is bound to", ErrCauseNotConfirmed, kc.causeSeq, h.ID)
+}
+
+// confirmRetry is ConfirmCause's word on a run's retry (incidents): a run
+// naming a retry (RetrySeq) only while that retry is running, for this
+// hook and cause; a run naming none only while the hook has not given up
+// for that cause (no incident). nil when the run is the one owed.
+func confirmRetry(ctx context.Context, q rowsQuerier, req ConfirmCauseRequest, h typedef.Hook) error {
+	if req.RetrySeq == 0 {
+		gaveUp, err := hasIncident(ctx, q, req.ItemID, h.ID, req.CauseSeq)
+		if err != nil || !gaveUp {
+			return err
+		}
+		return fmt.Errorf("%w: %s gave up for event %d; only a retry runs it again", ErrCauseNotConfirmed, h.ID, req.CauseSeq)
+	}
+	running, err := retryRunning(ctx, q, req.ItemID, h.ID, req.CauseSeq, req.RetrySeq)
+	if err != nil || running {
+		return err
+	}
+	return fmt.Errorf("%w: no retry %d of %s is running for event %d", ErrCauseNotConfirmed, req.RetrySeq, h.ID, req.CauseSeq)
 }

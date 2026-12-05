@@ -468,6 +468,11 @@ func (k *Service) Get(ctx context.Context, p item.Principal, id uuid.UUID) (item
 	if err != nil {
 		return item.Item{}, err
 	}
+	// Its incidents not yet closed (incidents); Project drops them for a
+	// customer.
+	if it.Incidents, err = incidentsOf(ctx, k.pool, id); err != nil {
+		return item.Item{}, err
+	}
 	// The scope was found readable; Project is still the one door out.
 	it, ok := policy.Project(reader, []uuid.UUID{*it.ScopeID}, it, ty)
 	if !ok {
@@ -644,6 +649,11 @@ type StateEntry struct {
 	// this entry have completed (hook_ran or hook_failed) (Step 2, part 3):
 	// a run after a crash goes on from there.
 	ActingRuns map[string]int
+	// PendingRetries are the retries asked for and not yet ended
+	// (incidents): per incident whose status is retrying, the action hook
+	// to run again, for its cause, under its own key. A run started by the
+	// retry loads it as applied, so the loader reports it.
+	PendingRetries []PendingRetry
 }
 
 // HoldEntry is an open hold, as the workflow needs it: opaque IDs, state
@@ -722,6 +732,9 @@ func (k *Service) StateEntry(ctx context.Context, id uuid.UUID) (StateEntry, err
 		return StateEntry{}, err
 	}
 	if se.PendingActions, err = k.pendingActions(ctx, k.pool, id, ty); err != nil {
+		return StateEntry{}, err
+	}
+	if se.PendingRetries, err = pendingRetries(ctx, k.pool, id); err != nil {
 		return StateEntry{}, err
 	}
 	// The hold whose allowed resolution entered the state, if any: an

@@ -51,6 +51,109 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type IncidentStatus int32
+
+const (
+	IncidentStatus_INCIDENT_STATUS_UNSPECIFIED IncidentStatus = 0
+	// Waiting for someone: RetryIncident or SkipIncident.
+	IncidentStatus_INCIDENT_STATUS_OPEN IncidentStatus = 1
+	// A retry was asked for and has not ended.
+	IncidentStatus_INCIDENT_STATUS_RETRYING IncidentStatus = 2
+)
+
+// Enum value maps for IncidentStatus.
+var (
+	IncidentStatus_name = map[int32]string{
+		0: "INCIDENT_STATUS_UNSPECIFIED",
+		1: "INCIDENT_STATUS_OPEN",
+		2: "INCIDENT_STATUS_RETRYING",
+	}
+	IncidentStatus_value = map[string]int32{
+		"INCIDENT_STATUS_UNSPECIFIED": 0,
+		"INCIDENT_STATUS_OPEN":        1,
+		"INCIDENT_STATUS_RETRYING":    2,
+	}
+)
+
+func (x IncidentStatus) Enum() *IncidentStatus {
+	p := new(IncidentStatus)
+	*p = x
+	return p
+}
+
+func (x IncidentStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (IncidentStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_kernel_v1_kernel_proto_enumTypes[0].Descriptor()
+}
+
+func (IncidentStatus) Type() protoreflect.EnumType {
+	return &file_kernel_v1_kernel_proto_enumTypes[0]
+}
+
+func (x IncidentStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use IncidentStatus.Descriptor instead.
+func (IncidentStatus) EnumDescriptor() ([]byte, []int) {
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{0}
+}
+
+// Why ops skipped an incident.
+type SkipReason int32
+
+const (
+	SkipReason_SKIP_REASON_UNSPECIFIED SkipReason = 0
+	// Someone made the effect by hand.
+	SkipReason_SKIP_REASON_DONE_BY_HAND SkipReason = 1
+	// The effect is no longer wanted.
+	SkipReason_SKIP_REASON_NOT_NEEDED SkipReason = 2
+)
+
+// Enum value maps for SkipReason.
+var (
+	SkipReason_name = map[int32]string{
+		0: "SKIP_REASON_UNSPECIFIED",
+		1: "SKIP_REASON_DONE_BY_HAND",
+		2: "SKIP_REASON_NOT_NEEDED",
+	}
+	SkipReason_value = map[string]int32{
+		"SKIP_REASON_UNSPECIFIED":  0,
+		"SKIP_REASON_DONE_BY_HAND": 1,
+		"SKIP_REASON_NOT_NEEDED":   2,
+	}
+)
+
+func (x SkipReason) Enum() *SkipReason {
+	p := new(SkipReason)
+	*p = x
+	return p
+}
+
+func (x SkipReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SkipReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_kernel_v1_kernel_proto_enumTypes[1].Descriptor()
+}
+
+func (SkipReason) Type() protoreflect.EnumType {
+	return &file_kernel_v1_kernel_proto_enumTypes[1]
+}
+
+func (x SkipReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SkipReason.Descriptor instead.
+func (SkipReason) EnumDescriptor() ([]byte, []int) {
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{1}
+}
+
 // Why a move `allowed` lets the caller make is withheld from them.
 type WithheldReason int32
 
@@ -94,11 +197,11 @@ func (x WithheldReason) String() string {
 }
 
 func (WithheldReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[0].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[2].Descriptor()
 }
 
 func (WithheldReason) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[0]
+	return &file_kernel_v1_kernel_proto_enumTypes[2]
 }
 
 func (x WithheldReason) Number() protoreflect.EnumNumber {
@@ -107,7 +210,7 @@ func (x WithheldReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WithheldReason.Descriptor instead.
 func (WithheldReason) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{0}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{2}
 }
 
 type LinkDirection int32
@@ -145,11 +248,11 @@ func (x LinkDirection) String() string {
 }
 
 func (LinkDirection) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[1].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[3].Descriptor()
 }
 
 func (LinkDirection) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[1]
+	return &file_kernel_v1_kernel_proto_enumTypes[3]
 }
 
 func (x LinkDirection) Number() protoreflect.EnumNumber {
@@ -158,7 +261,7 @@ func (x LinkDirection) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LinkDirection.Descriptor instead.
 func (LinkDirection) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{1}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{3}
 }
 
 type TransitionOutcome int32
@@ -204,11 +307,11 @@ func (x TransitionOutcome) String() string {
 }
 
 func (TransitionOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[2].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[4].Descriptor()
 }
 
 func (TransitionOutcome) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[2]
+	return &file_kernel_v1_kernel_proto_enumTypes[4]
 }
 
 func (x TransitionOutcome) Number() protoreflect.EnumNumber {
@@ -217,7 +320,7 @@ func (x TransitionOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TransitionOutcome.Descriptor instead.
 func (TransitionOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{2}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{4}
 }
 
 type ItemEventKind int32
@@ -259,6 +362,13 @@ const (
 	// and cleared, to_state the state when it changed (from_state the one
 	// left), source_seq the source's order number.
 	ItemEventKind_ITEM_EVENT_KIND_MIRRORED ItemEventKind = 15
+	// Someone asked for an action hook that gave up to run again: hook names
+	// it, incident the incident. No field or state change.
+	ItemEventKind_ITEM_EVENT_KIND_INCIDENT_RETRIED ItemEventKind = 16
+	// Ops closed an incident without running its hook: hook names it,
+	// incident the incident, reason why (DONE_BY_HAND, NOT_NEEDED). No field
+	// or state change.
+	ItemEventKind_ITEM_EVENT_KIND_HOOK_SKIPPED ItemEventKind = 17
 )
 
 // Enum value maps for ItemEventKind.
@@ -280,6 +390,8 @@ var (
 		13: "ITEM_EVENT_KIND_REACTION_SKIPPED",
 		14: "ITEM_EVENT_KIND_MIGRATED",
 		15: "ITEM_EVENT_KIND_MIRRORED",
+		16: "ITEM_EVENT_KIND_INCIDENT_RETRIED",
+		17: "ITEM_EVENT_KIND_HOOK_SKIPPED",
 	}
 	ItemEventKind_value = map[string]int32{
 		"ITEM_EVENT_KIND_UNSPECIFIED":          0,
@@ -298,6 +410,8 @@ var (
 		"ITEM_EVENT_KIND_REACTION_SKIPPED":     13,
 		"ITEM_EVENT_KIND_MIGRATED":             14,
 		"ITEM_EVENT_KIND_MIRRORED":             15,
+		"ITEM_EVENT_KIND_INCIDENT_RETRIED":     16,
+		"ITEM_EVENT_KIND_HOOK_SKIPPED":         17,
 	}
 )
 
@@ -312,11 +426,11 @@ func (x ItemEventKind) String() string {
 }
 
 func (ItemEventKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[3].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[5].Descriptor()
 }
 
 func (ItemEventKind) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[3]
+	return &file_kernel_v1_kernel_proto_enumTypes[5]
 }
 
 func (x ItemEventKind) Number() protoreflect.EnumNumber {
@@ -325,7 +439,7 @@ func (x ItemEventKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ItemEventKind.Descriptor instead.
 func (ItemEventKind) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{3}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{5}
 }
 
 type ReactionTrigger int32
@@ -363,11 +477,11 @@ func (x ReactionTrigger) String() string {
 }
 
 func (ReactionTrigger) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[4].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[6].Descriptor()
 }
 
 func (ReactionTrigger) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[4]
+	return &file_kernel_v1_kernel_proto_enumTypes[6]
 }
 
 func (x ReactionTrigger) Number() protoreflect.EnumNumber {
@@ -376,7 +490,7 @@ func (x ReactionTrigger) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReactionTrigger.Descriptor instead.
 func (ReactionTrigger) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{4}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{6}
 }
 
 type ReactionKind int32
@@ -436,11 +550,11 @@ func (x ReactionKind) String() string {
 }
 
 func (ReactionKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[5].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[7].Descriptor()
 }
 
 func (ReactionKind) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[5]
+	return &file_kernel_v1_kernel_proto_enumTypes[7]
 }
 
 func (x ReactionKind) Number() protoreflect.EnumNumber {
@@ -449,7 +563,7 @@ func (x ReactionKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReactionKind.Descriptor instead.
 func (ReactionKind) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{5}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{7}
 }
 
 // Who may write a field.
@@ -490,11 +604,11 @@ func (x FieldWriter) String() string {
 }
 
 func (FieldWriter) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[6].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[8].Descriptor()
 }
 
 func (FieldWriter) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[6]
+	return &file_kernel_v1_kernel_proto_enumTypes[8]
 }
 
 func (x FieldWriter) Number() protoreflect.EnumNumber {
@@ -503,7 +617,7 @@ func (x FieldWriter) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FieldWriter.Descriptor instead.
 func (FieldWriter) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{6}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{8}
 }
 
 type FieldType int32
@@ -560,11 +674,11 @@ func (x FieldType) String() string {
 }
 
 func (FieldType) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[7].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[9].Descriptor()
 }
 
 func (FieldType) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[7]
+	return &file_kernel_v1_kernel_proto_enumTypes[9]
 }
 
 func (x FieldType) Number() protoreflect.EnumNumber {
@@ -573,7 +687,7 @@ func (x FieldType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FieldType.Descriptor instead.
 func (FieldType) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{7}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{9}
 }
 
 type StateCategory int32
@@ -628,11 +742,11 @@ func (x StateCategory) String() string {
 }
 
 func (StateCategory) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[8].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[10].Descriptor()
 }
 
 func (StateCategory) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[8]
+	return &file_kernel_v1_kernel_proto_enumTypes[10]
 }
 
 func (x StateCategory) Number() protoreflect.EnumNumber {
@@ -641,7 +755,7 @@ func (x StateCategory) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StateCategory.Descriptor instead.
 func (StateCategory) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{8}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{10}
 }
 
 type TypeProblemSeverity int32
@@ -675,11 +789,11 @@ func (x TypeProblemSeverity) String() string {
 }
 
 func (TypeProblemSeverity) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[9].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[11].Descriptor()
 }
 
 func (TypeProblemSeverity) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[9]
+	return &file_kernel_v1_kernel_proto_enumTypes[11]
 }
 
 func (x TypeProblemSeverity) Number() protoreflect.EnumNumber {
@@ -688,7 +802,7 @@ func (x TypeProblemSeverity) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TypeProblemSeverity.Descriptor instead.
 func (TypeProblemSeverity) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{9}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{11}
 }
 
 type HookKind int32
@@ -730,11 +844,11 @@ func (x HookKind) String() string {
 }
 
 func (HookKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[10].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[12].Descriptor()
 }
 
 func (HookKind) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[10]
+	return &file_kernel_v1_kernel_proto_enumTypes[12]
 }
 
 func (x HookKind) Number() protoreflect.EnumNumber {
@@ -743,7 +857,7 @@ func (x HookKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use HookKind.Descriptor instead.
 func (HookKind) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{10}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{12}
 }
 
 // How much harm the action can do. Data for people and tools: no kernel
@@ -787,11 +901,11 @@ func (x ActionRisk) String() string {
 }
 
 func (ActionRisk) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[11].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[13].Descriptor()
 }
 
 func (ActionRisk) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[11]
+	return &file_kernel_v1_kernel_proto_enumTypes[13]
 }
 
 func (x ActionRisk) Number() protoreflect.EnumNumber {
@@ -800,7 +914,7 @@ func (x ActionRisk) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ActionRisk.Descriptor instead.
 func (ActionRisk) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{11}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{13}
 }
 
 // Where an input's value must come from. Declared, not enforced until
@@ -841,11 +955,11 @@ func (x ActionInputTrust) String() string {
 }
 
 func (ActionInputTrust) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[12].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[14].Descriptor()
 }
 
 func (ActionInputTrust) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[12]
+	return &file_kernel_v1_kernel_proto_enumTypes[14]
 }
 
 func (x ActionInputTrust) Number() protoreflect.EnumNumber {
@@ -854,7 +968,7 @@ func (x ActionInputTrust) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ActionInputTrust.Descriptor instead.
 func (ActionInputTrust) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{12}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{14}
 }
 
 type MirrorOutcome int32
@@ -893,11 +1007,11 @@ func (x MirrorOutcome) String() string {
 }
 
 func (MirrorOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_kernel_v1_kernel_proto_enumTypes[13].Descriptor()
+	return file_kernel_v1_kernel_proto_enumTypes[15].Descriptor()
 }
 
 func (MirrorOutcome) Type() protoreflect.EnumType {
-	return &file_kernel_v1_kernel_proto_enumTypes[13]
+	return &file_kernel_v1_kernel_proto_enumTypes[15]
 }
 
 func (x MirrorOutcome) Number() protoreflect.EnumNumber {
@@ -906,7 +1020,7 @@ func (x MirrorOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MirrorOutcome.Descriptor instead.
 func (MirrorOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{13}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{15}
 }
 
 // An Item as the caller may see it.
@@ -982,7 +1096,12 @@ type Item struct {
 	StateActorOnBehalfOf string `protobuf:"bytes,19,opt,name=state_actor_on_behalf_of,json=stateActorOnBehalfOf,proto3" json:"state_actor_on_behalf_of,omitempty"`
 	// Set when the Item is mirrored from a workflow (its Type declares
 	// mirror): who keeps it, the source's ID and the last source_seq applied.
-	Mirror        *Mirror `protobuf:"bytes,20,opt,name=mirror,proto3" json:"mirror,omitempty"`
+	Mirror *Mirror `protobuf:"bytes,20,opt,name=mirror,proto3" json:"mirror,omitempty"`
+	// The Item's incidents not yet closed, oldest first: action hooks that
+	// gave up (their budget ran out, or they failed for good), for someone
+	// to retry or skip. Filled by GetItem and by every write's answer; never
+	// for a customer.
+	Incidents     []*Incident `protobuf:"bytes,21,rep,name=incidents,proto3" json:"incidents,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1157,6 +1276,361 @@ func (x *Item) GetMirror() *Mirror {
 	return nil
 }
 
+func (x *Item) GetIncidents() []*Incident {
+	if x != nil {
+		return x.Incidents
+	}
+	return nil
+}
+
+// An action hook that gave up for one entry of its state (Item.incidents).
+// Codes and names only, never a field value.
+type Incident struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// namespaces/{ns}/items/{item}/incidents/{incident}
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The action hook's ID in the Item's Type version.
+	Hook   string         `protobuf:"bytes,2,opt,name=hook,proto3" json:"hook,omitempty"`
+	Status IncidentStatus `protobuf:"varint,3,opt,name=status,proto3,enum=kernel.v1.IncidentStatus" json:"status,omitempty"`
+	// Why it last gave up, in UPPER_SNAKE: BUDGET_EXHAUSTED or ACTION_FAILED.
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The item_seq of the event the action is bound to (the entry into its
+	// state, or an applied reaction).
+	CauseSeq int64 `protobuf:"varint,5,opt,name=cause_seq,json=causeSeq,proto3" json:"cause_seq,omitempty"`
+	// When it opened: the time of the hook_failed that opened it.
+	OpenTime      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=open_time,json=openTime,proto3" json:"open_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Incident) Reset() {
+	*x = Incident{}
+	mi := &file_kernel_v1_kernel_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Incident) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Incident) ProtoMessage() {}
+
+func (x *Incident) ProtoReflect() protoreflect.Message {
+	mi := &file_kernel_v1_kernel_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Incident.ProtoReflect.Descriptor instead.
+func (*Incident) Descriptor() ([]byte, []int) {
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Incident) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Incident) GetHook() string {
+	if x != nil {
+		return x.Hook
+	}
+	return ""
+}
+
+func (x *Incident) GetStatus() IncidentStatus {
+	if x != nil {
+		return x.Status
+	}
+	return IncidentStatus_INCIDENT_STATUS_UNSPECIFIED
+}
+
+func (x *Incident) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Incident) GetCauseSeq() int64 {
+	if x != nil {
+		return x.CauseSeq
+	}
+	return 0
+}
+
+func (x *Incident) GetOpenTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OpenTime
+	}
+	return nil
+}
+
+type RetryIncidentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// namespaces/{ns}/items/{item}/incidents/{incident}
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Required; see CreateItemRequest.request_id.
+	RequestId string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Optional if-match on the Item, as on UpdateItemRequest.
+	Etag          string `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryIncidentRequest) Reset() {
+	*x = RetryIncidentRequest{}
+	mi := &file_kernel_v1_kernel_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryIncidentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryIncidentRequest) ProtoMessage() {}
+
+func (x *RetryIncidentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kernel_v1_kernel_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryIncidentRequest.ProtoReflect.Descriptor instead.
+func (*RetryIncidentRequest) Descriptor() ([]byte, []int) {
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *RetryIncidentRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RetryIncidentRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *RetryIncidentRequest) GetEtag() string {
+	if x != nil {
+		return x.Etag
+	}
+	return ""
+}
+
+type RetryIncidentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The Item after the write, its incidents included.
+	Item          *Item `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	ItemSeq       int64 `protobuf:"varint,2,opt,name=item_seq,json=itemSeq,proto3" json:"item_seq,omitempty"`
+	CommitSeq     int64 `protobuf:"varint,3,opt,name=commit_seq,json=commitSeq,proto3" json:"commit_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryIncidentResponse) Reset() {
+	*x = RetryIncidentResponse{}
+	mi := &file_kernel_v1_kernel_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryIncidentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryIncidentResponse) ProtoMessage() {}
+
+func (x *RetryIncidentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kernel_v1_kernel_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryIncidentResponse.ProtoReflect.Descriptor instead.
+func (*RetryIncidentResponse) Descriptor() ([]byte, []int) {
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RetryIncidentResponse) GetItem() *Item {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *RetryIncidentResponse) GetItemSeq() int64 {
+	if x != nil {
+		return x.ItemSeq
+	}
+	return 0
+}
+
+func (x *RetryIncidentResponse) GetCommitSeq() int64 {
+	if x != nil {
+		return x.CommitSeq
+	}
+	return 0
+}
+
+type SkipIncidentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// namespaces/{ns}/items/{item}/incidents/{incident}
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Required; see CreateItemRequest.request_id.
+	RequestId string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Optional if-match on the Item, as on UpdateItemRequest.
+	Etag string `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
+	// Required.
+	Reason        SkipReason `protobuf:"varint,4,opt,name=reason,proto3,enum=kernel.v1.SkipReason" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SkipIncidentRequest) Reset() {
+	*x = SkipIncidentRequest{}
+	mi := &file_kernel_v1_kernel_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SkipIncidentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SkipIncidentRequest) ProtoMessage() {}
+
+func (x *SkipIncidentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kernel_v1_kernel_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SkipIncidentRequest.ProtoReflect.Descriptor instead.
+func (*SkipIncidentRequest) Descriptor() ([]byte, []int) {
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SkipIncidentRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SkipIncidentRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *SkipIncidentRequest) GetEtag() string {
+	if x != nil {
+		return x.Etag
+	}
+	return ""
+}
+
+func (x *SkipIncidentRequest) GetReason() SkipReason {
+	if x != nil {
+		return x.Reason
+	}
+	return SkipReason_SKIP_REASON_UNSPECIFIED
+}
+
+type SkipIncidentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *Item                  `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	ItemSeq       int64                  `protobuf:"varint,2,opt,name=item_seq,json=itemSeq,proto3" json:"item_seq,omitempty"`
+	CommitSeq     int64                  `protobuf:"varint,3,opt,name=commit_seq,json=commitSeq,proto3" json:"commit_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SkipIncidentResponse) Reset() {
+	*x = SkipIncidentResponse{}
+	mi := &file_kernel_v1_kernel_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SkipIncidentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SkipIncidentResponse) ProtoMessage() {}
+
+func (x *SkipIncidentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kernel_v1_kernel_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SkipIncidentResponse.ProtoReflect.Descriptor instead.
+func (*SkipIncidentResponse) Descriptor() ([]byte, []int) {
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SkipIncidentResponse) GetItem() *Item {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *SkipIncidentResponse) GetItemSeq() int64 {
+	if x != nil {
+		return x.ItemSeq
+	}
+	return 0
+}
+
+func (x *SkipIncidentResponse) GetCommitSeq() int64 {
+	if x != nil {
+		return x.CommitSeq
+	}
+	return 0
+}
+
 // What a mirrored Item mirrors (Item.mirror).
 type Mirror struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1173,7 +1647,7 @@ type Mirror struct {
 
 func (x *Mirror) Reset() {
 	*x = Mirror{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[1]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1185,7 +1659,7 @@ func (x *Mirror) String() string {
 func (*Mirror) ProtoMessage() {}
 
 func (x *Mirror) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[1]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1198,7 +1672,7 @@ func (x *Mirror) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Mirror.ProtoReflect.Descriptor instead.
 func (*Mirror) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{1}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Mirror) GetWriter() string {
@@ -1234,7 +1708,7 @@ type WithheldMove struct {
 
 func (x *WithheldMove) Reset() {
 	*x = WithheldMove{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[2]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1246,7 +1720,7 @@ func (x *WithheldMove) String() string {
 func (*WithheldMove) ProtoMessage() {}
 
 func (x *WithheldMove) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[2]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1259,7 +1733,7 @@ func (x *WithheldMove) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithheldMove.ProtoReflect.Descriptor instead.
 func (*WithheldMove) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{2}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *WithheldMove) GetToState() string {
@@ -1288,7 +1762,7 @@ type RollupValue struct {
 
 func (x *RollupValue) Reset() {
 	*x = RollupValue{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[3]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1300,7 +1774,7 @@ func (x *RollupValue) String() string {
 func (*RollupValue) ProtoMessage() {}
 
 func (x *RollupValue) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[3]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1313,7 +1787,7 @@ func (x *RollupValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollupValue.ProtoReflect.Descriptor instead.
 func (*RollupValue) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{3}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RollupValue) GetCounts() map[string]int64 {
@@ -1338,7 +1812,7 @@ type Link struct {
 
 func (x *Link) Reset() {
 	*x = Link{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[4]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1350,7 +1824,7 @@ func (x *Link) String() string {
 func (*Link) ProtoMessage() {}
 
 func (x *Link) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[4]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1363,7 +1837,7 @@ func (x *Link) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Link.ProtoReflect.Descriptor instead.
 func (*Link) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{4}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Link) GetLinkType() string {
@@ -1400,7 +1874,7 @@ type ItemRef struct {
 
 func (x *ItemRef) Reset() {
 	*x = ItemRef{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[5]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1412,7 +1886,7 @@ func (x *ItemRef) String() string {
 func (*ItemRef) ProtoMessage() {}
 
 func (x *ItemRef) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[5]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1425,7 +1899,7 @@ func (x *ItemRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemRef.ProtoReflect.Descriptor instead.
 func (*ItemRef) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{5}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ItemRef) GetName() string {
@@ -1459,7 +1933,7 @@ type Hold struct {
 
 func (x *Hold) Reset() {
 	*x = Hold{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[6]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1471,7 +1945,7 @@ func (x *Hold) String() string {
 func (*Hold) ProtoMessage() {}
 
 func (x *Hold) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[6]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1484,7 +1958,7 @@ func (x *Hold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hold.ProtoReflect.Descriptor instead.
 func (*Hold) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{6}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Hold) GetName() string {
@@ -1525,7 +1999,7 @@ type Readers struct {
 
 func (x *Readers) Reset() {
 	*x = Readers{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[7]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1537,7 +2011,7 @@ func (x *Readers) String() string {
 func (*Readers) ProtoMessage() {}
 
 func (x *Readers) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[7]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1550,7 +2024,7 @@ func (x *Readers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Readers.ProtoReflect.Descriptor instead.
 func (*Readers) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{7}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Readers) GetPrincipals() []string {
@@ -1588,7 +2062,7 @@ type CreateItemRequest struct {
 
 func (x *CreateItemRequest) Reset() {
 	*x = CreateItemRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[8]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1600,7 +2074,7 @@ func (x *CreateItemRequest) String() string {
 func (*CreateItemRequest) ProtoMessage() {}
 
 func (x *CreateItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[8]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1613,7 +2087,7 @@ func (x *CreateItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateItemRequest.ProtoReflect.Descriptor instead.
 func (*CreateItemRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{8}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateItemRequest) GetParent() string {
@@ -1676,7 +2150,7 @@ type CreateItemResponse struct {
 
 func (x *CreateItemResponse) Reset() {
 	*x = CreateItemResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[9]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1688,7 +2162,7 @@ func (x *CreateItemResponse) String() string {
 func (*CreateItemResponse) ProtoMessage() {}
 
 func (x *CreateItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[9]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1701,7 +2175,7 @@ func (x *CreateItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateItemResponse.ProtoReflect.Descriptor instead.
 func (*CreateItemResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{9}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreateItemResponse) GetItem() *Item {
@@ -1735,7 +2209,7 @@ type GetItemRequest struct {
 
 func (x *GetItemRequest) Reset() {
 	*x = GetItemRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[10]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +2221,7 @@ func (x *GetItemRequest) String() string {
 func (*GetItemRequest) ProtoMessage() {}
 
 func (x *GetItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[10]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,7 +2234,7 @@ func (x *GetItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetItemRequest.ProtoReflect.Descriptor instead.
 func (*GetItemRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{10}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetItemRequest) GetName() string {
@@ -1779,7 +2253,7 @@ type GetItemResponse struct {
 
 func (x *GetItemResponse) Reset() {
 	*x = GetItemResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[11]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1791,7 +2265,7 @@ func (x *GetItemResponse) String() string {
 func (*GetItemResponse) ProtoMessage() {}
 
 func (x *GetItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[11]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1804,7 +2278,7 @@ func (x *GetItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetItemResponse.ProtoReflect.Descriptor instead.
 func (*GetItemResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{11}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetItemResponse) GetItem() *Item {
@@ -1835,7 +2309,7 @@ type UpdateItemRequest struct {
 
 func (x *UpdateItemRequest) Reset() {
 	*x = UpdateItemRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[12]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1847,7 +2321,7 @@ func (x *UpdateItemRequest) String() string {
 func (*UpdateItemRequest) ProtoMessage() {}
 
 func (x *UpdateItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[12]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1860,7 +2334,7 @@ func (x *UpdateItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateItemRequest.ProtoReflect.Descriptor instead.
 func (*UpdateItemRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{12}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateItemRequest) GetName() string {
@@ -1920,7 +2394,7 @@ type PolicyChange struct {
 
 func (x *PolicyChange) Reset() {
 	*x = PolicyChange{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[13]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1932,7 +2406,7 @@ func (x *PolicyChange) String() string {
 func (*PolicyChange) ProtoMessage() {}
 
 func (x *PolicyChange) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[13]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1945,7 +2419,7 @@ func (x *PolicyChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyChange.ProtoReflect.Descriptor instead.
 func (*PolicyChange) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{13}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *PolicyChange) GetChange() isPolicyChange_Change {
@@ -2002,7 +2476,7 @@ type Move struct {
 
 func (x *Move) Reset() {
 	*x = Move{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[14]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2014,7 +2488,7 @@ func (x *Move) String() string {
 func (*Move) ProtoMessage() {}
 
 func (x *Move) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[14]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2027,7 +2501,7 @@ func (x *Move) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Move.ProtoReflect.Descriptor instead.
 func (*Move) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{14}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Move) GetContainer() string {
@@ -2055,7 +2529,7 @@ type UpdateItemResponse struct {
 
 func (x *UpdateItemResponse) Reset() {
 	*x = UpdateItemResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[15]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2067,7 +2541,7 @@ func (x *UpdateItemResponse) String() string {
 func (*UpdateItemResponse) ProtoMessage() {}
 
 func (x *UpdateItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[15]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2080,7 +2554,7 @@ func (x *UpdateItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateItemResponse.ProtoReflect.Descriptor instead.
 func (*UpdateItemResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{15}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpdateItemResponse) GetItem() *Item {
@@ -2126,7 +2600,7 @@ type TransitionItemRequest struct {
 
 func (x *TransitionItemRequest) Reset() {
 	*x = TransitionItemRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[16]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2138,7 +2612,7 @@ func (x *TransitionItemRequest) String() string {
 func (*TransitionItemRequest) ProtoMessage() {}
 
 func (x *TransitionItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[16]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2151,7 +2625,7 @@ func (x *TransitionItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionItemRequest.ProtoReflect.Descriptor instead.
 func (*TransitionItemRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{16}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *TransitionItemRequest) GetName() string {
@@ -2214,7 +2688,7 @@ type TransitionItemResponse struct {
 
 func (x *TransitionItemResponse) Reset() {
 	*x = TransitionItemResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[17]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2226,7 +2700,7 @@ func (x *TransitionItemResponse) String() string {
 func (*TransitionItemResponse) ProtoMessage() {}
 
 func (x *TransitionItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[17]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2239,7 +2713,7 @@ func (x *TransitionItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionItemResponse.ProtoReflect.Descriptor instead.
 func (*TransitionItemResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{17}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *TransitionItemResponse) GetItem() *Item {
@@ -2305,7 +2779,7 @@ type MigrateItemRequest struct {
 
 func (x *MigrateItemRequest) Reset() {
 	*x = MigrateItemRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[18]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2317,7 +2791,7 @@ func (x *MigrateItemRequest) String() string {
 func (*MigrateItemRequest) ProtoMessage() {}
 
 func (x *MigrateItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[18]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2330,7 +2804,7 @@ func (x *MigrateItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrateItemRequest.ProtoReflect.Descriptor instead.
 func (*MigrateItemRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{18}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *MigrateItemRequest) GetName() string {
@@ -2388,7 +2862,7 @@ type MigrateItemResponse struct {
 
 func (x *MigrateItemResponse) Reset() {
 	*x = MigrateItemResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[19]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2400,7 +2874,7 @@ func (x *MigrateItemResponse) String() string {
 func (*MigrateItemResponse) ProtoMessage() {}
 
 func (x *MigrateItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[19]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2413,7 +2887,7 @@ func (x *MigrateItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrateItemResponse.ProtoReflect.Descriptor instead.
 func (*MigrateItemResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{19}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *MigrateItemResponse) GetItem() *Item {
@@ -2487,7 +2961,7 @@ type MigrationProblem struct {
 
 func (x *MigrationProblem) Reset() {
 	*x = MigrationProblem{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[20]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2499,7 +2973,7 @@ func (x *MigrationProblem) String() string {
 func (*MigrationProblem) ProtoMessage() {}
 
 func (x *MigrationProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[20]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2512,7 +2986,7 @@ func (x *MigrationProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationProblem.ProtoReflect.Descriptor instead.
 func (*MigrationProblem) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{20}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *MigrationProblem) GetCheck() string {
@@ -2593,7 +3067,7 @@ type SearchItemsRequest struct {
 
 func (x *SearchItemsRequest) Reset() {
 	*x = SearchItemsRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[21]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2605,7 +3079,7 @@ func (x *SearchItemsRequest) String() string {
 func (*SearchItemsRequest) ProtoMessage() {}
 
 func (x *SearchItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[21]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2618,7 +3092,7 @@ func (x *SearchItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchItemsRequest.ProtoReflect.Descriptor instead.
 func (*SearchItemsRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{21}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SearchItemsRequest) GetParent() string {
@@ -2682,7 +3156,7 @@ type SearchItemsResponse struct {
 
 func (x *SearchItemsResponse) Reset() {
 	*x = SearchItemsResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[22]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2694,7 +3168,7 @@ func (x *SearchItemsResponse) String() string {
 func (*SearchItemsResponse) ProtoMessage() {}
 
 func (x *SearchItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[22]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2707,7 +3181,7 @@ func (x *SearchItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchItemsResponse.ProtoReflect.Descriptor instead.
 func (*SearchItemsResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{22}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SearchItemsResponse) GetItems() []*Item {
@@ -2778,7 +3252,7 @@ type ItemFilter struct {
 
 func (x *ItemFilter) Reset() {
 	*x = ItemFilter{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[23]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2790,7 +3264,7 @@ func (x *ItemFilter) String() string {
 func (*ItemFilter) ProtoMessage() {}
 
 func (x *ItemFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[23]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2803,7 +3277,7 @@ func (x *ItemFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemFilter.ProtoReflect.Descriptor instead.
 func (*ItemFilter) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{23}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ItemFilter) GetTypes() []string {
@@ -2886,7 +3360,7 @@ type LinkFilter struct {
 
 func (x *LinkFilter) Reset() {
 	*x = LinkFilter{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[24]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2898,7 +3372,7 @@ func (x *LinkFilter) String() string {
 func (*LinkFilter) ProtoMessage() {}
 
 func (x *LinkFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[24]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2911,7 +3385,7 @@ func (x *LinkFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkFilter.ProtoReflect.Descriptor instead.
 func (*LinkFilter) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{24}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *LinkFilter) GetLinkType() string {
@@ -2967,7 +3441,7 @@ type FieldFilter struct {
 
 func (x *FieldFilter) Reset() {
 	*x = FieldFilter{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[25]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2979,7 +3453,7 @@ func (x *FieldFilter) String() string {
 func (*FieldFilter) ProtoMessage() {}
 
 func (x *FieldFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[25]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2992,7 +3466,7 @@ func (x *FieldFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FieldFilter.ProtoReflect.Descriptor instead.
 func (*FieldFilter) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{25}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *FieldFilter) GetField() string {
@@ -3064,7 +3538,7 @@ type CountItemsRequest struct {
 
 func (x *CountItemsRequest) Reset() {
 	*x = CountItemsRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[26]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3076,7 +3550,7 @@ func (x *CountItemsRequest) String() string {
 func (*CountItemsRequest) ProtoMessage() {}
 
 func (x *CountItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[26]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3089,7 +3563,7 @@ func (x *CountItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountItemsRequest.ProtoReflect.Descriptor instead.
 func (*CountItemsRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{26}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CountItemsRequest) GetParent() string {
@@ -3125,7 +3599,7 @@ type CountItemsResponse struct {
 
 func (x *CountItemsResponse) Reset() {
 	*x = CountItemsResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[27]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3137,7 +3611,7 @@ func (x *CountItemsResponse) String() string {
 func (*CountItemsResponse) ProtoMessage() {}
 
 func (x *CountItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[27]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3150,7 +3624,7 @@ func (x *CountItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountItemsResponse.ProtoReflect.Descriptor instead.
 func (*CountItemsResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{27}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CountItemsResponse) GetCount() int32 {
@@ -3175,7 +3649,7 @@ type WhoAmIRequest struct {
 
 func (x *WhoAmIRequest) Reset() {
 	*x = WhoAmIRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[28]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3187,7 +3661,7 @@ func (x *WhoAmIRequest) String() string {
 func (*WhoAmIRequest) ProtoMessage() {}
 
 func (x *WhoAmIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[28]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3200,7 +3674,7 @@ func (x *WhoAmIRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WhoAmIRequest.ProtoReflect.Descriptor instead.
 func (*WhoAmIRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{28}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{33}
 }
 
 type WhoAmIResponse struct {
@@ -3222,7 +3696,7 @@ type WhoAmIResponse struct {
 
 func (x *WhoAmIResponse) Reset() {
 	*x = WhoAmIResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[29]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3234,7 +3708,7 @@ func (x *WhoAmIResponse) String() string {
 func (*WhoAmIResponse) ProtoMessage() {}
 
 func (x *WhoAmIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[29]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3247,7 +3721,7 @@ func (x *WhoAmIResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WhoAmIResponse.ProtoReflect.Descriptor instead.
 func (*WhoAmIResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{29}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *WhoAmIResponse) GetPrincipal() string {
@@ -3309,7 +3783,7 @@ type ListItemsRequest struct {
 
 func (x *ListItemsRequest) Reset() {
 	*x = ListItemsRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[30]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3321,7 +3795,7 @@ func (x *ListItemsRequest) String() string {
 func (*ListItemsRequest) ProtoMessage() {}
 
 func (x *ListItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[30]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3334,7 +3808,7 @@ func (x *ListItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListItemsRequest.ProtoReflect.Descriptor instead.
 func (*ListItemsRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{30}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListItemsRequest) GetParent() string {
@@ -3383,7 +3857,7 @@ type ListItemsResponse struct {
 
 func (x *ListItemsResponse) Reset() {
 	*x = ListItemsResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[31]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3395,7 +3869,7 @@ func (x *ListItemsResponse) String() string {
 func (*ListItemsResponse) ProtoMessage() {}
 
 func (x *ListItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[31]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3408,7 +3882,7 @@ func (x *ListItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListItemsResponse.ProtoReflect.Descriptor instead.
 func (*ListItemsResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{31}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListItemsResponse) GetItems() []*Item {
@@ -3438,7 +3912,7 @@ type ListItemEventsRequest struct {
 
 func (x *ListItemEventsRequest) Reset() {
 	*x = ListItemEventsRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[32]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3450,7 +3924,7 @@ func (x *ListItemEventsRequest) String() string {
 func (*ListItemEventsRequest) ProtoMessage() {}
 
 func (x *ListItemEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[32]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3463,7 +3937,7 @@ func (x *ListItemEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListItemEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListItemEventsRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{32}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListItemEventsRequest) GetParent() string {
@@ -3498,7 +3972,7 @@ type ListItemEventsResponse struct {
 
 func (x *ListItemEventsResponse) Reset() {
 	*x = ListItemEventsResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[33]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3510,7 +3984,7 @@ func (x *ListItemEventsResponse) String() string {
 func (*ListItemEventsResponse) ProtoMessage() {}
 
 func (x *ListItemEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[33]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3523,7 +3997,7 @@ func (x *ListItemEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListItemEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListItemEventsResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{33}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListItemEventsResponse) GetEvents() []*ItemEvent {
@@ -3570,9 +4044,9 @@ type ItemEvent struct {
 	RequestedState string `protobuf:"bytes,15,opt,name=requested_state,json=requestedState,proto3" json:"requested_state,omitempty"`
 	// The hold a held transition opened, resolved or canceled.
 	Hold string `protobuf:"bytes,16,opt,name=hold,proto3" json:"hold,omitempty"`
-	// HOOK_FAILED: the hook.
+	// HOOK_FAILED, INCIDENT_RETRIED, HOOK_SKIPPED: the hook.
 	Hook string `protobuf:"bytes,17,opt,name=hook,proto3" json:"hook,omitempty"`
-	// TRANSITION_DENIED, TRANSITION_FAILED, HOOK_FAILED: a code.
+	// TRANSITION_DENIED, TRANSITION_FAILED, HOOK_FAILED, HOOK_SKIPPED: a code.
 	Reason string `protobuf:"bytes,18,opt,name=reason,proto3" json:"reason,omitempty"`
 	// The fields this event set, with the values it set; a cleared field is
 	// null. An erased value is not here: it is in erased_fields.
@@ -3620,14 +4094,17 @@ type ItemEvent struct {
 	PreviousType string `protobuf:"bytes,36,opt,name=previous_type,json=previousType,proto3" json:"previous_type,omitempty"`
 	// MIRRORED, and CREATED by MirrorItem: the source's order number the
 	// write carried.
-	SourceSeq     int64 `protobuf:"varint,37,opt,name=source_seq,json=sourceSeq,proto3" json:"source_seq,omitempty"`
+	SourceSeq int64 `protobuf:"varint,37,opt,name=source_seq,json=sourceSeq,proto3" json:"source_seq,omitempty"`
+	// INCIDENT_RETRIED and HOOK_SKIPPED: the incident,
+	// namespaces/{ns}/items/{item}/incidents/{incident}.
+	Incident      string `protobuf:"bytes,38,opt,name=incident,proto3" json:"incident,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ItemEvent) Reset() {
 	*x = ItemEvent{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[34]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3639,7 +4116,7 @@ func (x *ItemEvent) String() string {
 func (*ItemEvent) ProtoMessage() {}
 
 func (x *ItemEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[34]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3652,7 +4129,7 @@ func (x *ItemEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemEvent.ProtoReflect.Descriptor instead.
 func (*ItemEvent) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{34}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ItemEvent) GetName() string {
@@ -3914,6 +4391,13 @@ func (x *ItemEvent) GetSourceSeq() int64 {
 	return 0
 }
 
+func (x *ItemEvent) GetIncident() string {
+	if x != nil {
+		return x.Incident
+	}
+	return ""
+}
+
 type StartAgentSessionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// namespaces/{ns}: the agent's namespace.
@@ -3941,7 +4425,7 @@ type StartAgentSessionRequest struct {
 
 func (x *StartAgentSessionRequest) Reset() {
 	*x = StartAgentSessionRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[35]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3953,7 +4437,7 @@ func (x *StartAgentSessionRequest) String() string {
 func (*StartAgentSessionRequest) ProtoMessage() {}
 
 func (x *StartAgentSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[35]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3966,7 +4450,7 @@ func (x *StartAgentSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartAgentSessionRequest.ProtoReflect.Descriptor instead.
 func (*StartAgentSessionRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{35}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *StartAgentSessionRequest) GetParent() string {
@@ -4013,7 +4497,7 @@ type StartAgentSessionResponse struct {
 
 func (x *StartAgentSessionResponse) Reset() {
 	*x = StartAgentSessionResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[36]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4025,7 +4509,7 @@ func (x *StartAgentSessionResponse) String() string {
 func (*StartAgentSessionResponse) ProtoMessage() {}
 
 func (x *StartAgentSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[36]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4038,7 +4522,7 @@ func (x *StartAgentSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartAgentSessionResponse.ProtoReflect.Descriptor instead.
 func (*StartAgentSessionResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{36}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *StartAgentSessionResponse) GetSession() *AgentSession {
@@ -4068,7 +4552,7 @@ type AgentSession struct {
 
 func (x *AgentSession) Reset() {
 	*x = AgentSession{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[37]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4080,7 +4564,7 @@ func (x *AgentSession) String() string {
 func (*AgentSession) ProtoMessage() {}
 
 func (x *AgentSession) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[37]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4093,7 +4577,7 @@ func (x *AgentSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSession.ProtoReflect.Descriptor instead.
 func (*AgentSession) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{37}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *AgentSession) GetName() string {
@@ -4173,7 +4657,7 @@ type ApproveWidenRequest struct {
 
 func (x *ApproveWidenRequest) Reset() {
 	*x = ApproveWidenRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[38]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4185,7 +4669,7 @@ func (x *ApproveWidenRequest) String() string {
 func (*ApproveWidenRequest) ProtoMessage() {}
 
 func (x *ApproveWidenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[38]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4198,7 +4682,7 @@ func (x *ApproveWidenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveWidenRequest.ProtoReflect.Descriptor instead.
 func (*ApproveWidenRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{38}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ApproveWidenRequest) GetParent() string {
@@ -4255,7 +4739,7 @@ type ApproveWidenResponse struct {
 
 func (x *ApproveWidenResponse) Reset() {
 	*x = ApproveWidenResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[39]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4267,7 +4751,7 @@ func (x *ApproveWidenResponse) String() string {
 func (*ApproveWidenResponse) ProtoMessage() {}
 
 func (x *ApproveWidenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[39]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4280,7 +4764,7 @@ func (x *ApproveWidenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveWidenResponse.ProtoReflect.Descriptor instead.
 func (*ApproveWidenResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{39}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ApproveWidenResponse) GetAudience() string {
@@ -4361,7 +4845,7 @@ type Type struct {
 
 func (x *Type) Reset() {
 	*x = Type{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[40]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4373,7 +4857,7 @@ func (x *Type) String() string {
 func (*Type) ProtoMessage() {}
 
 func (x *Type) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[40]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4386,7 +4870,7 @@ func (x *Type) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Type.ProtoReflect.Descriptor instead.
 func (*Type) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{40}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *Type) GetName() string {
@@ -4569,7 +5053,7 @@ type Offer struct {
 
 func (x *Offer) Reset() {
 	*x = Offer{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[41]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4581,7 +5065,7 @@ func (x *Offer) String() string {
 func (*Offer) ProtoMessage() {}
 
 func (x *Offer) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[41]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4594,7 +5078,7 @@ func (x *Offer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Offer.ProtoReflect.Descriptor instead.
 func (*Offer) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{41}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *Offer) GetName() string {
@@ -4626,7 +5110,7 @@ type IncomingLink struct {
 
 func (x *IncomingLink) Reset() {
 	*x = IncomingLink{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[42]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4638,7 +5122,7 @@ func (x *IncomingLink) String() string {
 func (*IncomingLink) ProtoMessage() {}
 
 func (x *IncomingLink) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[42]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4651,7 +5135,7 @@ func (x *IncomingLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncomingLink.ProtoReflect.Descriptor instead.
 func (*IncomingLink) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{42}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *IncomingLink) GetName() string {
@@ -4689,7 +5173,7 @@ type Rollup struct {
 
 func (x *Rollup) Reset() {
 	*x = Rollup{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[43]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4701,7 +5185,7 @@ func (x *Rollup) String() string {
 func (*Rollup) ProtoMessage() {}
 
 func (x *Rollup) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[43]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4714,7 +5198,7 @@ func (x *Rollup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rollup.ProtoReflect.Descriptor instead.
 func (*Rollup) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{43}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *Rollup) GetId() string {
@@ -4753,7 +5237,7 @@ type Invariant struct {
 
 func (x *Invariant) Reset() {
 	*x = Invariant{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[44]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4765,7 +5249,7 @@ func (x *Invariant) String() string {
 func (*Invariant) ProtoMessage() {}
 
 func (x *Invariant) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[44]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4778,7 +5262,7 @@ func (x *Invariant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Invariant.ProtoReflect.Descriptor instead.
 func (*Invariant) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{44}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *Invariant) GetId() string {
@@ -4867,7 +5351,7 @@ type Reaction struct {
 
 func (x *Reaction) Reset() {
 	*x = Reaction{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[45]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4879,7 +5363,7 @@ func (x *Reaction) String() string {
 func (*Reaction) ProtoMessage() {}
 
 func (x *Reaction) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[45]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4892,7 +5376,7 @@ func (x *Reaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reaction.ProtoReflect.Descriptor instead.
 func (*Reaction) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{45}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *Reaction) GetId() string {
@@ -5070,7 +5554,7 @@ type AcceptedReaction struct {
 
 func (x *AcceptedReaction) Reset() {
 	*x = AcceptedReaction{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[46]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5082,7 +5566,7 @@ func (x *AcceptedReaction) String() string {
 func (*AcceptedReaction) ProtoMessage() {}
 
 func (x *AcceptedReaction) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[46]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5095,7 +5579,7 @@ func (x *AcceptedReaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptedReaction.ProtoReflect.Descriptor instead.
 func (*AcceptedReaction) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{46}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AcceptedReaction) GetReaction() string {
@@ -5170,7 +5654,7 @@ type LinkType struct {
 
 func (x *LinkType) Reset() {
 	*x = LinkType{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[47]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5182,7 +5666,7 @@ func (x *LinkType) String() string {
 func (*LinkType) ProtoMessage() {}
 
 func (x *LinkType) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[47]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5195,7 +5679,7 @@ func (x *LinkType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkType.ProtoReflect.Descriptor instead.
 func (*LinkType) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{47}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *LinkType) GetName() string {
@@ -5272,7 +5756,7 @@ type LinkResolve struct {
 
 func (x *LinkResolve) Reset() {
 	*x = LinkResolve{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[48]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5284,7 +5768,7 @@ func (x *LinkResolve) String() string {
 func (*LinkResolve) ProtoMessage() {}
 
 func (x *LinkResolve) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[48]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5297,7 +5781,7 @@ func (x *LinkResolve) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkResolve.ProtoReflect.Descriptor instead.
 func (*LinkResolve) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{48}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *LinkResolve) GetOnEnter() string {
@@ -5363,7 +5847,7 @@ type Field struct {
 
 func (x *Field) Reset() {
 	*x = Field{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[49]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5375,7 +5859,7 @@ func (x *Field) String() string {
 func (*Field) ProtoMessage() {}
 
 func (x *Field) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[49]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5388,7 +5872,7 @@ func (x *Field) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Field.ProtoReflect.Descriptor instead.
 func (*Field) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{49}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *Field) GetId() string {
@@ -5506,7 +5990,7 @@ type State struct {
 
 func (x *State) Reset() {
 	*x = State{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[50]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5518,7 +6002,7 @@ func (x *State) String() string {
 func (*State) ProtoMessage() {}
 
 func (x *State) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[50]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5531,7 +6015,7 @@ func (x *State) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use State.ProtoReflect.Descriptor instead.
 func (*State) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{50}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *State) GetId() string {
@@ -5625,7 +6109,7 @@ type StateTimer struct {
 
 func (x *StateTimer) Reset() {
 	*x = StateTimer{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[51]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5637,7 +6121,7 @@ func (x *StateTimer) String() string {
 func (*StateTimer) ProtoMessage() {}
 
 func (x *StateTimer) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[51]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5650,7 +6134,7 @@ func (x *StateTimer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StateTimer.ProtoReflect.Descriptor instead.
 func (*StateTimer) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{51}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *StateTimer) GetAfter() string {
@@ -5680,7 +6164,7 @@ type AtTimer struct {
 
 func (x *AtTimer) Reset() {
 	*x = AtTimer{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[52]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5692,7 +6176,7 @@ func (x *AtTimer) String() string {
 func (*AtTimer) ProtoMessage() {}
 
 func (x *AtTimer) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[52]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5705,7 +6189,7 @@ func (x *AtTimer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AtTimer.ProtoReflect.Descriptor instead.
 func (*AtTimer) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{52}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *AtTimer) GetField() string {
@@ -5752,7 +6236,7 @@ type ActingTimer struct {
 
 func (x *ActingTimer) Reset() {
 	*x = ActingTimer{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[53]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5764,7 +6248,7 @@ func (x *ActingTimer) String() string {
 func (*ActingTimer) ProtoMessage() {}
 
 func (x *ActingTimer) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[53]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5777,7 +6261,7 @@ func (x *ActingTimer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActingTimer.ProtoReflect.Descriptor instead.
 func (*ActingTimer) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{53}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ActingTimer) GetId() string {
@@ -5884,7 +6368,7 @@ type Transition struct {
 
 func (x *Transition) Reset() {
 	*x = Transition{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[54]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5896,7 +6380,7 @@ func (x *Transition) String() string {
 func (*Transition) ProtoMessage() {}
 
 func (x *Transition) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[54]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5909,7 +6393,7 @@ func (x *Transition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transition.ProtoReflect.Descriptor instead.
 func (*Transition) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{54}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *Transition) GetFromState() string {
@@ -6013,7 +6497,7 @@ type GetTypeRequest struct {
 
 func (x *GetTypeRequest) Reset() {
 	*x = GetTypeRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[55]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6025,7 +6509,7 @@ func (x *GetTypeRequest) String() string {
 func (*GetTypeRequest) ProtoMessage() {}
 
 func (x *GetTypeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[55]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6038,7 +6522,7 @@ func (x *GetTypeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTypeRequest.ProtoReflect.Descriptor instead.
 func (*GetTypeRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{55}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetTypeRequest) GetName() string {
@@ -6057,7 +6541,7 @@ type GetTypeResponse struct {
 
 func (x *GetTypeResponse) Reset() {
 	*x = GetTypeResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[56]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6069,7 +6553,7 @@ func (x *GetTypeResponse) String() string {
 func (*GetTypeResponse) ProtoMessage() {}
 
 func (x *GetTypeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[56]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6082,7 +6566,7 @@ func (x *GetTypeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTypeResponse.ProtoReflect.Descriptor instead.
 func (*GetTypeResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{56}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetTypeResponse) GetType() *Type {
@@ -6102,7 +6586,7 @@ type ListTypesRequest struct {
 
 func (x *ListTypesRequest) Reset() {
 	*x = ListTypesRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[57]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6114,7 +6598,7 @@ func (x *ListTypesRequest) String() string {
 func (*ListTypesRequest) ProtoMessage() {}
 
 func (x *ListTypesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[57]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6127,7 +6611,7 @@ func (x *ListTypesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTypesRequest.ProtoReflect.Descriptor instead.
 func (*ListTypesRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{57}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ListTypesRequest) GetParent() string {
@@ -6147,7 +6631,7 @@ type ListTypesResponse struct {
 
 func (x *ListTypesResponse) Reset() {
 	*x = ListTypesResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[58]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6159,7 +6643,7 @@ func (x *ListTypesResponse) String() string {
 func (*ListTypesResponse) ProtoMessage() {}
 
 func (x *ListTypesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[58]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6172,7 +6656,7 @@ func (x *ListTypesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTypesResponse.ProtoReflect.Descriptor instead.
 func (*ListTypesResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{58}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ListTypesResponse) GetTypes() []*Type {
@@ -6195,7 +6679,7 @@ type ValidateTypesRequest struct {
 
 func (x *ValidateTypesRequest) Reset() {
 	*x = ValidateTypesRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[59]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6207,7 +6691,7 @@ func (x *ValidateTypesRequest) String() string {
 func (*ValidateTypesRequest) ProtoMessage() {}
 
 func (x *ValidateTypesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[59]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6220,7 +6704,7 @@ func (x *ValidateTypesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateTypesRequest.ProtoReflect.Descriptor instead.
 func (*ValidateTypesRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{59}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ValidateTypesRequest) GetParent() string {
@@ -6251,7 +6735,7 @@ type TypeSource struct {
 
 func (x *TypeSource) Reset() {
 	*x = TypeSource{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[60]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6263,7 +6747,7 @@ func (x *TypeSource) String() string {
 func (*TypeSource) ProtoMessage() {}
 
 func (x *TypeSource) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[60]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6276,7 +6760,7 @@ func (x *TypeSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeSource.ProtoReflect.Descriptor instead.
 func (*TypeSource) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{60}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *TypeSource) GetName() string {
@@ -6306,7 +6790,7 @@ type ValidateTypesResponse struct {
 
 func (x *ValidateTypesResponse) Reset() {
 	*x = ValidateTypesResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[61]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6318,7 +6802,7 @@ func (x *ValidateTypesResponse) String() string {
 func (*ValidateTypesResponse) ProtoMessage() {}
 
 func (x *ValidateTypesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[61]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6331,7 +6815,7 @@ func (x *ValidateTypesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateTypesResponse.ProtoReflect.Descriptor instead.
 func (*ValidateTypesResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{61}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ValidateTypesResponse) GetProblems() []*TypeProblem {
@@ -6370,7 +6854,7 @@ type TypeProblem struct {
 
 func (x *TypeProblem) Reset() {
 	*x = TypeProblem{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[62]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6382,7 +6866,7 @@ func (x *TypeProblem) String() string {
 func (*TypeProblem) ProtoMessage() {}
 
 func (x *TypeProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[62]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6395,7 +6879,7 @@ func (x *TypeProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeProblem.ProtoReflect.Descriptor instead.
 func (*TypeProblem) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{62}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *TypeProblem) GetSource() string {
@@ -6464,7 +6948,7 @@ type ListActionsRequest struct {
 
 func (x *ListActionsRequest) Reset() {
 	*x = ListActionsRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[63]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6476,7 +6960,7 @@ func (x *ListActionsRequest) String() string {
 func (*ListActionsRequest) ProtoMessage() {}
 
 func (x *ListActionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[63]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6489,7 +6973,7 @@ func (x *ListActionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActionsRequest.ProtoReflect.Descriptor instead.
 func (*ListActionsRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{63}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ListActionsRequest) GetParent() string {
@@ -6509,7 +6993,7 @@ type ListActionsResponse struct {
 
 func (x *ListActionsResponse) Reset() {
 	*x = ListActionsResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[64]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6521,7 +7005,7 @@ func (x *ListActionsResponse) String() string {
 func (*ListActionsResponse) ProtoMessage() {}
 
 func (x *ListActionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[64]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6534,7 +7018,7 @@ func (x *ListActionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActionsResponse.ProtoReflect.Descriptor instead.
 func (*ListActionsResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{64}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ListActionsResponse) GetActions() []*Action {
@@ -6580,7 +7064,7 @@ type Action struct {
 
 func (x *Action) Reset() {
 	*x = Action{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[65]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6592,7 +7076,7 @@ func (x *Action) String() string {
 func (*Action) ProtoMessage() {}
 
 func (x *Action) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[65]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6605,7 +7089,7 @@ func (x *Action) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Action.ProtoReflect.Descriptor instead.
 func (*Action) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{65}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *Action) GetName() string {
@@ -6720,7 +7204,7 @@ type ActionValue struct {
 
 func (x *ActionValue) Reset() {
 	*x = ActionValue{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[66]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6732,7 +7216,7 @@ func (x *ActionValue) String() string {
 func (*ActionValue) ProtoMessage() {}
 
 func (x *ActionValue) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[66]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6745,7 +7229,7 @@ func (x *ActionValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionValue.ProtoReflect.Descriptor instead.
 func (*ActionValue) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{66}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ActionValue) GetName() string {
@@ -6808,7 +7292,7 @@ type ExplainTypeRequest struct {
 
 func (x *ExplainTypeRequest) Reset() {
 	*x = ExplainTypeRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[67]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6820,7 +7304,7 @@ func (x *ExplainTypeRequest) String() string {
 func (*ExplainTypeRequest) ProtoMessage() {}
 
 func (x *ExplainTypeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[67]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6833,7 +7317,7 @@ func (x *ExplainTypeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainTypeRequest.ProtoReflect.Descriptor instead.
 func (*ExplainTypeRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{67}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ExplainTypeRequest) GetName() string {
@@ -6884,7 +7368,7 @@ type ExplainTypeResponse struct {
 
 func (x *ExplainTypeResponse) Reset() {
 	*x = ExplainTypeResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[68]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6896,7 +7380,7 @@ func (x *ExplainTypeResponse) String() string {
 func (*ExplainTypeResponse) ProtoMessage() {}
 
 func (x *ExplainTypeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[68]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6909,7 +7393,7 @@ func (x *ExplainTypeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainTypeResponse.ProtoReflect.Descriptor instead.
 func (*ExplainTypeResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{68}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ExplainTypeResponse) GetReading() *TypeReading {
@@ -6951,7 +7435,7 @@ type TypeReading struct {
 
 func (x *TypeReading) Reset() {
 	*x = TypeReading{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[69]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6963,7 +7447,7 @@ func (x *TypeReading) String() string {
 func (*TypeReading) ProtoMessage() {}
 
 func (x *TypeReading) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[69]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6976,7 +7460,7 @@ func (x *TypeReading) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeReading.ProtoReflect.Descriptor instead.
 func (*TypeReading) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{69}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *TypeReading) GetType() string {
@@ -7038,7 +7522,7 @@ type ReadingTerm struct {
 
 func (x *ReadingTerm) Reset() {
 	*x = ReadingTerm{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[70]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7050,7 +7534,7 @@ func (x *ReadingTerm) String() string {
 func (*ReadingTerm) ProtoMessage() {}
 
 func (x *ReadingTerm) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[70]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7063,7 +7547,7 @@ func (x *ReadingTerm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadingTerm.ProtoReflect.Descriptor instead.
 func (*ReadingTerm) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{70}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *ReadingTerm) GetName() string {
@@ -7091,7 +7575,7 @@ type ReadingSection struct {
 
 func (x *ReadingSection) Reset() {
 	*x = ReadingSection{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[71]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7103,7 +7587,7 @@ func (x *ReadingSection) String() string {
 func (*ReadingSection) ProtoMessage() {}
 
 func (x *ReadingSection) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[71]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7116,7 +7600,7 @@ func (x *ReadingSection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadingSection.ProtoReflect.Descriptor instead.
 func (*ReadingSection) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{71}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ReadingSection) GetTitle() string {
@@ -7151,7 +7635,7 @@ type ReadingSentence struct {
 
 func (x *ReadingSentence) Reset() {
 	*x = ReadingSentence{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[72]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7163,7 +7647,7 @@ func (x *ReadingSentence) String() string {
 func (*ReadingSentence) ProtoMessage() {}
 
 func (x *ReadingSentence) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[72]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7176,7 +7660,7 @@ func (x *ReadingSentence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadingSentence.ProtoReflect.Descriptor instead.
 func (*ReadingSentence) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{72}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ReadingSentence) GetNumber() int32 {
@@ -7228,7 +7712,7 @@ type ReadingAction struct {
 
 func (x *ReadingAction) Reset() {
 	*x = ReadingAction{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[73]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7240,7 +7724,7 @@ func (x *ReadingAction) String() string {
 func (*ReadingAction) ProtoMessage() {}
 
 func (x *ReadingAction) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[73]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7253,7 +7737,7 @@ func (x *ReadingAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadingAction.ProtoReflect.Descriptor instead.
 func (*ReadingAction) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{73}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *ReadingAction) GetAction() string {
@@ -7310,7 +7794,7 @@ type LinkItemsRequest struct {
 
 func (x *LinkItemsRequest) Reset() {
 	*x = LinkItemsRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[74]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7322,7 +7806,7 @@ func (x *LinkItemsRequest) String() string {
 func (*LinkItemsRequest) ProtoMessage() {}
 
 func (x *LinkItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[74]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7335,7 +7819,7 @@ func (x *LinkItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkItemsRequest.ProtoReflect.Descriptor instead.
 func (*LinkItemsRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{74}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *LinkItemsRequest) GetName() string {
@@ -7385,7 +7869,7 @@ type LinkItemsResponse struct {
 
 func (x *LinkItemsResponse) Reset() {
 	*x = LinkItemsResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[75]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7397,7 +7881,7 @@ func (x *LinkItemsResponse) String() string {
 func (*LinkItemsResponse) ProtoMessage() {}
 
 func (x *LinkItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[75]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7410,7 +7894,7 @@ func (x *LinkItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkItemsResponse.ProtoReflect.Descriptor instead.
 func (*LinkItemsResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{75}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *LinkItemsResponse) GetItem() *Item {
@@ -7448,7 +7932,7 @@ type UnlinkItemsRequest struct {
 
 func (x *UnlinkItemsRequest) Reset() {
 	*x = UnlinkItemsRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[76]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7460,7 +7944,7 @@ func (x *UnlinkItemsRequest) String() string {
 func (*UnlinkItemsRequest) ProtoMessage() {}
 
 func (x *UnlinkItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[76]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7473,7 +7957,7 @@ func (x *UnlinkItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlinkItemsRequest.ProtoReflect.Descriptor instead.
 func (*UnlinkItemsRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{76}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *UnlinkItemsRequest) GetName() string {
@@ -7522,7 +8006,7 @@ type UnlinkItemsResponse struct {
 
 func (x *UnlinkItemsResponse) Reset() {
 	*x = UnlinkItemsResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[77]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7534,7 +8018,7 @@ func (x *UnlinkItemsResponse) String() string {
 func (*UnlinkItemsResponse) ProtoMessage() {}
 
 func (x *UnlinkItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[77]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7547,7 +8031,7 @@ func (x *UnlinkItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlinkItemsResponse.ProtoReflect.Descriptor instead.
 func (*UnlinkItemsResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{77}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *UnlinkItemsResponse) GetItem() *Item {
@@ -7605,7 +8089,7 @@ type MirrorItemRequest struct {
 
 func (x *MirrorItemRequest) Reset() {
 	*x = MirrorItemRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[78]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7617,7 +8101,7 @@ func (x *MirrorItemRequest) String() string {
 func (*MirrorItemRequest) ProtoMessage() {}
 
 func (x *MirrorItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[78]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7630,7 +8114,7 @@ func (x *MirrorItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MirrorItemRequest.ProtoReflect.Descriptor instead.
 func (*MirrorItemRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{78}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *MirrorItemRequest) GetParent() string {
@@ -7709,7 +8193,7 @@ type MirrorItemResponse struct {
 
 func (x *MirrorItemResponse) Reset() {
 	*x = MirrorItemResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[79]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7721,7 +8205,7 @@ func (x *MirrorItemResponse) String() string {
 func (*MirrorItemResponse) ProtoMessage() {}
 
 func (x *MirrorItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[79]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7734,7 +8218,7 @@ func (x *MirrorItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MirrorItemResponse.ProtoReflect.Descriptor instead.
 func (*MirrorItemResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{79}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *MirrorItemResponse) GetItem() *Item {
@@ -7786,7 +8270,7 @@ type TypeMirror struct {
 
 func (x *TypeMirror) Reset() {
 	*x = TypeMirror{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[80]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7798,7 +8282,7 @@ func (x *TypeMirror) String() string {
 func (*TypeMirror) ProtoMessage() {}
 
 func (x *TypeMirror) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[80]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7811,7 +8295,7 @@ func (x *TypeMirror) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeMirror.ProtoReflect.Descriptor instead.
 func (*TypeMirror) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{80}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *TypeMirror) GetBy() string {
@@ -7867,7 +8351,7 @@ type ListChangesRequest struct {
 
 func (x *ListChangesRequest) Reset() {
 	*x = ListChangesRequest{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[81]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7879,7 +8363,7 @@ func (x *ListChangesRequest) String() string {
 func (*ListChangesRequest) ProtoMessage() {}
 
 func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[81]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7892,7 +8376,7 @@ func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesRequest.ProtoReflect.Descriptor instead.
 func (*ListChangesRequest) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{81}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *ListChangesRequest) GetParent() string {
@@ -7950,7 +8434,7 @@ type ListChangesResponse struct {
 
 func (x *ListChangesResponse) Reset() {
 	*x = ListChangesResponse{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[82]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7962,7 +8446,7 @@ func (x *ListChangesResponse) String() string {
 func (*ListChangesResponse) ProtoMessage() {}
 
 func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[82]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7975,7 +8459,7 @@ func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesResponse.ProtoReflect.Descriptor instead.
 func (*ListChangesResponse) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{82}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *ListChangesResponse) GetChanges() []*Change {
@@ -8005,7 +8489,7 @@ type Change struct {
 
 func (x *Change) Reset() {
 	*x = Change{}
-	mi := &file_kernel_v1_kernel_proto_msgTypes[83]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8017,7 +8501,7 @@ func (x *Change) String() string {
 func (*Change) ProtoMessage() {}
 
 func (x *Change) ProtoReflect() protoreflect.Message {
-	mi := &file_kernel_v1_kernel_proto_msgTypes[83]
+	mi := &file_kernel_v1_kernel_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8030,7 +8514,7 @@ func (x *Change) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Change.ProtoReflect.Descriptor instead.
 func (*Change) Descriptor() ([]byte, []int) {
-	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{83}
+	return file_kernel_v1_kernel_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *Change) GetItem() *Item {
@@ -8051,7 +8535,7 @@ var File_kernel_v1_kernel_proto protoreflect.FileDescriptor
 
 const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\n" +
-	"\x16kernel/v1/kernel.proto\x12\tkernel.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf0\x06\n" +
+	"\x16kernel/v1/kernel.proto\x12\tkernel.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa3\a\n" +
 	"\x04Item\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1c\n" +
@@ -8076,10 +8560,39 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\vstate_actor\x18\x12 \x01(\tR\n" +
 	"stateActor\x126\n" +
 	"\x18state_actor_on_behalf_of\x18\x13 \x01(\tR\x14stateActorOnBehalfOf\x12)\n" +
-	"\x06mirror\x18\x14 \x01(\v2\x11.kernel.v1.MirrorR\x06mirror\x1aR\n" +
+	"\x06mirror\x18\x14 \x01(\v2\x11.kernel.v1.MirrorR\x06mirror\x121\n" +
+	"\tincidents\x18\x15 \x03(\v2\x13.kernel.v1.IncidentR\tincidents\x1aR\n" +
 	"\fRollupsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
-	"\x05value\x18\x02 \x01(\v2\x16.kernel.v1.RollupValueR\x05value:\x028\x01\"`\n" +
+	"\x05value\x18\x02 \x01(\v2\x16.kernel.v1.RollupValueR\x05value:\x028\x01\"\xd3\x01\n" +
+	"\bIncident\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04hook\x18\x02 \x01(\tR\x04hook\x121\n" +
+	"\x06status\x18\x03 \x01(\x0e2\x19.kernel.v1.IncidentStatusR\x06status\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x1b\n" +
+	"\tcause_seq\x18\x05 \x01(\x03R\bcauseSeq\x127\n" +
+	"\topen_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bopenTime\"]\n" +
+	"\x14RetryIncidentRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\x12\x12\n" +
+	"\x04etag\x18\x03 \x01(\tR\x04etag\"v\n" +
+	"\x15RetryIncidentResponse\x12#\n" +
+	"\x04item\x18\x01 \x01(\v2\x0f.kernel.v1.ItemR\x04item\x12\x19\n" +
+	"\bitem_seq\x18\x02 \x01(\x03R\aitemSeq\x12\x1d\n" +
+	"\n" +
+	"commit_seq\x18\x03 \x01(\x03R\tcommitSeq\"\x8b\x01\n" +
+	"\x13SkipIncidentRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\x12\x12\n" +
+	"\x04etag\x18\x03 \x01(\tR\x04etag\x12-\n" +
+	"\x06reason\x18\x04 \x01(\x0e2\x15.kernel.v1.SkipReasonR\x06reason\"u\n" +
+	"\x14SkipIncidentResponse\x12#\n" +
+	"\x04item\x18\x01 \x01(\v2\x0f.kernel.v1.ItemR\x04item\x12\x19\n" +
+	"\bitem_seq\x18\x02 \x01(\x03R\aitemSeq\x12\x1d\n" +
+	"\n" +
+	"commit_seq\x18\x03 \x01(\x03R\tcommitSeq\"`\n" +
 	"\x06Mirror\x12\x16\n" +
 	"\x06writer\x18\x01 \x01(\tR\x06writer\x12\x1f\n" +
 	"\vexternal_id\x18\x02 \x01(\tR\n" +
@@ -8262,7 +8775,7 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tR\tpageToken\"n\n" +
 	"\x16ListItemEventsResponse\x12,\n" +
 	"\x06events\x18\x01 \x03(\v2\x14.kernel.v1.ItemEventR\x06events\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xc3\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xdf\n" +
 	"\n" +
 	"\tItemEvent\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
@@ -8308,7 +8821,8 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\x0freaction_target\x18# \x01(\v2\x12.kernel.v1.ItemRefR\x0ereactionTarget\x12#\n" +
 	"\rprevious_type\x18$ \x01(\tR\fpreviousType\x12\x1d\n" +
 	"\n" +
-	"source_seq\x18% \x01(\x03R\tsourceSeq\"\x97\x01\n" +
+	"source_seq\x18% \x01(\x03R\tsourceSeq\x12\x1a\n" +
+	"\bincident\x18& \x01(\tR\bincident\"\x97\x01\n" +
 	"\x18StartAgentSessionRequest\x12\x16\n" +
 	"\x06parent\x18\x01 \x01(\tR\x06parent\x12\x1d\n" +
 	"\n" +
@@ -8652,7 +9166,16 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\x06Change\x12#\n" +
 	"\x04item\x18\x01 \x01(\v2\x0f.kernel.v1.ItemR\x04item\x12\x1d\n" +
 	"\n" +
-	"commit_seq\x18\x02 \x01(\x03R\tcommitSeq*\x9b\x01\n" +
+	"commit_seq\x18\x02 \x01(\x03R\tcommitSeq*i\n" +
+	"\x0eIncidentStatus\x12\x1f\n" +
+	"\x1bINCIDENT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14INCIDENT_STATUS_OPEN\x10\x01\x12\x1c\n" +
+	"\x18INCIDENT_STATUS_RETRYING\x10\x02*c\n" +
+	"\n" +
+	"SkipReason\x12\x1b\n" +
+	"\x17SKIP_REASON_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18SKIP_REASON_DONE_BY_HAND\x10\x01\x12\x1a\n" +
+	"\x16SKIP_REASON_NOT_NEEDED\x10\x02*\x9b\x01\n" +
 	"\x0eWithheldReason\x12\x1f\n" +
 	"\x1bWITHHELD_REASON_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bWITHHELD_REASON_OWN_REQUEST\x10\x01\x12!\n" +
@@ -8667,7 +9190,7 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\x1aTRANSITION_OUTCOME_APPLIED\x10\x01\x12\x1d\n" +
 	"\x19TRANSITION_OUTCOME_DENIED\x10\x02\x12\x1e\n" +
 	"\x1aTRANSITION_OUTCOME_PENDING\x10\x03\x12\x1c\n" +
-	"\x18TRANSITION_OUTCOME_ERROR\x10\x04*\xb2\x04\n" +
+	"\x18TRANSITION_OUTCOME_ERROR\x10\x04*\xfa\x04\n" +
 	"\rItemEventKind\x12\x1f\n" +
 	"\x1bITEM_EVENT_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ITEM_EVENT_KIND_CREATED\x10\x01\x12\x1b\n" +
@@ -8685,7 +9208,9 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	" ITEM_EVENT_KIND_REACTION_APPLIED\x10\f\x12$\n" +
 	" ITEM_EVENT_KIND_REACTION_SKIPPED\x10\r\x12\x1c\n" +
 	"\x18ITEM_EVENT_KIND_MIGRATED\x10\x0e\x12\x1c\n" +
-	"\x18ITEM_EVENT_KIND_MIRRORED\x10\x0f*t\n" +
+	"\x18ITEM_EVENT_KIND_MIRRORED\x10\x0f\x12$\n" +
+	" ITEM_EVENT_KIND_INCIDENT_RETRIED\x10\x10\x12 \n" +
+	"\x1cITEM_EVENT_KIND_HOOK_SKIPPED\x10\x11*t\n" +
 	"\x0fReactionTrigger\x12 \n" +
 	"\x1cREACTION_TRIGGER_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16REACTION_TRIGGER_ENTER\x10\x01\x12#\n" +
@@ -8740,7 +9265,7 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\rMirrorOutcome\x12\x1e\n" +
 	"\x1aMIRROR_OUTCOME_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16MIRROR_OUTCOME_APPLIED\x10\x01\x12\x1d\n" +
-	"\x19MIRROR_OUTCOME_SUPERSEDED\x10\x022\xdb\f\n" +
+	"\x19MIRROR_OUTCOME_SUPERSEDED\x10\x022\x80\x0e\n" +
 	"\vItemService\x12I\n" +
 	"\n" +
 	"CreateItem\x12\x1c.kernel.v1.CreateItemRequest\x1a\x1d.kernel.v1.CreateItemResponse\x12@\n" +
@@ -8766,7 +9291,9 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\x11StartAgentSession\x12#.kernel.v1.StartAgentSessionRequest\x1a$.kernel.v1.StartAgentSessionResponse\x12O\n" +
 	"\fApproveWiden\x12\x1e.kernel.v1.ApproveWidenRequest\x1a\x1f.kernel.v1.ApproveWidenResponse\x12F\n" +
 	"\tLinkItems\x12\x1b.kernel.v1.LinkItemsRequest\x1a\x1c.kernel.v1.LinkItemsResponse\x12L\n" +
-	"\vUnlinkItems\x12\x1d.kernel.v1.UnlinkItemsRequest\x1a\x1e.kernel.v1.UnlinkItemsResponseB;Z9github.com/francoisnyc/work-kernel/gen/kernel/v1;kernelv1b\x06proto3"
+	"\vUnlinkItems\x12\x1d.kernel.v1.UnlinkItemsRequest\x1a\x1e.kernel.v1.UnlinkItemsResponse\x12R\n" +
+	"\rRetryIncident\x12\x1f.kernel.v1.RetryIncidentRequest\x1a .kernel.v1.RetryIncidentResponse\x12O\n" +
+	"\fSkipIncident\x12\x1e.kernel.v1.SkipIncidentRequest\x1a\x1f.kernel.v1.SkipIncidentResponseB;Z9github.com/francoisnyc/work-kernel/gen/kernel/v1;kernelv1b\x06proto3"
 
 var (
 	file_kernel_v1_kernel_proto_rawDescOnce sync.Once
@@ -8780,280 +9307,297 @@ func file_kernel_v1_kernel_proto_rawDescGZIP() []byte {
 	return file_kernel_v1_kernel_proto_rawDescData
 }
 
-var file_kernel_v1_kernel_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
-var file_kernel_v1_kernel_proto_msgTypes = make([]protoimpl.MessageInfo, 91)
+var file_kernel_v1_kernel_proto_enumTypes = make([]protoimpl.EnumInfo, 16)
+var file_kernel_v1_kernel_proto_msgTypes = make([]protoimpl.MessageInfo, 96)
 var file_kernel_v1_kernel_proto_goTypes = []any{
-	(WithheldReason)(0),               // 0: kernel.v1.WithheldReason
-	(LinkDirection)(0),                // 1: kernel.v1.LinkDirection
-	(TransitionOutcome)(0),            // 2: kernel.v1.TransitionOutcome
-	(ItemEventKind)(0),                // 3: kernel.v1.ItemEventKind
-	(ReactionTrigger)(0),              // 4: kernel.v1.ReactionTrigger
-	(ReactionKind)(0),                 // 5: kernel.v1.ReactionKind
-	(FieldWriter)(0),                  // 6: kernel.v1.FieldWriter
-	(FieldType)(0),                    // 7: kernel.v1.FieldType
-	(StateCategory)(0),                // 8: kernel.v1.StateCategory
-	(TypeProblemSeverity)(0),          // 9: kernel.v1.TypeProblemSeverity
-	(HookKind)(0),                     // 10: kernel.v1.HookKind
-	(ActionRisk)(0),                   // 11: kernel.v1.ActionRisk
-	(ActionInputTrust)(0),             // 12: kernel.v1.ActionInputTrust
-	(MirrorOutcome)(0),                // 13: kernel.v1.MirrorOutcome
-	(*Item)(nil),                      // 14: kernel.v1.Item
-	(*Mirror)(nil),                    // 15: kernel.v1.Mirror
-	(*WithheldMove)(nil),              // 16: kernel.v1.WithheldMove
-	(*RollupValue)(nil),               // 17: kernel.v1.RollupValue
-	(*Link)(nil),                      // 18: kernel.v1.Link
-	(*ItemRef)(nil),                   // 19: kernel.v1.ItemRef
-	(*Hold)(nil),                      // 20: kernel.v1.Hold
-	(*Readers)(nil),                   // 21: kernel.v1.Readers
-	(*CreateItemRequest)(nil),         // 22: kernel.v1.CreateItemRequest
-	(*CreateItemResponse)(nil),        // 23: kernel.v1.CreateItemResponse
-	(*GetItemRequest)(nil),            // 24: kernel.v1.GetItemRequest
-	(*GetItemResponse)(nil),           // 25: kernel.v1.GetItemResponse
-	(*UpdateItemRequest)(nil),         // 26: kernel.v1.UpdateItemRequest
-	(*PolicyChange)(nil),              // 27: kernel.v1.PolicyChange
-	(*Move)(nil),                      // 28: kernel.v1.Move
-	(*UpdateItemResponse)(nil),        // 29: kernel.v1.UpdateItemResponse
-	(*TransitionItemRequest)(nil),     // 30: kernel.v1.TransitionItemRequest
-	(*TransitionItemResponse)(nil),    // 31: kernel.v1.TransitionItemResponse
-	(*MigrateItemRequest)(nil),        // 32: kernel.v1.MigrateItemRequest
-	(*MigrateItemResponse)(nil),       // 33: kernel.v1.MigrateItemResponse
-	(*MigrationProblem)(nil),          // 34: kernel.v1.MigrationProblem
-	(*SearchItemsRequest)(nil),        // 35: kernel.v1.SearchItemsRequest
-	(*SearchItemsResponse)(nil),       // 36: kernel.v1.SearchItemsResponse
-	(*ItemFilter)(nil),                // 37: kernel.v1.ItemFilter
-	(*LinkFilter)(nil),                // 38: kernel.v1.LinkFilter
-	(*FieldFilter)(nil),               // 39: kernel.v1.FieldFilter
-	(*CountItemsRequest)(nil),         // 40: kernel.v1.CountItemsRequest
-	(*CountItemsResponse)(nil),        // 41: kernel.v1.CountItemsResponse
-	(*WhoAmIRequest)(nil),             // 42: kernel.v1.WhoAmIRequest
-	(*WhoAmIResponse)(nil),            // 43: kernel.v1.WhoAmIResponse
-	(*ListItemsRequest)(nil),          // 44: kernel.v1.ListItemsRequest
-	(*ListItemsResponse)(nil),         // 45: kernel.v1.ListItemsResponse
-	(*ListItemEventsRequest)(nil),     // 46: kernel.v1.ListItemEventsRequest
-	(*ListItemEventsResponse)(nil),    // 47: kernel.v1.ListItemEventsResponse
-	(*ItemEvent)(nil),                 // 48: kernel.v1.ItemEvent
-	(*StartAgentSessionRequest)(nil),  // 49: kernel.v1.StartAgentSessionRequest
-	(*StartAgentSessionResponse)(nil), // 50: kernel.v1.StartAgentSessionResponse
-	(*AgentSession)(nil),              // 51: kernel.v1.AgentSession
-	(*ApproveWidenRequest)(nil),       // 52: kernel.v1.ApproveWidenRequest
-	(*ApproveWidenResponse)(nil),      // 53: kernel.v1.ApproveWidenResponse
-	(*Type)(nil),                      // 54: kernel.v1.Type
-	(*Offer)(nil),                     // 55: kernel.v1.Offer
-	(*IncomingLink)(nil),              // 56: kernel.v1.IncomingLink
-	(*Rollup)(nil),                    // 57: kernel.v1.Rollup
-	(*Invariant)(nil),                 // 58: kernel.v1.Invariant
-	(*Reaction)(nil),                  // 59: kernel.v1.Reaction
-	(*AcceptedReaction)(nil),          // 60: kernel.v1.AcceptedReaction
-	(*LinkType)(nil),                  // 61: kernel.v1.LinkType
-	(*LinkResolve)(nil),               // 62: kernel.v1.LinkResolve
-	(*Field)(nil),                     // 63: kernel.v1.Field
-	(*State)(nil),                     // 64: kernel.v1.State
-	(*StateTimer)(nil),                // 65: kernel.v1.StateTimer
-	(*AtTimer)(nil),                   // 66: kernel.v1.AtTimer
-	(*ActingTimer)(nil),               // 67: kernel.v1.ActingTimer
-	(*Transition)(nil),                // 68: kernel.v1.Transition
-	(*GetTypeRequest)(nil),            // 69: kernel.v1.GetTypeRequest
-	(*GetTypeResponse)(nil),           // 70: kernel.v1.GetTypeResponse
-	(*ListTypesRequest)(nil),          // 71: kernel.v1.ListTypesRequest
-	(*ListTypesResponse)(nil),         // 72: kernel.v1.ListTypesResponse
-	(*ValidateTypesRequest)(nil),      // 73: kernel.v1.ValidateTypesRequest
-	(*TypeSource)(nil),                // 74: kernel.v1.TypeSource
-	(*ValidateTypesResponse)(nil),     // 75: kernel.v1.ValidateTypesResponse
-	(*TypeProblem)(nil),               // 76: kernel.v1.TypeProblem
-	(*ListActionsRequest)(nil),        // 77: kernel.v1.ListActionsRequest
-	(*ListActionsResponse)(nil),       // 78: kernel.v1.ListActionsResponse
-	(*Action)(nil),                    // 79: kernel.v1.Action
-	(*ActionValue)(nil),               // 80: kernel.v1.ActionValue
-	(*ExplainTypeRequest)(nil),        // 81: kernel.v1.ExplainTypeRequest
-	(*ExplainTypeResponse)(nil),       // 82: kernel.v1.ExplainTypeResponse
-	(*TypeReading)(nil),               // 83: kernel.v1.TypeReading
-	(*ReadingTerm)(nil),               // 84: kernel.v1.ReadingTerm
-	(*ReadingSection)(nil),            // 85: kernel.v1.ReadingSection
-	(*ReadingSentence)(nil),           // 86: kernel.v1.ReadingSentence
-	(*ReadingAction)(nil),             // 87: kernel.v1.ReadingAction
-	(*LinkItemsRequest)(nil),          // 88: kernel.v1.LinkItemsRequest
-	(*LinkItemsResponse)(nil),         // 89: kernel.v1.LinkItemsResponse
-	(*UnlinkItemsRequest)(nil),        // 90: kernel.v1.UnlinkItemsRequest
-	(*UnlinkItemsResponse)(nil),       // 91: kernel.v1.UnlinkItemsResponse
-	(*MirrorItemRequest)(nil),         // 92: kernel.v1.MirrorItemRequest
-	(*MirrorItemResponse)(nil),        // 93: kernel.v1.MirrorItemResponse
-	(*TypeMirror)(nil),                // 94: kernel.v1.TypeMirror
-	(*ListChangesRequest)(nil),        // 95: kernel.v1.ListChangesRequest
-	(*ListChangesResponse)(nil),       // 96: kernel.v1.ListChangesResponse
-	(*Change)(nil),                    // 97: kernel.v1.Change
-	nil,                               // 98: kernel.v1.Item.RollupsEntry
-	nil,                               // 99: kernel.v1.RollupValue.CountsEntry
-	nil,                               // 100: kernel.v1.Reaction.AddEntry
-	nil,                               // 101: kernel.v1.Reaction.CreateFieldsEntry
-	nil,                               // 102: kernel.v1.Reaction.SetFieldsEntry
-	nil,                               // 103: kernel.v1.ActingTimer.SetsEntry
-	nil,                               // 104: kernel.v1.Transition.SetsEntry
-	(*structpb.Struct)(nil),           // 105: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),     // 106: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),       // 107: google.protobuf.Duration
-	(*structpb.Value)(nil),            // 108: google.protobuf.Value
+	(IncidentStatus)(0),               // 0: kernel.v1.IncidentStatus
+	(SkipReason)(0),                   // 1: kernel.v1.SkipReason
+	(WithheldReason)(0),               // 2: kernel.v1.WithheldReason
+	(LinkDirection)(0),                // 3: kernel.v1.LinkDirection
+	(TransitionOutcome)(0),            // 4: kernel.v1.TransitionOutcome
+	(ItemEventKind)(0),                // 5: kernel.v1.ItemEventKind
+	(ReactionTrigger)(0),              // 6: kernel.v1.ReactionTrigger
+	(ReactionKind)(0),                 // 7: kernel.v1.ReactionKind
+	(FieldWriter)(0),                  // 8: kernel.v1.FieldWriter
+	(FieldType)(0),                    // 9: kernel.v1.FieldType
+	(StateCategory)(0),                // 10: kernel.v1.StateCategory
+	(TypeProblemSeverity)(0),          // 11: kernel.v1.TypeProblemSeverity
+	(HookKind)(0),                     // 12: kernel.v1.HookKind
+	(ActionRisk)(0),                   // 13: kernel.v1.ActionRisk
+	(ActionInputTrust)(0),             // 14: kernel.v1.ActionInputTrust
+	(MirrorOutcome)(0),                // 15: kernel.v1.MirrorOutcome
+	(*Item)(nil),                      // 16: kernel.v1.Item
+	(*Incident)(nil),                  // 17: kernel.v1.Incident
+	(*RetryIncidentRequest)(nil),      // 18: kernel.v1.RetryIncidentRequest
+	(*RetryIncidentResponse)(nil),     // 19: kernel.v1.RetryIncidentResponse
+	(*SkipIncidentRequest)(nil),       // 20: kernel.v1.SkipIncidentRequest
+	(*SkipIncidentResponse)(nil),      // 21: kernel.v1.SkipIncidentResponse
+	(*Mirror)(nil),                    // 22: kernel.v1.Mirror
+	(*WithheldMove)(nil),              // 23: kernel.v1.WithheldMove
+	(*RollupValue)(nil),               // 24: kernel.v1.RollupValue
+	(*Link)(nil),                      // 25: kernel.v1.Link
+	(*ItemRef)(nil),                   // 26: kernel.v1.ItemRef
+	(*Hold)(nil),                      // 27: kernel.v1.Hold
+	(*Readers)(nil),                   // 28: kernel.v1.Readers
+	(*CreateItemRequest)(nil),         // 29: kernel.v1.CreateItemRequest
+	(*CreateItemResponse)(nil),        // 30: kernel.v1.CreateItemResponse
+	(*GetItemRequest)(nil),            // 31: kernel.v1.GetItemRequest
+	(*GetItemResponse)(nil),           // 32: kernel.v1.GetItemResponse
+	(*UpdateItemRequest)(nil),         // 33: kernel.v1.UpdateItemRequest
+	(*PolicyChange)(nil),              // 34: kernel.v1.PolicyChange
+	(*Move)(nil),                      // 35: kernel.v1.Move
+	(*UpdateItemResponse)(nil),        // 36: kernel.v1.UpdateItemResponse
+	(*TransitionItemRequest)(nil),     // 37: kernel.v1.TransitionItemRequest
+	(*TransitionItemResponse)(nil),    // 38: kernel.v1.TransitionItemResponse
+	(*MigrateItemRequest)(nil),        // 39: kernel.v1.MigrateItemRequest
+	(*MigrateItemResponse)(nil),       // 40: kernel.v1.MigrateItemResponse
+	(*MigrationProblem)(nil),          // 41: kernel.v1.MigrationProblem
+	(*SearchItemsRequest)(nil),        // 42: kernel.v1.SearchItemsRequest
+	(*SearchItemsResponse)(nil),       // 43: kernel.v1.SearchItemsResponse
+	(*ItemFilter)(nil),                // 44: kernel.v1.ItemFilter
+	(*LinkFilter)(nil),                // 45: kernel.v1.LinkFilter
+	(*FieldFilter)(nil),               // 46: kernel.v1.FieldFilter
+	(*CountItemsRequest)(nil),         // 47: kernel.v1.CountItemsRequest
+	(*CountItemsResponse)(nil),        // 48: kernel.v1.CountItemsResponse
+	(*WhoAmIRequest)(nil),             // 49: kernel.v1.WhoAmIRequest
+	(*WhoAmIResponse)(nil),            // 50: kernel.v1.WhoAmIResponse
+	(*ListItemsRequest)(nil),          // 51: kernel.v1.ListItemsRequest
+	(*ListItemsResponse)(nil),         // 52: kernel.v1.ListItemsResponse
+	(*ListItemEventsRequest)(nil),     // 53: kernel.v1.ListItemEventsRequest
+	(*ListItemEventsResponse)(nil),    // 54: kernel.v1.ListItemEventsResponse
+	(*ItemEvent)(nil),                 // 55: kernel.v1.ItemEvent
+	(*StartAgentSessionRequest)(nil),  // 56: kernel.v1.StartAgentSessionRequest
+	(*StartAgentSessionResponse)(nil), // 57: kernel.v1.StartAgentSessionResponse
+	(*AgentSession)(nil),              // 58: kernel.v1.AgentSession
+	(*ApproveWidenRequest)(nil),       // 59: kernel.v1.ApproveWidenRequest
+	(*ApproveWidenResponse)(nil),      // 60: kernel.v1.ApproveWidenResponse
+	(*Type)(nil),                      // 61: kernel.v1.Type
+	(*Offer)(nil),                     // 62: kernel.v1.Offer
+	(*IncomingLink)(nil),              // 63: kernel.v1.IncomingLink
+	(*Rollup)(nil),                    // 64: kernel.v1.Rollup
+	(*Invariant)(nil),                 // 65: kernel.v1.Invariant
+	(*Reaction)(nil),                  // 66: kernel.v1.Reaction
+	(*AcceptedReaction)(nil),          // 67: kernel.v1.AcceptedReaction
+	(*LinkType)(nil),                  // 68: kernel.v1.LinkType
+	(*LinkResolve)(nil),               // 69: kernel.v1.LinkResolve
+	(*Field)(nil),                     // 70: kernel.v1.Field
+	(*State)(nil),                     // 71: kernel.v1.State
+	(*StateTimer)(nil),                // 72: kernel.v1.StateTimer
+	(*AtTimer)(nil),                   // 73: kernel.v1.AtTimer
+	(*ActingTimer)(nil),               // 74: kernel.v1.ActingTimer
+	(*Transition)(nil),                // 75: kernel.v1.Transition
+	(*GetTypeRequest)(nil),            // 76: kernel.v1.GetTypeRequest
+	(*GetTypeResponse)(nil),           // 77: kernel.v1.GetTypeResponse
+	(*ListTypesRequest)(nil),          // 78: kernel.v1.ListTypesRequest
+	(*ListTypesResponse)(nil),         // 79: kernel.v1.ListTypesResponse
+	(*ValidateTypesRequest)(nil),      // 80: kernel.v1.ValidateTypesRequest
+	(*TypeSource)(nil),                // 81: kernel.v1.TypeSource
+	(*ValidateTypesResponse)(nil),     // 82: kernel.v1.ValidateTypesResponse
+	(*TypeProblem)(nil),               // 83: kernel.v1.TypeProblem
+	(*ListActionsRequest)(nil),        // 84: kernel.v1.ListActionsRequest
+	(*ListActionsResponse)(nil),       // 85: kernel.v1.ListActionsResponse
+	(*Action)(nil),                    // 86: kernel.v1.Action
+	(*ActionValue)(nil),               // 87: kernel.v1.ActionValue
+	(*ExplainTypeRequest)(nil),        // 88: kernel.v1.ExplainTypeRequest
+	(*ExplainTypeResponse)(nil),       // 89: kernel.v1.ExplainTypeResponse
+	(*TypeReading)(nil),               // 90: kernel.v1.TypeReading
+	(*ReadingTerm)(nil),               // 91: kernel.v1.ReadingTerm
+	(*ReadingSection)(nil),            // 92: kernel.v1.ReadingSection
+	(*ReadingSentence)(nil),           // 93: kernel.v1.ReadingSentence
+	(*ReadingAction)(nil),             // 94: kernel.v1.ReadingAction
+	(*LinkItemsRequest)(nil),          // 95: kernel.v1.LinkItemsRequest
+	(*LinkItemsResponse)(nil),         // 96: kernel.v1.LinkItemsResponse
+	(*UnlinkItemsRequest)(nil),        // 97: kernel.v1.UnlinkItemsRequest
+	(*UnlinkItemsResponse)(nil),       // 98: kernel.v1.UnlinkItemsResponse
+	(*MirrorItemRequest)(nil),         // 99: kernel.v1.MirrorItemRequest
+	(*MirrorItemResponse)(nil),        // 100: kernel.v1.MirrorItemResponse
+	(*TypeMirror)(nil),                // 101: kernel.v1.TypeMirror
+	(*ListChangesRequest)(nil),        // 102: kernel.v1.ListChangesRequest
+	(*ListChangesResponse)(nil),       // 103: kernel.v1.ListChangesResponse
+	(*Change)(nil),                    // 104: kernel.v1.Change
+	nil,                               // 105: kernel.v1.Item.RollupsEntry
+	nil,                               // 106: kernel.v1.RollupValue.CountsEntry
+	nil,                               // 107: kernel.v1.Reaction.AddEntry
+	nil,                               // 108: kernel.v1.Reaction.CreateFieldsEntry
+	nil,                               // 109: kernel.v1.Reaction.SetFieldsEntry
+	nil,                               // 110: kernel.v1.ActingTimer.SetsEntry
+	nil,                               // 111: kernel.v1.Transition.SetsEntry
+	(*structpb.Struct)(nil),           // 112: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),     // 113: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),       // 114: google.protobuf.Duration
+	(*structpb.Value)(nil),            // 115: google.protobuf.Value
 }
 var file_kernel_v1_kernel_proto_depIdxs = []int32{
-	105, // 0: kernel.v1.Item.fields:type_name -> google.protobuf.Struct
-	20,  // 1: kernel.v1.Item.hold:type_name -> kernel.v1.Hold
-	106, // 2: kernel.v1.Item.create_time:type_name -> google.protobuf.Timestamp
-	8,   // 3: kernel.v1.Item.category:type_name -> kernel.v1.StateCategory
-	18,  // 4: kernel.v1.Item.links:type_name -> kernel.v1.Link
-	98,  // 5: kernel.v1.Item.rollups:type_name -> kernel.v1.Item.RollupsEntry
-	106, // 6: kernel.v1.Item.state_time:type_name -> google.protobuf.Timestamp
-	16,  // 7: kernel.v1.Item.withheld:type_name -> kernel.v1.WithheldMove
-	15,  // 8: kernel.v1.Item.mirror:type_name -> kernel.v1.Mirror
-	0,   // 9: kernel.v1.WithheldMove.reason:type_name -> kernel.v1.WithheldReason
-	99,  // 10: kernel.v1.RollupValue.counts:type_name -> kernel.v1.RollupValue.CountsEntry
-	1,   // 11: kernel.v1.Link.direction:type_name -> kernel.v1.LinkDirection
-	19,  // 12: kernel.v1.Link.item:type_name -> kernel.v1.ItemRef
-	105, // 13: kernel.v1.CreateItemRequest.fields:type_name -> google.protobuf.Struct
-	21,  // 14: kernel.v1.CreateItemRequest.narrow:type_name -> kernel.v1.Readers
-	14,  // 15: kernel.v1.CreateItemResponse.item:type_name -> kernel.v1.Item
-	14,  // 16: kernel.v1.GetItemResponse.item:type_name -> kernel.v1.Item
-	105, // 17: kernel.v1.UpdateItemRequest.fields:type_name -> google.protobuf.Struct
-	27,  // 18: kernel.v1.UpdateItemRequest.policy:type_name -> kernel.v1.PolicyChange
-	28,  // 19: kernel.v1.UpdateItemRequest.move:type_name -> kernel.v1.Move
-	21,  // 20: kernel.v1.PolicyChange.narrow:type_name -> kernel.v1.Readers
-	14,  // 21: kernel.v1.UpdateItemResponse.item:type_name -> kernel.v1.Item
-	105, // 22: kernel.v1.TransitionItemRequest.fields:type_name -> google.protobuf.Struct
-	107, // 23: kernel.v1.TransitionItemRequest.wait:type_name -> google.protobuf.Duration
-	14,  // 24: kernel.v1.TransitionItemResponse.item:type_name -> kernel.v1.Item
-	2,   // 25: kernel.v1.TransitionItemResponse.outcome:type_name -> kernel.v1.TransitionOutcome
-	14,  // 26: kernel.v1.MigrateItemResponse.item:type_name -> kernel.v1.Item
-	34,  // 27: kernel.v1.MigrateItemResponse.problems:type_name -> kernel.v1.MigrationProblem
-	37,  // 28: kernel.v1.SearchItemsRequest.filter:type_name -> kernel.v1.ItemFilter
-	14,  // 29: kernel.v1.SearchItemsResponse.items:type_name -> kernel.v1.Item
-	8,   // 30: kernel.v1.ItemFilter.categories:type_name -> kernel.v1.StateCategory
-	39,  // 31: kernel.v1.ItemFilter.fields:type_name -> kernel.v1.FieldFilter
-	38,  // 32: kernel.v1.ItemFilter.links:type_name -> kernel.v1.LinkFilter
-	1,   // 33: kernel.v1.LinkFilter.direction:type_name -> kernel.v1.LinkDirection
-	108, // 34: kernel.v1.FieldFilter.eq:type_name -> google.protobuf.Value
-	108, // 35: kernel.v1.FieldFilter.gt:type_name -> google.protobuf.Value
-	108, // 36: kernel.v1.FieldFilter.gte:type_name -> google.protobuf.Value
-	108, // 37: kernel.v1.FieldFilter.lt:type_name -> google.protobuf.Value
-	108, // 38: kernel.v1.FieldFilter.lte:type_name -> google.protobuf.Value
-	37,  // 39: kernel.v1.CountItemsRequest.filter:type_name -> kernel.v1.ItemFilter
-	51,  // 40: kernel.v1.WhoAmIResponse.session:type_name -> kernel.v1.AgentSession
-	37,  // 41: kernel.v1.ListItemsRequest.filter:type_name -> kernel.v1.ItemFilter
-	14,  // 42: kernel.v1.ListItemsResponse.items:type_name -> kernel.v1.Item
-	48,  // 43: kernel.v1.ListItemEventsResponse.events:type_name -> kernel.v1.ItemEvent
-	3,   // 44: kernel.v1.ItemEvent.kind:type_name -> kernel.v1.ItemEventKind
-	106, // 45: kernel.v1.ItemEvent.create_time:type_name -> google.protobuf.Timestamp
-	105, // 46: kernel.v1.ItemEvent.fields:type_name -> google.protobuf.Struct
-	21,  // 47: kernel.v1.ItemEvent.readers:type_name -> kernel.v1.Readers
-	19,  // 48: kernel.v1.ItemEvent.container:type_name -> kernel.v1.ItemRef
-	19,  // 49: kernel.v1.ItemEvent.container_from:type_name -> kernel.v1.ItemRef
-	19,  // 50: kernel.v1.ItemEvent.container_to:type_name -> kernel.v1.ItemRef
-	19,  // 51: kernel.v1.ItemEvent.link_target:type_name -> kernel.v1.ItemRef
-	105, // 52: kernel.v1.ItemEvent.added:type_name -> google.protobuf.Struct
-	19,  // 53: kernel.v1.ItemEvent.link_replaced:type_name -> kernel.v1.ItemRef
-	105, // 54: kernel.v1.ItemEvent.set_ops:type_name -> google.protobuf.Struct
-	19,  // 55: kernel.v1.ItemEvent.reaction_target:type_name -> kernel.v1.ItemRef
-	51,  // 56: kernel.v1.StartAgentSessionResponse.session:type_name -> kernel.v1.AgentSession
-	63,  // 57: kernel.v1.Type.fields:type_name -> kernel.v1.Field
-	64,  // 58: kernel.v1.Type.states:type_name -> kernel.v1.State
-	68,  // 59: kernel.v1.Type.transitions:type_name -> kernel.v1.Transition
-	61,  // 60: kernel.v1.Type.link_types:type_name -> kernel.v1.LinkType
-	58,  // 61: kernel.v1.Type.invariants:type_name -> kernel.v1.Invariant
-	59,  // 62: kernel.v1.Type.reactions:type_name -> kernel.v1.Reaction
-	60,  // 63: kernel.v1.Type.accepts_reactions:type_name -> kernel.v1.AcceptedReaction
-	56,  // 64: kernel.v1.Type.incoming:type_name -> kernel.v1.IncomingLink
-	57,  // 65: kernel.v1.Type.rollups:type_name -> kernel.v1.Rollup
-	55,  // 66: kernel.v1.Type.offers:type_name -> kernel.v1.Offer
-	94,  // 67: kernel.v1.Type.mirror:type_name -> kernel.v1.TypeMirror
-	5,   // 68: kernel.v1.Reaction.kind:type_name -> kernel.v1.ReactionKind
-	100, // 69: kernel.v1.Reaction.add:type_name -> kernel.v1.Reaction.AddEntry
-	4,   // 70: kernel.v1.Reaction.trigger:type_name -> kernel.v1.ReactionTrigger
-	101, // 71: kernel.v1.Reaction.create_fields:type_name -> kernel.v1.Reaction.CreateFieldsEntry
-	102, // 72: kernel.v1.Reaction.set_fields:type_name -> kernel.v1.Reaction.SetFieldsEntry
-	6,   // 73: kernel.v1.LinkType.writable_by:type_name -> kernel.v1.FieldWriter
-	62,  // 74: kernel.v1.LinkType.resolve:type_name -> kernel.v1.LinkResolve
-	7,   // 75: kernel.v1.Field.type:type_name -> kernel.v1.FieldType
-	6,   // 76: kernel.v1.Field.writable_by:type_name -> kernel.v1.FieldWriter
-	8,   // 77: kernel.v1.State.category:type_name -> kernel.v1.StateCategory
-	67,  // 78: kernel.v1.State.acting:type_name -> kernel.v1.ActingTimer
-	65,  // 79: kernel.v1.State.timer:type_name -> kernel.v1.StateTimer
-	66,  // 80: kernel.v1.State.at:type_name -> kernel.v1.AtTimer
-	103, // 81: kernel.v1.ActingTimer.sets:type_name -> kernel.v1.ActingTimer.SetsEntry
-	104, // 82: kernel.v1.Transition.sets:type_name -> kernel.v1.Transition.SetsEntry
-	54,  // 83: kernel.v1.GetTypeResponse.type:type_name -> kernel.v1.Type
-	54,  // 84: kernel.v1.ListTypesResponse.types:type_name -> kernel.v1.Type
-	74,  // 85: kernel.v1.ValidateTypesRequest.sources:type_name -> kernel.v1.TypeSource
-	76,  // 86: kernel.v1.ValidateTypesResponse.problems:type_name -> kernel.v1.TypeProblem
-	9,   // 87: kernel.v1.TypeProblem.severity:type_name -> kernel.v1.TypeProblemSeverity
-	79,  // 88: kernel.v1.ListActionsResponse.actions:type_name -> kernel.v1.Action
-	10,  // 89: kernel.v1.Action.kinds:type_name -> kernel.v1.HookKind
-	80,  // 90: kernel.v1.Action.inputs:type_name -> kernel.v1.ActionValue
-	80,  // 91: kernel.v1.Action.outputs:type_name -> kernel.v1.ActionValue
-	11,  // 92: kernel.v1.Action.risk:type_name -> kernel.v1.ActionRisk
-	7,   // 93: kernel.v1.ActionValue.type:type_name -> kernel.v1.FieldType
-	12,  // 94: kernel.v1.ActionValue.trust:type_name -> kernel.v1.ActionInputTrust
-	74,  // 95: kernel.v1.ExplainTypeRequest.sources:type_name -> kernel.v1.TypeSource
-	83,  // 96: kernel.v1.ExplainTypeResponse.reading:type_name -> kernel.v1.TypeReading
-	76,  // 97: kernel.v1.ExplainTypeResponse.problems:type_name -> kernel.v1.TypeProblem
-	84,  // 98: kernel.v1.TypeReading.key:type_name -> kernel.v1.ReadingTerm
-	85,  // 99: kernel.v1.TypeReading.sections:type_name -> kernel.v1.ReadingSection
-	87,  // 100: kernel.v1.TypeReading.actions:type_name -> kernel.v1.ReadingAction
-	86,  // 101: kernel.v1.ReadingSection.sentences:type_name -> kernel.v1.ReadingSentence
-	10,  // 102: kernel.v1.ReadingAction.kinds:type_name -> kernel.v1.HookKind
-	11,  // 103: kernel.v1.ReadingAction.risk:type_name -> kernel.v1.ActionRisk
-	14,  // 104: kernel.v1.LinkItemsResponse.item:type_name -> kernel.v1.Item
-	14,  // 105: kernel.v1.UnlinkItemsResponse.item:type_name -> kernel.v1.Item
-	105, // 106: kernel.v1.MirrorItemRequest.fields:type_name -> google.protobuf.Struct
-	21,  // 107: kernel.v1.MirrorItemRequest.narrow:type_name -> kernel.v1.Readers
-	14,  // 108: kernel.v1.MirrorItemResponse.item:type_name -> kernel.v1.Item
-	13,  // 109: kernel.v1.MirrorItemResponse.outcome:type_name -> kernel.v1.MirrorOutcome
-	97,  // 110: kernel.v1.ListChangesResponse.changes:type_name -> kernel.v1.Change
-	14,  // 111: kernel.v1.Change.item:type_name -> kernel.v1.Item
-	17,  // 112: kernel.v1.Item.RollupsEntry.value:type_name -> kernel.v1.RollupValue
-	22,  // 113: kernel.v1.ItemService.CreateItem:input_type -> kernel.v1.CreateItemRequest
-	24,  // 114: kernel.v1.ItemService.GetItem:input_type -> kernel.v1.GetItemRequest
-	26,  // 115: kernel.v1.ItemService.UpdateItem:input_type -> kernel.v1.UpdateItemRequest
-	30,  // 116: kernel.v1.ItemService.TransitionItem:input_type -> kernel.v1.TransitionItemRequest
-	32,  // 117: kernel.v1.ItemService.MigrateItem:input_type -> kernel.v1.MigrateItemRequest
-	92,  // 118: kernel.v1.ItemService.MirrorItem:input_type -> kernel.v1.MirrorItemRequest
-	35,  // 119: kernel.v1.ItemService.SearchItems:input_type -> kernel.v1.SearchItemsRequest
-	44,  // 120: kernel.v1.ItemService.ListItems:input_type -> kernel.v1.ListItemsRequest
-	40,  // 121: kernel.v1.ItemService.CountItems:input_type -> kernel.v1.CountItemsRequest
-	46,  // 122: kernel.v1.ItemService.ListItemEvents:input_type -> kernel.v1.ListItemEventsRequest
-	95,  // 123: kernel.v1.ItemService.ListChanges:input_type -> kernel.v1.ListChangesRequest
-	69,  // 124: kernel.v1.ItemService.GetType:input_type -> kernel.v1.GetTypeRequest
-	71,  // 125: kernel.v1.ItemService.ListTypes:input_type -> kernel.v1.ListTypesRequest
-	73,  // 126: kernel.v1.ItemService.ValidateTypes:input_type -> kernel.v1.ValidateTypesRequest
-	77,  // 127: kernel.v1.ItemService.ListActions:input_type -> kernel.v1.ListActionsRequest
-	81,  // 128: kernel.v1.ItemService.ExplainType:input_type -> kernel.v1.ExplainTypeRequest
-	42,  // 129: kernel.v1.ItemService.WhoAmI:input_type -> kernel.v1.WhoAmIRequest
-	49,  // 130: kernel.v1.ItemService.StartAgentSession:input_type -> kernel.v1.StartAgentSessionRequest
-	52,  // 131: kernel.v1.ItemService.ApproveWiden:input_type -> kernel.v1.ApproveWidenRequest
-	88,  // 132: kernel.v1.ItemService.LinkItems:input_type -> kernel.v1.LinkItemsRequest
-	90,  // 133: kernel.v1.ItemService.UnlinkItems:input_type -> kernel.v1.UnlinkItemsRequest
-	23,  // 134: kernel.v1.ItemService.CreateItem:output_type -> kernel.v1.CreateItemResponse
-	25,  // 135: kernel.v1.ItemService.GetItem:output_type -> kernel.v1.GetItemResponse
-	29,  // 136: kernel.v1.ItemService.UpdateItem:output_type -> kernel.v1.UpdateItemResponse
-	31,  // 137: kernel.v1.ItemService.TransitionItem:output_type -> kernel.v1.TransitionItemResponse
-	33,  // 138: kernel.v1.ItemService.MigrateItem:output_type -> kernel.v1.MigrateItemResponse
-	93,  // 139: kernel.v1.ItemService.MirrorItem:output_type -> kernel.v1.MirrorItemResponse
-	36,  // 140: kernel.v1.ItemService.SearchItems:output_type -> kernel.v1.SearchItemsResponse
-	45,  // 141: kernel.v1.ItemService.ListItems:output_type -> kernel.v1.ListItemsResponse
-	41,  // 142: kernel.v1.ItemService.CountItems:output_type -> kernel.v1.CountItemsResponse
-	47,  // 143: kernel.v1.ItemService.ListItemEvents:output_type -> kernel.v1.ListItemEventsResponse
-	96,  // 144: kernel.v1.ItemService.ListChanges:output_type -> kernel.v1.ListChangesResponse
-	70,  // 145: kernel.v1.ItemService.GetType:output_type -> kernel.v1.GetTypeResponse
-	72,  // 146: kernel.v1.ItemService.ListTypes:output_type -> kernel.v1.ListTypesResponse
-	75,  // 147: kernel.v1.ItemService.ValidateTypes:output_type -> kernel.v1.ValidateTypesResponse
-	78,  // 148: kernel.v1.ItemService.ListActions:output_type -> kernel.v1.ListActionsResponse
-	82,  // 149: kernel.v1.ItemService.ExplainType:output_type -> kernel.v1.ExplainTypeResponse
-	43,  // 150: kernel.v1.ItemService.WhoAmI:output_type -> kernel.v1.WhoAmIResponse
-	50,  // 151: kernel.v1.ItemService.StartAgentSession:output_type -> kernel.v1.StartAgentSessionResponse
-	53,  // 152: kernel.v1.ItemService.ApproveWiden:output_type -> kernel.v1.ApproveWidenResponse
-	89,  // 153: kernel.v1.ItemService.LinkItems:output_type -> kernel.v1.LinkItemsResponse
-	91,  // 154: kernel.v1.ItemService.UnlinkItems:output_type -> kernel.v1.UnlinkItemsResponse
-	134, // [134:155] is the sub-list for method output_type
-	113, // [113:134] is the sub-list for method input_type
-	113, // [113:113] is the sub-list for extension type_name
-	113, // [113:113] is the sub-list for extension extendee
-	0,   // [0:113] is the sub-list for field type_name
+	112, // 0: kernel.v1.Item.fields:type_name -> google.protobuf.Struct
+	27,  // 1: kernel.v1.Item.hold:type_name -> kernel.v1.Hold
+	113, // 2: kernel.v1.Item.create_time:type_name -> google.protobuf.Timestamp
+	10,  // 3: kernel.v1.Item.category:type_name -> kernel.v1.StateCategory
+	25,  // 4: kernel.v1.Item.links:type_name -> kernel.v1.Link
+	105, // 5: kernel.v1.Item.rollups:type_name -> kernel.v1.Item.RollupsEntry
+	113, // 6: kernel.v1.Item.state_time:type_name -> google.protobuf.Timestamp
+	23,  // 7: kernel.v1.Item.withheld:type_name -> kernel.v1.WithheldMove
+	22,  // 8: kernel.v1.Item.mirror:type_name -> kernel.v1.Mirror
+	17,  // 9: kernel.v1.Item.incidents:type_name -> kernel.v1.Incident
+	0,   // 10: kernel.v1.Incident.status:type_name -> kernel.v1.IncidentStatus
+	113, // 11: kernel.v1.Incident.open_time:type_name -> google.protobuf.Timestamp
+	16,  // 12: kernel.v1.RetryIncidentResponse.item:type_name -> kernel.v1.Item
+	1,   // 13: kernel.v1.SkipIncidentRequest.reason:type_name -> kernel.v1.SkipReason
+	16,  // 14: kernel.v1.SkipIncidentResponse.item:type_name -> kernel.v1.Item
+	2,   // 15: kernel.v1.WithheldMove.reason:type_name -> kernel.v1.WithheldReason
+	106, // 16: kernel.v1.RollupValue.counts:type_name -> kernel.v1.RollupValue.CountsEntry
+	3,   // 17: kernel.v1.Link.direction:type_name -> kernel.v1.LinkDirection
+	26,  // 18: kernel.v1.Link.item:type_name -> kernel.v1.ItemRef
+	112, // 19: kernel.v1.CreateItemRequest.fields:type_name -> google.protobuf.Struct
+	28,  // 20: kernel.v1.CreateItemRequest.narrow:type_name -> kernel.v1.Readers
+	16,  // 21: kernel.v1.CreateItemResponse.item:type_name -> kernel.v1.Item
+	16,  // 22: kernel.v1.GetItemResponse.item:type_name -> kernel.v1.Item
+	112, // 23: kernel.v1.UpdateItemRequest.fields:type_name -> google.protobuf.Struct
+	34,  // 24: kernel.v1.UpdateItemRequest.policy:type_name -> kernel.v1.PolicyChange
+	35,  // 25: kernel.v1.UpdateItemRequest.move:type_name -> kernel.v1.Move
+	28,  // 26: kernel.v1.PolicyChange.narrow:type_name -> kernel.v1.Readers
+	16,  // 27: kernel.v1.UpdateItemResponse.item:type_name -> kernel.v1.Item
+	112, // 28: kernel.v1.TransitionItemRequest.fields:type_name -> google.protobuf.Struct
+	114, // 29: kernel.v1.TransitionItemRequest.wait:type_name -> google.protobuf.Duration
+	16,  // 30: kernel.v1.TransitionItemResponse.item:type_name -> kernel.v1.Item
+	4,   // 31: kernel.v1.TransitionItemResponse.outcome:type_name -> kernel.v1.TransitionOutcome
+	16,  // 32: kernel.v1.MigrateItemResponse.item:type_name -> kernel.v1.Item
+	41,  // 33: kernel.v1.MigrateItemResponse.problems:type_name -> kernel.v1.MigrationProblem
+	44,  // 34: kernel.v1.SearchItemsRequest.filter:type_name -> kernel.v1.ItemFilter
+	16,  // 35: kernel.v1.SearchItemsResponse.items:type_name -> kernel.v1.Item
+	10,  // 36: kernel.v1.ItemFilter.categories:type_name -> kernel.v1.StateCategory
+	46,  // 37: kernel.v1.ItemFilter.fields:type_name -> kernel.v1.FieldFilter
+	45,  // 38: kernel.v1.ItemFilter.links:type_name -> kernel.v1.LinkFilter
+	3,   // 39: kernel.v1.LinkFilter.direction:type_name -> kernel.v1.LinkDirection
+	115, // 40: kernel.v1.FieldFilter.eq:type_name -> google.protobuf.Value
+	115, // 41: kernel.v1.FieldFilter.gt:type_name -> google.protobuf.Value
+	115, // 42: kernel.v1.FieldFilter.gte:type_name -> google.protobuf.Value
+	115, // 43: kernel.v1.FieldFilter.lt:type_name -> google.protobuf.Value
+	115, // 44: kernel.v1.FieldFilter.lte:type_name -> google.protobuf.Value
+	44,  // 45: kernel.v1.CountItemsRequest.filter:type_name -> kernel.v1.ItemFilter
+	58,  // 46: kernel.v1.WhoAmIResponse.session:type_name -> kernel.v1.AgentSession
+	44,  // 47: kernel.v1.ListItemsRequest.filter:type_name -> kernel.v1.ItemFilter
+	16,  // 48: kernel.v1.ListItemsResponse.items:type_name -> kernel.v1.Item
+	55,  // 49: kernel.v1.ListItemEventsResponse.events:type_name -> kernel.v1.ItemEvent
+	5,   // 50: kernel.v1.ItemEvent.kind:type_name -> kernel.v1.ItemEventKind
+	113, // 51: kernel.v1.ItemEvent.create_time:type_name -> google.protobuf.Timestamp
+	112, // 52: kernel.v1.ItemEvent.fields:type_name -> google.protobuf.Struct
+	28,  // 53: kernel.v1.ItemEvent.readers:type_name -> kernel.v1.Readers
+	26,  // 54: kernel.v1.ItemEvent.container:type_name -> kernel.v1.ItemRef
+	26,  // 55: kernel.v1.ItemEvent.container_from:type_name -> kernel.v1.ItemRef
+	26,  // 56: kernel.v1.ItemEvent.container_to:type_name -> kernel.v1.ItemRef
+	26,  // 57: kernel.v1.ItemEvent.link_target:type_name -> kernel.v1.ItemRef
+	112, // 58: kernel.v1.ItemEvent.added:type_name -> google.protobuf.Struct
+	26,  // 59: kernel.v1.ItemEvent.link_replaced:type_name -> kernel.v1.ItemRef
+	112, // 60: kernel.v1.ItemEvent.set_ops:type_name -> google.protobuf.Struct
+	26,  // 61: kernel.v1.ItemEvent.reaction_target:type_name -> kernel.v1.ItemRef
+	58,  // 62: kernel.v1.StartAgentSessionResponse.session:type_name -> kernel.v1.AgentSession
+	70,  // 63: kernel.v1.Type.fields:type_name -> kernel.v1.Field
+	71,  // 64: kernel.v1.Type.states:type_name -> kernel.v1.State
+	75,  // 65: kernel.v1.Type.transitions:type_name -> kernel.v1.Transition
+	68,  // 66: kernel.v1.Type.link_types:type_name -> kernel.v1.LinkType
+	65,  // 67: kernel.v1.Type.invariants:type_name -> kernel.v1.Invariant
+	66,  // 68: kernel.v1.Type.reactions:type_name -> kernel.v1.Reaction
+	67,  // 69: kernel.v1.Type.accepts_reactions:type_name -> kernel.v1.AcceptedReaction
+	63,  // 70: kernel.v1.Type.incoming:type_name -> kernel.v1.IncomingLink
+	64,  // 71: kernel.v1.Type.rollups:type_name -> kernel.v1.Rollup
+	62,  // 72: kernel.v1.Type.offers:type_name -> kernel.v1.Offer
+	101, // 73: kernel.v1.Type.mirror:type_name -> kernel.v1.TypeMirror
+	7,   // 74: kernel.v1.Reaction.kind:type_name -> kernel.v1.ReactionKind
+	107, // 75: kernel.v1.Reaction.add:type_name -> kernel.v1.Reaction.AddEntry
+	6,   // 76: kernel.v1.Reaction.trigger:type_name -> kernel.v1.ReactionTrigger
+	108, // 77: kernel.v1.Reaction.create_fields:type_name -> kernel.v1.Reaction.CreateFieldsEntry
+	109, // 78: kernel.v1.Reaction.set_fields:type_name -> kernel.v1.Reaction.SetFieldsEntry
+	8,   // 79: kernel.v1.LinkType.writable_by:type_name -> kernel.v1.FieldWriter
+	69,  // 80: kernel.v1.LinkType.resolve:type_name -> kernel.v1.LinkResolve
+	9,   // 81: kernel.v1.Field.type:type_name -> kernel.v1.FieldType
+	8,   // 82: kernel.v1.Field.writable_by:type_name -> kernel.v1.FieldWriter
+	10,  // 83: kernel.v1.State.category:type_name -> kernel.v1.StateCategory
+	74,  // 84: kernel.v1.State.acting:type_name -> kernel.v1.ActingTimer
+	72,  // 85: kernel.v1.State.timer:type_name -> kernel.v1.StateTimer
+	73,  // 86: kernel.v1.State.at:type_name -> kernel.v1.AtTimer
+	110, // 87: kernel.v1.ActingTimer.sets:type_name -> kernel.v1.ActingTimer.SetsEntry
+	111, // 88: kernel.v1.Transition.sets:type_name -> kernel.v1.Transition.SetsEntry
+	61,  // 89: kernel.v1.GetTypeResponse.type:type_name -> kernel.v1.Type
+	61,  // 90: kernel.v1.ListTypesResponse.types:type_name -> kernel.v1.Type
+	81,  // 91: kernel.v1.ValidateTypesRequest.sources:type_name -> kernel.v1.TypeSource
+	83,  // 92: kernel.v1.ValidateTypesResponse.problems:type_name -> kernel.v1.TypeProblem
+	11,  // 93: kernel.v1.TypeProblem.severity:type_name -> kernel.v1.TypeProblemSeverity
+	86,  // 94: kernel.v1.ListActionsResponse.actions:type_name -> kernel.v1.Action
+	12,  // 95: kernel.v1.Action.kinds:type_name -> kernel.v1.HookKind
+	87,  // 96: kernel.v1.Action.inputs:type_name -> kernel.v1.ActionValue
+	87,  // 97: kernel.v1.Action.outputs:type_name -> kernel.v1.ActionValue
+	13,  // 98: kernel.v1.Action.risk:type_name -> kernel.v1.ActionRisk
+	9,   // 99: kernel.v1.ActionValue.type:type_name -> kernel.v1.FieldType
+	14,  // 100: kernel.v1.ActionValue.trust:type_name -> kernel.v1.ActionInputTrust
+	81,  // 101: kernel.v1.ExplainTypeRequest.sources:type_name -> kernel.v1.TypeSource
+	90,  // 102: kernel.v1.ExplainTypeResponse.reading:type_name -> kernel.v1.TypeReading
+	83,  // 103: kernel.v1.ExplainTypeResponse.problems:type_name -> kernel.v1.TypeProblem
+	91,  // 104: kernel.v1.TypeReading.key:type_name -> kernel.v1.ReadingTerm
+	92,  // 105: kernel.v1.TypeReading.sections:type_name -> kernel.v1.ReadingSection
+	94,  // 106: kernel.v1.TypeReading.actions:type_name -> kernel.v1.ReadingAction
+	93,  // 107: kernel.v1.ReadingSection.sentences:type_name -> kernel.v1.ReadingSentence
+	12,  // 108: kernel.v1.ReadingAction.kinds:type_name -> kernel.v1.HookKind
+	13,  // 109: kernel.v1.ReadingAction.risk:type_name -> kernel.v1.ActionRisk
+	16,  // 110: kernel.v1.LinkItemsResponse.item:type_name -> kernel.v1.Item
+	16,  // 111: kernel.v1.UnlinkItemsResponse.item:type_name -> kernel.v1.Item
+	112, // 112: kernel.v1.MirrorItemRequest.fields:type_name -> google.protobuf.Struct
+	28,  // 113: kernel.v1.MirrorItemRequest.narrow:type_name -> kernel.v1.Readers
+	16,  // 114: kernel.v1.MirrorItemResponse.item:type_name -> kernel.v1.Item
+	15,  // 115: kernel.v1.MirrorItemResponse.outcome:type_name -> kernel.v1.MirrorOutcome
+	104, // 116: kernel.v1.ListChangesResponse.changes:type_name -> kernel.v1.Change
+	16,  // 117: kernel.v1.Change.item:type_name -> kernel.v1.Item
+	24,  // 118: kernel.v1.Item.RollupsEntry.value:type_name -> kernel.v1.RollupValue
+	29,  // 119: kernel.v1.ItemService.CreateItem:input_type -> kernel.v1.CreateItemRequest
+	31,  // 120: kernel.v1.ItemService.GetItem:input_type -> kernel.v1.GetItemRequest
+	33,  // 121: kernel.v1.ItemService.UpdateItem:input_type -> kernel.v1.UpdateItemRequest
+	37,  // 122: kernel.v1.ItemService.TransitionItem:input_type -> kernel.v1.TransitionItemRequest
+	39,  // 123: kernel.v1.ItemService.MigrateItem:input_type -> kernel.v1.MigrateItemRequest
+	99,  // 124: kernel.v1.ItemService.MirrorItem:input_type -> kernel.v1.MirrorItemRequest
+	42,  // 125: kernel.v1.ItemService.SearchItems:input_type -> kernel.v1.SearchItemsRequest
+	51,  // 126: kernel.v1.ItemService.ListItems:input_type -> kernel.v1.ListItemsRequest
+	47,  // 127: kernel.v1.ItemService.CountItems:input_type -> kernel.v1.CountItemsRequest
+	53,  // 128: kernel.v1.ItemService.ListItemEvents:input_type -> kernel.v1.ListItemEventsRequest
+	102, // 129: kernel.v1.ItemService.ListChanges:input_type -> kernel.v1.ListChangesRequest
+	76,  // 130: kernel.v1.ItemService.GetType:input_type -> kernel.v1.GetTypeRequest
+	78,  // 131: kernel.v1.ItemService.ListTypes:input_type -> kernel.v1.ListTypesRequest
+	80,  // 132: kernel.v1.ItemService.ValidateTypes:input_type -> kernel.v1.ValidateTypesRequest
+	84,  // 133: kernel.v1.ItemService.ListActions:input_type -> kernel.v1.ListActionsRequest
+	88,  // 134: kernel.v1.ItemService.ExplainType:input_type -> kernel.v1.ExplainTypeRequest
+	49,  // 135: kernel.v1.ItemService.WhoAmI:input_type -> kernel.v1.WhoAmIRequest
+	56,  // 136: kernel.v1.ItemService.StartAgentSession:input_type -> kernel.v1.StartAgentSessionRequest
+	59,  // 137: kernel.v1.ItemService.ApproveWiden:input_type -> kernel.v1.ApproveWidenRequest
+	95,  // 138: kernel.v1.ItemService.LinkItems:input_type -> kernel.v1.LinkItemsRequest
+	97,  // 139: kernel.v1.ItemService.UnlinkItems:input_type -> kernel.v1.UnlinkItemsRequest
+	18,  // 140: kernel.v1.ItemService.RetryIncident:input_type -> kernel.v1.RetryIncidentRequest
+	20,  // 141: kernel.v1.ItemService.SkipIncident:input_type -> kernel.v1.SkipIncidentRequest
+	30,  // 142: kernel.v1.ItemService.CreateItem:output_type -> kernel.v1.CreateItemResponse
+	32,  // 143: kernel.v1.ItemService.GetItem:output_type -> kernel.v1.GetItemResponse
+	36,  // 144: kernel.v1.ItemService.UpdateItem:output_type -> kernel.v1.UpdateItemResponse
+	38,  // 145: kernel.v1.ItemService.TransitionItem:output_type -> kernel.v1.TransitionItemResponse
+	40,  // 146: kernel.v1.ItemService.MigrateItem:output_type -> kernel.v1.MigrateItemResponse
+	100, // 147: kernel.v1.ItemService.MirrorItem:output_type -> kernel.v1.MirrorItemResponse
+	43,  // 148: kernel.v1.ItemService.SearchItems:output_type -> kernel.v1.SearchItemsResponse
+	52,  // 149: kernel.v1.ItemService.ListItems:output_type -> kernel.v1.ListItemsResponse
+	48,  // 150: kernel.v1.ItemService.CountItems:output_type -> kernel.v1.CountItemsResponse
+	54,  // 151: kernel.v1.ItemService.ListItemEvents:output_type -> kernel.v1.ListItemEventsResponse
+	103, // 152: kernel.v1.ItemService.ListChanges:output_type -> kernel.v1.ListChangesResponse
+	77,  // 153: kernel.v1.ItemService.GetType:output_type -> kernel.v1.GetTypeResponse
+	79,  // 154: kernel.v1.ItemService.ListTypes:output_type -> kernel.v1.ListTypesResponse
+	82,  // 155: kernel.v1.ItemService.ValidateTypes:output_type -> kernel.v1.ValidateTypesResponse
+	85,  // 156: kernel.v1.ItemService.ListActions:output_type -> kernel.v1.ListActionsResponse
+	89,  // 157: kernel.v1.ItemService.ExplainType:output_type -> kernel.v1.ExplainTypeResponse
+	50,  // 158: kernel.v1.ItemService.WhoAmI:output_type -> kernel.v1.WhoAmIResponse
+	57,  // 159: kernel.v1.ItemService.StartAgentSession:output_type -> kernel.v1.StartAgentSessionResponse
+	60,  // 160: kernel.v1.ItemService.ApproveWiden:output_type -> kernel.v1.ApproveWidenResponse
+	96,  // 161: kernel.v1.ItemService.LinkItems:output_type -> kernel.v1.LinkItemsResponse
+	98,  // 162: kernel.v1.ItemService.UnlinkItems:output_type -> kernel.v1.UnlinkItemsResponse
+	19,  // 163: kernel.v1.ItemService.RetryIncident:output_type -> kernel.v1.RetryIncidentResponse
+	21,  // 164: kernel.v1.ItemService.SkipIncident:output_type -> kernel.v1.SkipIncidentResponse
+	142, // [142:165] is the sub-list for method output_type
+	119, // [119:142] is the sub-list for method input_type
+	119, // [119:119] is the sub-list for extension type_name
+	119, // [119:119] is the sub-list for extension extendee
+	0,   // [0:119] is the sub-list for field type_name
 }
 
 func init() { file_kernel_v1_kernel_proto_init() }
@@ -9061,7 +9605,7 @@ func file_kernel_v1_kernel_proto_init() {
 	if File_kernel_v1_kernel_proto != nil {
 		return
 	}
-	file_kernel_v1_kernel_proto_msgTypes[13].OneofWrappers = []any{
+	file_kernel_v1_kernel_proto_msgTypes[18].OneofWrappers = []any{
 		(*PolicyChange_Narrow)(nil),
 		(*PolicyChange_Inherit)(nil),
 	}
@@ -9070,8 +9614,8 @@ func file_kernel_v1_kernel_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kernel_v1_kernel_proto_rawDesc), len(file_kernel_v1_kernel_proto_rawDesc)),
-			NumEnums:      14,
-			NumMessages:   91,
+			NumEnums:      16,
+			NumMessages:   96,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

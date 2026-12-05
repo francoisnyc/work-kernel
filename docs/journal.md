@@ -17,6 +17,16 @@ Ideas noted during the spike, not built yet.
 - **Ticket triage's Later item** (journal, 2026-12-03):
   - ~~An enrich hook does not run again when its input arrives~~: done 2026-12-05 (design.md, "An enrich hook
     follows its input, as built"), narrower than the incidents step, which remains for action hooks.
+- **Incidents' Later items** (journal, 2026-12-05):
+  - **Incidents for an acting timer's run.** A run that gives up (an SLA breach mail with the mail server down)
+    records `hook_failed` and opens nothing; its key is per run (`timer:<item>:<timer>:<entry>:<run>`), so a retry
+    would name the run.
+  - **An ops list of open incidents.** Today an incident is found on its Item only (`Get`, `pli item get`); ops has
+    no Inbox row or search filter for "has an open incident".
+  - **The web item page** shows an incident and its Retry and Skip: PR 2 of the step, after PR 1 merges.
+  - **`watchedKernel` does not record `RetryIncident` and `SkipIncident`** (`internal/api/kernel_calls_test.go`):
+    they are promoted from the embedded kernel, so the namespace guard does not see them. Overriding them is an
+    edit to an existing test (the owner's OK).
 - **An enrich hook follows its input's Later items** (journal, 2026-12-05):
   - **A cleared input keeps a no-fallback hook's old output.** Clearing the customer ID reruns the hooks, which
     fail for good: get_plan writes `unknown` again, but get_credit_status records `hook_failed` and `f_on_hold`
@@ -6233,3 +6243,27 @@ tests are protected, so the exact change went to the coordinator. CI's result, i
 hooks (the Later list).
 
 **Next session starts at:** the owner's review of the PR.
+
+## 2026-12-05 — Incidents for action hooks, PR 1 (Phases A to C)
+
+**Built.** An action hook that gives up (`budget_exhausted`, `action_failed`) opens an incident in the write that
+records its `hook_failed` (table `item_incidents`). `RetryIncident` (a person who may move the Item out of its
+state, or `ops`) writes `incident_retried`; the relay starts the run, which runs the hook for its cause under its
+own key, reading its inputs again (`GetVersion` `incident-retry`; `LoadItem`'s `PendingRetries`); the write-back
+resolves it, a retry that gives up records `hook_failed` under `…:r<retry seq>` and opens it again. `SkipIncident`
+(`ops` only, `done_by_hand` or `not_needed`) writes `hook_skipped` and closes it. An incident not closed shows on
+`Get` (never to a customer) and refuses a migrate. `ConfirmCause` admits a run after a give-up only as the retry
+running. kernel.v1 grew two RPCs, `Item.incidents` and two event kinds; pli `incident retry|skip`; `ops` on sam. 50
+new tests in eight files, three histories (one recorded on main before the change). Three existing tests changed
+with the owner's OK (the coordinator's commit).
+
+**Surprised by:** the spec's "retry with the inputs as first sent" did not fit: every attempt already reads its
+inputs again, and keeping the first ones would have stored field values; one retry that reads them again replaced
+retry and rerun. An inline test Type in the API and pli tests is counted by their "every Type" tests, so those run
+on ticket@4. The HookFailed key check had to come before the key is claimed, or a retry's record under the first
+run's key reads as a key reuse. One of my Phase B tests reads history with a principal that names no namespace,
+which `ListEvents` refuses; its fix went to the coordinator. The Docker daemon stopped mid-session again.
+
+**Later:** acting-timer runs; an ops list; the web item page (PR 2); `watchedKernel` and the two new calls.
+
+**Next session starts at:** the owner's review of PR 1; then PR 2, the web item page.

@@ -13,6 +13,8 @@
 //	  item history ITEM [PAGING]
 //	  item link SRC LINK_TYPE TARGET [--etag E] [--request-id ID]
 //	  item unlink SRC LINK_TYPE TARGET [--etag E] [--request-id ID]
+//	  incident retry INCIDENT | ITEM ID [--etag E] [--request-id ID]
+//	  incident skip INCIDENT | ITEM ID --reason done_by_hand|not_needed [--etag E] [--request-id ID]
 //	  type get TYPE
 //	  type list
 //	  type validate [--json] PATH...
@@ -127,6 +129,9 @@ const usage = `usage: pli [--server URL] [--tokens FILE] --as NAME [--session ID
   item history ITEM [PAGING]
   item link SRC LINK_TYPE TARGET [--etag E] [--request-id ID]     (LINK_TYPE: the declared name)
   item unlink SRC LINK_TYPE TARGET [--etag E] [--request-id ID]
+  incident retry INCIDENT | ITEM ID [--etag E] [--request-id ID]
+                                  (run an action hook that gave up again; INCIDENT as item get prints it)
+  incident skip INCIDENT | ITEM ID --reason done_by_hand|not_needed [--etag E] [--request-id ID]   (ops only)
   rank ITEM before|after OTHER     (one write; ITEM and OTHER in one container; the field f_rank)
   rank ITEM top|bottom
   rank rebalance --in CONTAINER    (rewrite the container's rank keys, short and even; run it when nobody is dragging)
@@ -244,6 +249,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		"item history":    c.itemHistory,
 		"item link":       c.itemLink,
 		"item unlink":     c.itemUnlink,
+		"incident retry":  c.incidentRetry,
+		"incident skip":   c.incidentSkip,
 		"agent start":     c.agentStart,
 		"agent approve":   c.agentApprove,
 		"type get":        c.typeGet,

@@ -63,8 +63,11 @@ type Event struct {
 	To          string // the state entered (transition; create: the first state)
 	RequestedTo string // a held transition's requested state
 	HoldID      *uuid.UUID
-	Hook        string // hook_failed
-	Reason      string // a code: transition_denied, transition_failed, hook_failed
+	Hook        string // hook_failed, incident_retried, hook_skipped
+	Reason      string // a code: transition_denied, transition_failed, hook_failed, hook_skipped
+	// Incident is the incident an incident_retried or a hook_skipped
+	// event closes or retries; nil for every other event.
+	Incident *uuid.UUID
 
 	// Values are the fields this event set, with their values; a cleared
 	// field is present with a nil value. A field whose value was erased
@@ -267,6 +270,8 @@ type eventPayload struct {
 	ToVersion   int `json:"to_version"`
 	// mirrored, and a create by MirrorItem: the source's order number.
 	SourceSeq int64 `json:"source_seq"`
+	// incident_retried and hook_skipped: the incident.
+	Incident *uuid.UUID `json:"incident"`
 }
 
 // withPayload fills the event from its stored payload and values.
@@ -294,6 +299,7 @@ func (e Event) withPayload(ctx context.Context, payload, values, deltas []byte, 
 	}
 	e.Hook, e.Reason, e.Reaction = pl.Hook, pl.Reason, pl.Reaction
 	e.Timer, e.Run = pl.Timer, pl.Run
+	e.Incident = pl.Incident
 	e.SourceSeq = pl.SourceSeq
 	for _, h := range []string{pl.HoldID, pl.CanceledHoldID} {
 		if id, err := uuid.Parse(h); err == nil {

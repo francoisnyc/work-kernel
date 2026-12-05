@@ -59,6 +59,7 @@ var messages = map[string]string{
 	"LINK_UNRESOLVED":     "entering the state sets a link, and no single target was found",
 	"NOT_UNIQUE":          "another Item in the same container already holds that value",
 	"NOT_MIGRATABLE":      "the Item cannot be migrated to the latest version of its Type",
+	"INCIDENT_NOT_OPEN":   "the incident is not open: a retry is running, or it is closed",
 }
 
 // ReasonMessage returns the one fixed message of an ErrorInfo reason, and

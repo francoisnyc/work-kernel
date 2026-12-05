@@ -109,6 +109,12 @@ func (s *server) view(ctx context.Context, p item.Principal, it item.Item) (*ker
 	if m := it.Mirror; m != nil {
 		out.Mirror = &kernelv1.Mirror{Writer: m.Writer, ExternalId: m.ExternalID, SourceSeq: m.SourceSeq}
 	}
+	for _, n := range it.Incidents {
+		out.Incidents = append(out.Incidents, &kernelv1.Incident{
+			Name: incidentName(name, n.ID), Hook: n.Hook, Status: incidentStatuses[n.Status],
+			Reason: strings.ToUpper(n.Reason), CauseSeq: n.CauseSeq, OpenTime: timestamppb.New(n.OpenedAt),
+		})
+	}
 	if h := it.Hold; h != nil && h.Status == item.HoldOpen {
 		out.Hold = &kernelv1.Hold{
 			Name: holdName(name, h.ID), Check: h.Hook, FromState: h.From, RequestedState: h.To,
