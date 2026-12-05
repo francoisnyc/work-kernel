@@ -296,7 +296,8 @@ func (k *Service) transition(ctx context.Context, req TransitionRequest, kc *ker
 		}
 		next, err := lifecycle.TransitionWith(ty, it.State,
 			lifecycle.Input{Fields: merged, Links: links, Today: k.today(), CauseAt: causeAt,
-				Around: around.around, Container: around.container, Given: given}, req.ToState)
+				Around: around.around, Container: around.container, Given: given,
+				Mover: effectiveUser(req.Principal)}, req.ToState)
 		if err != nil {
 			return WriteResult{}, fromLifecycle(err)
 		}
@@ -541,4 +542,13 @@ func exchangedWithdraw(ty *typedef.Type, it lockedItem, p item.Principal, to str
 	return slices.ContainsFunc(ty.Transitions, func(tr typedef.Transition) bool {
 		return tr.To == to && ty.IsWithdraw(tr)
 	})
+}
+
+// effectiveUser is who a move is made for: the user an agent acts for,
+// else the actor. A transition's `sets` reads it as mover.
+func effectiveUser(p item.Principal) string {
+	if p.OnBehalfOf != "" {
+		return p.OnBehalfOf
+	}
+	return p.Actor
 }

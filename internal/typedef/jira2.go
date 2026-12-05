@@ -4,6 +4,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"sync"
 	"time"
 
 	"cel.dev/cel-go/cel"
@@ -242,6 +243,10 @@ func (t *Type) checkSet(r reporter, p string, tr *Transition, name string, from 
 			"transition %s: sets %q, which state %s freezes", name, id, tr.From)
 		return
 	}
+	if expr == VarMover {
+		t.checkSetMover(r, p, tr, name, f)
+		return
+	}
 	ref, err := checkCopy(f, expr, t)
 	if err != nil {
 		r.failExpr(err, p, "transition %s: sets %v", name, err)
@@ -288,4 +293,34 @@ func (t *Type) checkSet(r reporter, p string, tr *Transition, name string, from 
 		return
 	}
 	tr.SetPrograms[id] = prg
+}
+
+// moverProgram is the program of `mover`: it reads the one variable the
+// lifecycle gives it, the move's effective user. Compiled once.
+var moverProgram = sync.OnceValues(func() (cel.Program, error) {
+	env, err := cel.NewEnv(cel.Variable(VarMover, cel.StringType))
+	if err != nil {
+		return nil, err
+	}
+	ast, iss := env.Compile(VarMover)
+	if iss.Err() != nil {
+		return nil, iss.Err()
+	}
+	return env.Program(ast)
+})
+
+// checkSetMover checks `sets: {<id>: mover}`: the field holds one
+// principal (WRONG_FIELD_TYPE otherwise), and its program is mover's.
+func (t *Type) checkSetMover(r reporter, p string, tr *Transition, name string, f Field) {
+	if f.Type != Principal || f.Multiple {
+		r.fail(CodeWrongFieldType, p, "Give mover to a field that holds one principal",
+			"transition %s: sets %s to mover, the move's effective user; %s does not hold one principal", name, f.ID, f.ID)
+		return
+	}
+	prg, err := moverProgram()
+	if err != nil {
+		r.fail(CodeExpressionInvalid, p, "Fix the CEL expression", "transition %s: sets %s: mover: %v", name, f.ID, err)
+		return
+	}
+	tr.SetPrograms[f.ID] = prg
 }
