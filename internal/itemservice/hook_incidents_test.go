@@ -339,7 +339,7 @@ func TestRetryIncident_RecordsTheRetry(t *testing.T) {
 	if after := contentSeq(t, w.k, w.cleo, w.id); after != before {
 		t.Errorf("content_seq %d -> %d, want unchanged", before, after)
 	}
-	evs, err := w.k.ListEvents(testCtx(t), itemservice.ListEventsRequest{Principal: w.cleo, ItemID: w.id})
+	evs, err := w.k.ListEvents(testCtx(t), itemservice.ListEventsRequest{Principal: in(w.cleo, "default"), ItemID: w.id})
 	if err != nil || len(evs.Events) != 4 {
 		t.Fatalf("ListEvents = %d events, %v; want 4", len(evs.Events), err)
 	}
