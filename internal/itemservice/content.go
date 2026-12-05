@@ -53,6 +53,10 @@ var contentDecisions = map[string]contentDecision{
 	// A migrate changes the Item's Type version and nothing a caller could
 	// overwrite: no field, no reader, no container, no state.
 	lifecycle.OpMigrated: never,
+	// Incidents: a retry asked for, or an effect given up, changes no
+	// field, no state and no content.
+	lifecycle.OpIncidentRetried: never,
+	lifecycle.OpHookSkipped:     never,
 	// A mirror write (Items mirrored from a workflow) replaces the record
 	// and sets the state: content, whoever could have read it first.
 	lifecycle.OpMirrored: always,

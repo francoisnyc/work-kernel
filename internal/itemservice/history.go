@@ -270,6 +270,8 @@ type eventPayload struct {
 	ToVersion   int `json:"to_version"`
 	// mirrored, and a create by MirrorItem: the source's order number.
 	SourceSeq int64 `json:"source_seq"`
+	// incident_retried and hook_skipped: the incident.
+	Incident *uuid.UUID `json:"incident"`
 }
 
 // withPayload fills the event from its stored payload and values.
@@ -297,6 +299,7 @@ func (e Event) withPayload(ctx context.Context, payload, values, deltas []byte, 
 	}
 	e.Hook, e.Reason, e.Reaction = pl.Hook, pl.Reason, pl.Reaction
 	e.Timer, e.Run = pl.Timer, pl.Run
+	e.Incident = pl.Incident
 	e.SourceSeq = pl.SourceSeq
 	for _, h := range []string{pl.HoldID, pl.CanceledHoldID} {
 		if id, err := uuid.Parse(h); err == nil {

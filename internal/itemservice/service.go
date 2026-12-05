@@ -468,6 +468,11 @@ func (k *Service) Get(ctx context.Context, p item.Principal, id uuid.UUID) (item
 	if err != nil {
 		return item.Item{}, err
 	}
+	// Its incidents not yet closed (incidents); Project drops them for a
+	// customer.
+	if it.Incidents, err = incidentsOf(ctx, k.pool, id); err != nil {
+		return item.Item{}, err
+	}
 	// The scope was found readable; Project is still the one door out.
 	it, ok := policy.Project(reader, []uuid.UUID{*it.ScopeID}, it, ty)
 	if !ok {
@@ -727,6 +732,9 @@ func (k *Service) StateEntry(ctx context.Context, id uuid.UUID) (StateEntry, err
 		return StateEntry{}, err
 	}
 	if se.PendingActions, err = k.pendingActions(ctx, k.pool, id, ty); err != nil {
+		return StateEntry{}, err
+	}
+	if se.PendingRetries, err = pendingRetries(ctx, k.pool, id); err != nil {
 		return StateEntry{}, err
 	}
 	// The hold whose allowed resolution entered the state, if any: an

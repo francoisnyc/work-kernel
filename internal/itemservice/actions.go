@@ -73,6 +73,12 @@ func (in *Internal) HookFailed(ctx context.Context, req HookFailedRequest) (Writ
 	if req.Principal, err = k.inItemsNamespace(ctx, req.Principal, req.ItemID); err != nil {
 		return WriteResult{}, err
 	}
+	// A retry's record has a key of its own (incidents), checked before
+	// the key is claimed.
+	if want := lifecycle.RetryFailedKey(req.ItemID.String(), kc.causeSeq, kc.hookID, req.RetrySeq); req.RetrySeq != 0 &&
+		req.IdempotencyKey != want {
+		return WriteResult{}, fmt.Errorf("%w: a retry's hook_failed is keyed %s", ErrInvalid, want)
+	}
 	hash, err := requestHashes("hook_failed", req)
 	if err != nil {
 		return WriteResult{}, err
@@ -109,6 +115,11 @@ func (in *Internal) HookFailed(ctx context.Context, req HookFailedRequest) (Writ
 		if err := checkRun(ty, h, req.Timer, req.Run); err != nil {
 			return WriteResult{}, err
 		}
+		if req.RetrySeq != 0 {
+			if err := checkRetryRecord(ctx, tx, h, req.ItemID, kc.causeSeq, req.RetrySeq); err != nil {
+				return WriteResult{}, err
+			}
+		}
 		if h.Kind == typedef.HookEnrich {
 			if err := enrichGaveUp(ctx, tx, ty, h, req.ItemID, it.State, kc); err != nil {
 				return WriteResult{}, err
@@ -132,7 +143,18 @@ func (in *Internal) HookFailed(ctx context.Context, req HookFailedRequest) (Writ
 			req.ItemID, itemSeq, bump.n); err != nil {
 			return WriteResult{}, fmt.Errorf("update item: %w", err)
 		}
-		return appendEvent(ctx, tx, ty, req.ItemID, itemSeq, recorded, req.Attribution, bump, payload, nil)
+		res, err := appendEvent(ctx, tx, ty, req.ItemID, itemSeq, recorded, req.Attribution, bump, payload, nil)
+		if err != nil {
+			return WriteResult{}, err
+		}
+		// The incident opens with the record, in this transaction; a
+		// retry's record opens it again (incidents).
+		if req.Timer == "" {
+			if err := openIncident(ctx, tx, h, req.ItemID, kc.causeSeq, itemSeq, req.RetrySeq, req.Reason); err != nil {
+				return WriteResult{}, err
+			}
+		}
+		return res, nil
 	})
 }
 
