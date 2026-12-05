@@ -133,10 +133,12 @@ func (in *Internal) HookFailed(ctx context.Context, req HookFailedRequest) (Writ
 }
 
 // enrichGaveUp admits an enrich hook's hook_failed (ticket triage): the
-// record settles what the hook owed for the entry the Item is in, so it
-// must name that entry and no other. The event named must have entered the
-// hook's state (lifecycle.BoundTo), the Item must still be in that state,
-// and no later event may have entered it again. Anything else would be
+// record settles what the hook owed for one cause in the entry the Item is
+// in, so it must name that cause and no other. The cause is the event that
+// entered the hook's state (lifecycle.BoundTo) or, since "an enrich hook
+// follows its input", an update that changed one of its inputs; either way
+// it must be the hook's latest cause in the current entry (latestCause),
+// and the Item must still be in the hook's state. Anything else would be
 // false history and is refused as a cause not confirmed; nothing is
 // written. It runs under the Item's lock, so the entry cannot change
 // before the record is written.
@@ -148,20 +150,26 @@ func enrichGaveUp(ctx context.Context, tx pgx.Tx, ty *typedef.Type, h typedef.Ho
 	refuse := func(why string) error {
 		return fmt.Errorf("%w: %s gave up for event %d, %s", ErrCauseNotConfirmed, h.ID, kc.causeSeq, why)
 	}
-	if !lifecycle.BoundTo(ty, h, kc.cause) {
+	entry := lifecycle.BoundTo(ty, h, kc.cause)
+	if !entry && kc.cause.Op != "update" {
 		return refuse("which did not enter " + h.State)
 	}
 	if state != h.State {
 		return refuse("and the Item has left " + h.State)
 	}
-	var entered int64
-	if err := tx.QueryRow(ctx,
-		`select item_seq from item_events where item_id = $1 and `+lifecycle.EntrySQL("item_events")+
-			` order by item_seq desc limit 1`, id).Scan(&entered); err != nil {
-		return fmt.Errorf("read the entering event: %w", err)
+	entered, err := latestEntry(ctx, tx, id)
+	if err != nil {
+		return err
 	}
-	if entered != kc.causeSeq {
+	if entry && entered != kc.causeSeq {
 		return refuse(fmt.Sprintf("but the Item entered %s again at event %d", h.State, entered))
+	}
+	want, err := latestCause(ctx, tx, ty, h, id, entered)
+	if err != nil {
+		return err
+	}
+	if kc.causeSeq != want {
+		return refuse(fmt.Sprintf("but its latest cause is event %d", want))
 	}
 	return nil
 }

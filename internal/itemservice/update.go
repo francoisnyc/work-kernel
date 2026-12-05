@@ -179,6 +179,11 @@ func (k *Service) update(ctx context.Context, req UpdateRequest, kc *kernelCause
 		if err := checkHookWrite(ty, kc, req.Fields); err != nil {
 			return WriteResult{}, err
 		}
+		// An enrich hook writes only for its latest cause ("an enrich hook
+		// follows its input").
+		if err := confirmEnrichCause(ctx, tx, ty, kc, req.ItemID, it.State); err != nil {
+			return WriteResult{}, err
+		}
 		// Not writable, then frozen: before an open hold is asked.
 		var writer *policy.Who
 		if kc == nil {

@@ -718,6 +718,9 @@ func (k *Service) StateEntry(ctx context.Context, id uuid.UUID) (StateEntry, err
 	if se.PendingEnrich, err = k.owedEnrich(ctx, k.pool, id, ty, se.State, se.EnteredSeq, se.HooksRun); err != nil {
 		return StateEntry{}, err
 	}
+	if se.EnrichReruns, err = k.owedReruns(ctx, k.pool, id, ty, se.State, se.EnteredSeq); err != nil {
+		return StateEntry{}, err
+	}
 	if se.PendingActions, err = k.pendingActions(ctx, k.pool, id, ty); err != nil {
 		return StateEntry{}, err
 	}
