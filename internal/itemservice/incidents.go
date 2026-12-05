@@ -381,3 +381,68 @@ func hasIncident(ctx context.Context, q rowsQuerier, id uuid.UUID, hook string, 
 	}
 	return ok, nil
 }
+
+// The ops list of open incidents (docs/design.md, "Ops list of open
+// incidents, as built"): a filter on Search and Count, an order, and the
+// rows' incidents.
+
+// incidentCond keeps the Items (alias m) with an incident not yet closed,
+// of the hook when one is named: a semi-join on the partial index
+// item_incidents_open. A customer is never told of an incident, so asking
+// is refused whatever it would find.
+func incidentCond(p item.Principal, f IncidentFilter, args map[string]any) (string, error) {
+	if policy.CustomerOf(p) != "" {
+		return "", &InvalidError{Path: "filter.incident", Reason: "a customer is not shown incidents"}
+	}
+	cond := `m.id in (select n.item_id from item_incidents n where n.status in ('open', 'retrying')`
+	if f.Hook != "" {
+		args["f_inc_hook"] = f.Hook
+		cond += ` and n.hook = @f_inc_hook`
+	}
+	return cond + `)`, nil
+}
+
+// incidentOpenedSQL is the sort value of order_by incident_opened: when the
+// Item's oldest incident not yet closed opened (its row is written with the
+// hook_failed that opened it).
+const incidentOpenedSQL = `(select min(n.created_at) from item_incidents n
+	where n.item_id = m.id and n.status in ('open', 'retrying'))`
+
+// fillIncidents sets each hit's incidents not yet closed, as Get reads
+// them (incidentsOf), in one statement for the page.
+func fillIncidents(ctx context.Context, q rowsQuerier, hits []hit) error {
+	if len(hits) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(hits))
+	for i, h := range hits {
+		ids[i] = h.it.ID
+	}
+	rows, err := q.Query(ctx,
+		`select n.item_id, n.id, n.hook, n.cause_seq, n.status, n.reason, n.opened_seq, e.created_at
+		 from item_incidents n join item_events e on e.item_id = n.item_id and e.item_seq = n.opened_seq
+		 where n.item_id = any($1) and n.status in ('open', 'retrying')
+		 order by n.item_id, n.opened_seq`, ids)
+	if err != nil {
+		return fmt.Errorf("read incidents: %w", err)
+	}
+	type row struct {
+		item uuid.UUID
+		n    item.Incident
+	}
+	got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
+		var x row
+		return x, r.Scan(&x.item, &x.n.ID, &x.n.Hook, &x.n.CauseSeq, &x.n.Status, &x.n.Reason, &x.n.OpenedSeq, &x.n.OpenedAt)
+	})
+	if err != nil {
+		return fmt.Errorf("read incidents: %w", err)
+	}
+	byItem := map[uuid.UUID][]item.Incident{}
+	for _, x := range got {
+		byItem[x.item] = append(byItem[x.item], x.n)
+	}
+	for i := range hits {
+		hits[i].it.Incidents = byItem[hits[i].it.ID] // nil when none, as Get reads it
+	}
+	return nil
+}

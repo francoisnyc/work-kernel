@@ -162,6 +162,14 @@ func (k *Service) resolveOrder(ctx context.Context, p item.Principal, f Filter, 
 		}
 		return &sqlOrder{desc: o.Desc, expr: "m.state_entered_at", cast: "::timestamptz", instant: true}, nil
 	}
+	// incident_opened is no field either: when the Item's oldest incident
+	// not yet closed opened, and only the ops list has it.
+	if o.Field == OrderIncidentOpened {
+		if f.Incident == nil {
+			return nil, bad("incident_opened orders the open incidents: give filter.incident with it")
+		}
+		return &sqlOrder{desc: o.Desc, expr: incidentOpenedSQL, cast: "::timestamptz", instant: true}, nil
+	}
 	all, err := k.typesFor(ctx, p)
 	if err != nil {
 		return nil, err

@@ -93,6 +93,9 @@ func (k *Service) listQuery(ctx context.Context, req ListRequest) (itemQuery, er
 	if req.Filter.In != nil {
 		return itemQuery{}, &InvalidError{Path: "filter.in", Reason: "a listing has its container: use it, or SearchItems with filter.in"}
 	}
+	if req.Filter.Incident != nil {
+		return itemQuery{}, &InvalidError{Path: "filter.incident", Reason: "the open incidents are a search: use SearchItems or CountItems"}
+	}
 	filter, err := k.resolveFilter(ctx, req.Principal, req.Filter)
 	if err != nil {
 		return itemQuery{}, err
