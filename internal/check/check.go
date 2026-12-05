@@ -76,6 +76,12 @@ const (
 	// Fields only holders of a role may write are the Type's intent, not
 	// a finding.
 	CodeColleagueEditsDraft Code = "COLLEAGUE_EDITS_DRAFT"
+
+	// Private asks, gap 5: a move's allowed names someone the Type's
+	// readers leaves out (role:, field:, creator or a named user); they
+	// are answered NOT_FOUND, so it is never theirs unless another readers
+	// entry admits them. No witness: a fact of the Type.
+	CodeMoverCannotRead Code = "MOVER_CANNOT_READ"
 )
 
 // Kinds of witness step.
