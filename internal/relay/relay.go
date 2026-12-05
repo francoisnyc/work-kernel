@@ -180,6 +180,7 @@ type pendingEvent struct {
 	Hop           int
 	TypeID        string
 	TypeVersion   int
+	Actor         string
 }
 
 // deliverItem sends one Item's undelivered events, lowest item_seq first,
@@ -187,7 +188,7 @@ type pendingEvent struct {
 func (r *Relay) deliverItem(ctx context.Context, id uuid.UUID) error {
 	rows, err := r.pool.Query(ctx,
 		`select o.item_seq, e.op, e.payload, e.created_at,
-		        coalesce(e.correlation_id, ''), e.hop, i.type_id, i.type_version
+		        coalesce(e.correlation_id, ''), e.hop, i.type_id, i.type_version, e.actor
 		 from outbox o
 		 join item_events e on e.item_id = o.item_id and e.item_seq = o.item_seq
 		 join items i on i.id = o.item_id
@@ -303,9 +304,12 @@ func (r *Relay) delivery(ctx context.Context, id uuid.UUID, ev pendingEvent) (d 
 	// The Type decides, in one place, whether this event needs a running
 	// workflow: it enters a state with behavior, opens a hold, or is a
 	// migrate (lifecycle.StartsWorkflow).
+	inputs := lifecycle.EnrichInputs(ty, lifecycle.InputChange{Op: ev.Op, Actor: ev.Actor,
+		FieldIDs: slices.Concat(shape.FieldIDs, shape.ClearedFieldIDs)})
 	start := lifecycle.StartsWorkflow(ty, lifecycle.Event{Op: ev.Op, Entered: entered, From: shape.From,
-		ClosesHold: holdID != "" && ev.Op != lifecycle.OpTransitionRequested,
-		Allowed:    ev.Op == "transition" && holdID != "" && !canceled})
+		ClosesHold:   holdID != "" && ev.Op != lifecycle.OpTransitionRequested,
+		Allowed:      ev.Op == "transition" && holdID != "" && !canceled,
+		EnrichInputs: inputs})
 	return Delivery{
 		ItemID:   id.String(),
 		UpdateID: fmt.Sprintf("%s:%d", id, ev.Seq),
@@ -313,6 +317,7 @@ func (r *Relay) delivery(ctx context.Context, id uuid.UUID, ev pendingEvent) (d 
 			Seq: ev.Seq, Op: ev.Op, From: shape.From, To: entered, At: ev.At,
 			RequestedTo: shape.RequestedTo, HoldID: holdID, Canceled: canceled, Reaction: reaction,
 			FieldIDs:      atFields,
+			EnrichInputs:  inputs,
 			CorrelationID: ev.CorrelationID, Hop: ev.Hop,
 		},
 		Start: start,
