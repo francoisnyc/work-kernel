@@ -1118,6 +1118,25 @@ test:
     lets it carry on).
   - **Chat is for doing and describing,** not for overviews: queues,
     boards and the roadmap stay in the tracker and the portal.
+- **Limits per agent (proposed 2026-12-04).** An operating system caps what
+  each process may consume; Ori has nothing to stop a runaway or
+  manipulated agent from filing ten thousand requests or flooding a queue.
+  The clerk counts what an agent does and refuses past a limit:
+  - **What is counted:** writes, new Items, and open requests for a person
+    (approvals, questions), each over a time window.
+  - **Per what:** per agent session, and per agent acting for one user, so a
+    new session doesn't reset the count. Defaults set for the deployment; a
+    Type or a session can tighten them, never loosen them.
+  - **When a limit is reached:** the write is refused with a clear error
+    (`RESOURCE_EXHAUSTED`, saying which limit and when it resets), the
+    refusal is recorded, and the session's user sees it in their Inbox. The
+    agent is never let through on a guess: if the count can't be read, the
+    write is refused.
+  - **Not here:** limits for people, and billing. Limits guard against
+    agents misbehaving, not against cost.
+  - **Why now:** the mirror's first client is an assistant on users'
+    machines, and "ask a person" lets agents create work for people. Both
+    want a ceiling before a framework adapter or the MCP server ships.
 - **A model suggesting moves on Items** (item 9).
 - **Agents building this kernel:** `build_step@1`
   (`docs/plans/build-step-type.md`) and the autonomous loop
