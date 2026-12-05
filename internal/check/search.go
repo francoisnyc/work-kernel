@@ -1066,6 +1066,8 @@ func (c *typeCheck) run() []Finding {
 	}
 	// Ask a person, step 4: a service, apart (services.go).
 	out = append(out, c.serviceDecides()...)
+	// Private asks, gap 5: a mover readers leaves out (readers.go).
+	out = append(out, c.moverCannotRead()...)
 	for _, fk := range sortedFKeys(c.found) {
 		cd := c.found[fk]
 		f := Finding{Type: c.ty.ID, Version: c.ty.Version, Code: fk.code, Path: fk.path,
