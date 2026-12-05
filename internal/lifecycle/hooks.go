@@ -57,6 +57,11 @@ func StartsWorkflow(t *typedef.Type, ev Event) bool {
 	if ev.Op == OpMigrated {
 		return true
 	}
+	// A retry of an action hook that gave up (incidents): the run that
+	// gave up has completed, whatever the state.
+	if ev.Op == OpIncidentRetried {
+		return true
+	}
 	// An update that changed an enrich hook's input ("an enrich hook
 	// follows its input"): the run that ran the hooks for the entry has
 	// usually completed. One in a state whose hooks do not read it

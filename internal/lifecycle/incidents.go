@@ -1,6 +1,10 @@
 package lifecycle
 
-import "github.com/francoisnyc/work-kernel/internal/typedef"
+import (
+	"fmt"
+
+	"github.com/francoisnyc/work-kernel/internal/typedef"
+)
 
 // Incidents for action hooks (docs/design.md, "Next step: incidents"):
 // when an action hook gives up, an incident opens on the Item so that
@@ -25,18 +29,28 @@ const (
 )
 
 // OpensIncident says whether a hook that gave up with this hook_failed
-// reason opens an incident. Stub: Phase B.
+// reason opens an incident: an action hook run by entering a state or by
+// an applied reaction, whose budget ran out (budget_exhausted) or that
+// failed for good (action_failed). Not a key conflict (the duplicate exists;
+// running again cannot help), nobody to tell (by design), a cause not
+// confirmed (forged), an acting timer's run (Later), an enrich hook (it
+// follows its input) or a check (it fails closed).
 func OpensIncident(h typedef.Hook, reason string) bool {
-	return false
+	if h.Kind != typedef.HookAction || (h.On != typedef.OnEnter && h.On != typedef.OnReaction) {
+		return false
+	}
+	return reason == "budget_exhausted" || reason == "action_failed"
 }
 
-// ValidSkipReason says whether code is one a skip takes. Stub: Phase B.
+// ValidSkipReason says whether code is one a skip takes.
 func ValidSkipReason(code string) bool {
-	return false
+	return code == SkipDoneByHand || code == SkipNotNeeded
 }
 
 // RetryFailedKey is the key of the hook_failed a retry records when it
-// gives up too. Stub: Phase B.
+// gives up too: one per retry. The first run's record took
+// hook_failed:<item>:<cause>:<hook>, and the hook's own key stays free for
+// its write-back.
 func RetryFailedKey(item string, cause int64, hook string, retry int64) string {
-	return ""
+	return fmt.Sprintf("hook_failed:%s:%d:%s:r%d", item, cause, hook, retry)
 }
