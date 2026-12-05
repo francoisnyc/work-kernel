@@ -871,6 +871,16 @@ builder and developer tools (except what track 2 needs), the security
 operations domain, cards in chat, context packs, hosting. Provenance (theme
 2) goes ahead only as far as track 1 needs it.
 
+### Redact a field, keep the events (proposed 2026-12-05)
+
+Someone writes what should never have been written into a field; the
+value must go from the Item and its history, and the record of who did
+what must stay, including who redacted it and why. `RedactField` is a
+write like any other, its own event is the trace and cannot be redacted,
+the Type names who may redact (people only), and a blank never decides.
+Plan: `docs/plans/redact-a-field.md`. Erasure of one person across Items
+(per-subject keys) stays later.
+
 ### Later: a local Ori per user, a central Ori (noted 2026-11-29)
 
 Prompted by the owner's assistant, which runs as the user on the user's
