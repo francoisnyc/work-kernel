@@ -1,5 +1,6 @@
 // One Item, whatever its Type: fields (a form built from GetType), state
-// and the moves its Type declares, links both ways, rollups, the Items it
+// and the moves its Type declares, a banner for each incident (an action
+// hook that gave up, with Retry and, for ops, Skip), links both ways, rollups, the Items it
 // contains, and its history. Every section reloads after an action, on
 // Refresh, and when a change that concerns the page is heard (useChanges:
 // a change to this Item, an Item it contains, a linked Item or its
@@ -16,10 +17,12 @@ import { useRereads } from "../app/useRereads";
 import { useLoad } from "../app/useLoad";
 import { ItemEventKind, ItemSchema, LinkDirection, type Item, type ItemEvent, type ItemRef, type Type } from "../gen/kernel/v1/kernel_pb";
 import { isCustomer } from "../model/customers";
+import { offersSkip } from "../model/incidents";
 import { linkWrite } from "../model/links";
 import { emptySearch } from "../model/search";
 import { incomingLinkTypes, itemId, shortId } from "../model/typeinfo";
 import { formKey, onlySetOps } from "../model/values";
+import { IncidentBanner } from "../ui/IncidentBanner";
 import { ItemForm } from "../ui/ItemForm";
 import { ItemList, categoryName } from "../ui/ItemList";
 import { LinksPanel } from "../ui/LinksPanel";
@@ -177,6 +180,35 @@ export function ItemPage({ id }: { id: string }): ReactElement {
         </button>
         {updatedAt && <span className="hint"> updated {clock(updatedAt)}</span>}
       </p>
+
+      {/* Action hooks that gave up (incidents): never a customer's to see. */}
+      {!customer &&
+        item.incidents.map((incident) => (
+          <IncidentBanner
+            key={incident.name}
+            incident={incident}
+            canSkip={offersSkip(session.user.roles)}
+            // No etag: the incident's own status guards the move, and an
+            // unrelated edit must not refuse it. The page reads itself
+            // after the answer, a refusal included.
+            onRetry={async () => {
+              try {
+                const res = await session.api.retryIncident({ name: incident.name, requestId: crypto.randomUUID() });
+                session.wrote(res.commitSeq);
+              } finally {
+                wrote();
+              }
+            }}
+            onSkip={async (reason) => {
+              try {
+                const res = await session.api.skipIncident({ name: incident.name, requestId: crypto.randomUUID(), reason });
+                session.wrote(res.commitSeq);
+              } finally {
+                wrote();
+              }
+            }}
+          />
+        ))}
 
       <section aria-labelledby="h-moves">
         <h2 id="h-moves">Transitions</h2>
