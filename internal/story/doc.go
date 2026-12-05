@@ -152,6 +152,8 @@
 //	link_removed         who unlinked LINK from ITEM
 //	hook_ran             who ran[ (TIMER[ run N])]
 //	hook_failed          who failed[ (TIMER[ run N])]: REASON
+//	incident_retried     who retried HOOK
+//	hook_skipped         who skipped HOOK: REASON
 //	reaction_applied     who applied to ITEM
 //	reaction_failed      who failed on ITEM: REASON
 //	reaction_skipped     who skipped: REASON              (with show_skipped only)

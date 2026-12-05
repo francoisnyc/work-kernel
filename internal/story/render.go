@@ -70,6 +70,10 @@ func (r Renderer) Event(ty *typedef.Type, ev itemservice.Event, own []string) Li
 		text = who + " ran" + timerRun(ev.Timer, ev.Run)
 	case lifecycle.OpHookFailed:
 		text = fmt.Sprintf("%s failed%s: %s", who, timerRun(ev.Timer, ev.Run), ev.Reason)
+	case lifecycle.OpIncidentRetried:
+		text = who + " retried " + ev.Hook
+	case lifecycle.OpHookSkipped:
+		text = fmt.Sprintf("%s skipped %s: %s", who, ev.Hook, ev.Reason)
 	case lifecycle.OpReactionApplied:
 		text = who + " applied to " + r.ref(ev.ReactionTarget)
 	case lifecycle.OpReactionFailed:
