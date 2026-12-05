@@ -220,6 +220,11 @@ type Snapshot struct {
 	// their state: LoadItem reports those not yet completed, and entering a
 	// state adds its actions. Leaving the state never drops one.
 	PendingActions []PendingAction
+	// PendingRetries are retries of an action hook that gave up
+	// (incidents), not yet started: LoadItem reports those asked for and
+	// not yet ended, and an incident_retried event adds one. Nothing
+	// drops one.
+	PendingRetries []PendingRetry `json:",omitempty"`
 
 	// Link reactions, reduced like Checks. HeldReactions maps "from->to" to
 	// the held reaction deciding that transition; Undos maps a held
@@ -453,6 +458,17 @@ type PendingAction struct {
 	Hop           int // of that event
 }
 
+// PendingRetry is one retry of an action hook that gave up (incidents):
+// the hook runs again for its cause, under its own key, caused by the
+// incident_retried event.
+type PendingRetry struct {
+	HookID        string
+	CauseSeq      int64 // the event the action is bound to
+	RetrySeq      int64 // the incident_retried event
+	CorrelationID string
+	Hop           int // of the incident_retried event
+}
+
 // HookSpec is one enrich hook, reduced to what the workflow needs.
 type HookSpec struct {
 	ID          string
@@ -502,6 +518,9 @@ type HookInput struct {
 	// own write and its fallback share it), hold:<hold> for a check (its
 	// resolution and the error resolution share it). Either way, one write.
 	IdempotencyKey string
+	// RetrySeq is the incident_retried event a retry of an action hook
+	// answers (incidents); 0 for its first run.
+	RetrySeq int64 `json:",omitempty"`
 }
 
 // HookFailedInput records that an action hook gave up.
@@ -552,6 +571,10 @@ type Event struct {
 	// current state's hooks that read them again ("an enrich hook follows
 	// its input").
 	EnrichInputs []string
+	// Hook and CauseSeq: an incident_retried event's action hook and the
+	// event that hook is bound to (incidents); empty and 0 otherwise.
+	Hook     string `json:",omitempty"`
+	CauseSeq int64  `json:",omitempty"`
 	// Canceled: the event closes HoldID by canceling it (an escape,
 	// canceled_hold_id), never by allowing it (consolidation, item 5).
 	Canceled bool
