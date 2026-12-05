@@ -57,6 +57,13 @@ func StartsWorkflow(t *typedef.Type, ev Event) bool {
 	if ev.Op == OpMigrated {
 		return true
 	}
+	// An update that changed an enrich hook's input ("an enrich hook
+	// follows its input"): the run that ran the hooks for the entry has
+	// usually completed. One in a state whose hooks do not read it
+	// completes at once.
+	if len(ev.EnrichInputs) > 0 {
+		return true
+	}
 	// A hold closed any other way than allowed (denied, failed, canceled
 	// by an escape) on a Type whose held reaction holds a move from this
 	// state: the reaction may have committed, and its undo must run even
