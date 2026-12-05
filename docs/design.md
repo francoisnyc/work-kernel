@@ -593,6 +593,13 @@ client → item service (Go, stateless)
     removed later (`Inherit` on an Item without children). The record stays, no
     target is below it any more, and every write in that session then needs
     approval. Conservative, never silently looser.
+  - **A Type's readers count too.** Every Item an agent reads whose Type
+    version declares `readers` is recorded for its session
+    (`agent_session_private_reads`), once it holds a write by another actor
+    or session; one the session only wrote itself taught it nothing. A later
+    write with content that lands at any other Item needs approval, as for a
+    scope; the private Item itself is free. Approval is `ApproveWiden` of the
+    target, as before. See "The agent write rule knows readers, as built".
 
 ## Search
 
@@ -8103,7 +8110,8 @@ not checked)".
    decision.
 3. The agent write rule knows scopes, not readers: an agent that read a
    private ask may write its content to an open Item with no approval
-   asked.
+   asked. (Closed 2026-12-04: see "The agent write rule knows readers, as
+   built".)
 4. A person's replay of an earlier write still gets the stored answer
    after they lost access (already Later for step 2).
 5. `pli check` does not warn when a move's `allowed` names someone
@@ -8294,6 +8302,70 @@ proto, schema or dependency change.
 
 **Later** (journal): `ListChanges` for customers, once cursors are sealed;
 a real push (a Watch RPC or server-sent events) in place of polling.
+
+## The agent write rule knows readers, as built (2026-12-04)
+
+Gap 3 of private asks. An agent that read a private ask in an open Space
+recorded nothing (only narrowing scopes were recorded), and could write
+the answer into any open Item with no approval asked. In a narrowed Space
+the Space was recorded, so a write anywhere in it passed, for everyone
+there to read, though the ask's readers were fewer. The owner's answers
+(through the coordinator): option A of four, the new table, no new kind of
+approval, no API change.
+
+**The rule.**
+
+- **What a read records.** Every Item an agent reads whose Type version
+  declares `readers`, on every read path (Get, ListEvents, List, Search,
+  Count, ListChanges), next to the narrowing scopes, in the same
+  statement. Count records as it records a scope.
+- **Only what it learned.** A private Item is recorded only when it holds
+  an event by another actor or session (an answer, a decision, a timer's
+  expiry, a person's edit). An Item that holds only this session's own
+  writes taught it nothing: the API reads every write's answer back, and
+  without this an agent's own ask would count as read the moment it made
+  it, so its next write anywhere would need approval (the probe at Phase
+  B: six existing asker tests).
+- **What a write must meet.** A write with content (the same writes as
+  for scopes) that lands at any Item other than a recorded private Item
+  needs approval, `ErrNeedsApproval` naming the Item it lands at, with
+  its audience. A write to the private Item itself lands where only its
+  readers read it: free. A plain transition puts no content anywhere:
+  free. A link is judged at both ends. A follow-up ask (a create in an
+  open scope) needs approval: it could carry the answer to someone else.
+- **Readers-widening changes.** `checkAgentWiden` counts a private read
+  as a read.
+- **Approval** is `ApproveWiden` of the target, unchanged: approving an
+  Item approves its audience, whatever the session read. An earlier
+  approval of that target, given on scope grounds, also covers what it
+  read privately.
+
+**Schema.** Migration 00016: `agent_session_private_reads(session
+references agent_sessions on delete cascade, item_id uuid, primary key
+(session, item_id))`. No foreign key on `item_id`, as for
+`agent_session_reads.scope_id`. A session's reads go with the session.
+
+**Cost.** A read: none for a person; for an agent, the existing insert
+becomes one statement with two inserts (a data-modifying CTE) and an
+`exists` on `item_events` per private Item, no extra round trip. The
+Type is already loaded per hit. A write: the existing query of
+`checkAgentWrite` adds a count on the new table (by primary key), still
+one round trip, for agents only.
+
+**Not done** (`docs/journal.md`, Later): a `private_read` reason in
+`NEEDS_APPROVAL`'s details; judging a create of a private Type by its own
+readers (a follow-up ask could then go to the same people freely);
+comparing audiences exactly (the read Item's readers now against the
+target's audience), should A prove too strict.
+
+No API, proto, lifecycle or dependency change. **Tests:**
+`internal/itemservice/agent_private_reads_test.go` (10, one with a
+subtest per read path), `agent_private_readback_test.go` (1),
+`internal/api/agent_private_reads_test.go` (1). Existing tests changed
+with the owner's OK (the coordinator's commit): in
+`TestPrivateAsk_ARoleTakenAwayHidesItAndARoleGivenShowsIt`, ana, not her
+agent, creates the second approval (the agent had read a decision, so
+that create now needs approval).
 
 ## Out of scope for the spike
 

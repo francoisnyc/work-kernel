@@ -12,6 +12,7 @@ import (
 
 	"github.com/francoisnyc/work-kernel/internal/item"
 	"github.com/francoisnyc/work-kernel/internal/policy"
+	"github.com/francoisnyc/work-kernel/internal/typedef"
 )
 
 // ErrNeedsApproval means an agent's write would put content into a scope
@@ -113,9 +114,15 @@ func checkSession(ctx context.Context, q policy.Querier, p item.Principal) error
 	return err
 }
 
-// recordReads notes the narrowing scopes an agent read. Open scopes (a nil
-// pointer) restrict nothing and are not recorded.
-func recordReads(ctx context.Context, q execer, p item.Principal, scopes []*uuid.UUID) error {
+// recordReads notes what an agent read, for the write rule: the narrowing
+// scopes (open ones, a nil pointer, restrict nothing and are not recorded),
+// and the Items whose Type declares readers (private). A private Item is
+// recorded only when it holds a write by another actor or session (an
+// answer, a decision, a timer's expiry, a person's edit): an Item that
+// holds only what this session wrote taught it nothing, as when the API
+// reads an ask back right after the agent created it. One statement for
+// both, so a read pays no extra round trip.
+func recordReads(ctx context.Context, q execer, p item.Principal, scopes []*uuid.UUID, private []uuid.UUID) error {
 	if !item.IsKind(p.Actor, item.KindAgent) {
 		return nil
 	}
@@ -125,14 +132,31 @@ func recordReads(ctx context.Context, q execer, p item.Principal, scopes []*uuid
 			ids = append(ids, *s)
 		}
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 && len(private) == 0 {
 		return nil
 	}
+	// A data-modifying CTE: both inserts run in the one statement.
 	_, err := q.Exec(ctx,
-		`insert into agent_session_reads (session, scope_id) select $1, unnest($2::uuid[])
-		 on conflict do nothing`, p.AgentSession, ids)
+		`with scopes as (
+		     insert into agent_session_reads (session, scope_id) select $1, unnest($2::uuid[])
+		     on conflict do nothing
+		 )
+		 insert into agent_session_private_reads (session, item_id)
+		 select $1, id from unnest($3::uuid[]) id
+		 where exists (select 1 from item_events e
+		               where e.item_id = id and e.agent_session is distinct from $1)
+		 on conflict do nothing`, p.AgentSession, ids, private)
 	if err != nil {
 		return fmt.Errorf("record agent read: %w", err)
+	}
+	return nil
+}
+
+// privateRead is the Item, as a read to record, when its Type declares
+// readers; nothing otherwise.
+func privateRead(it item.Item, ty *typedef.Type) []uuid.UUID {
+	if ty.Private() {
+		return []uuid.UUID{it.ID}
 	}
 	return nil
 }
@@ -145,16 +169,20 @@ type execer interface {
 
 // checkAgentWrite applies the agent write rule to a write that lands in the
 // target scope: it must be at or below every narrowing scope the session
-// read, unless the session's user approved that target.
+// read, and at the only private Item it read if it read any, unless the
+// session's user approved that target.
 //
 // at is the Item the write lands at, as the caller named it: the Item
 // written, the container created in, the destination of a move; nil for the
-// top level. A refusal names it, and approving it approves target.
+// top level. A refusal names it, and approving it approves target. A write
+// to a private Item the session read lands where only that Item's readers
+// read it; any other target would show what it read to others.
 func checkAgentWrite(ctx context.Context, tx pgx.Tx, p item.Principal, target uuid.UUID, at *uuid.UUID) error {
 	if !item.IsKind(p.Actor, item.KindAgent) {
 		return nil
 	}
-	// The read scopes that are not the target or one of its ancestors.
+	// The read scopes that are not the target or one of its ancestors, and
+	// the private Items read that are not the Item written.
 	var outside int
 	err := tx.QueryRow(ctx,
 		`with recursive up (id, parent_id) as (
@@ -162,9 +190,11 @@ func checkAgentWrite(ctx context.Context, tx pgx.Tx, p item.Principal, target uu
 		     union all
 		     select s.id, s.parent_id from scopes s join up on s.id = up.parent_id
 		 )
-		 select count(*) from agent_session_reads r
-		 where r.session = $1 and r.scope_id not in (select id from up)`,
-		p.AgentSession, target).Scan(&outside)
+		 select (select count(*) from agent_session_reads r
+		         where r.session = $1 and r.scope_id not in (select id from up))
+		      + (select count(*) from agent_session_private_reads r
+		         where r.session = $1 and r.item_id is distinct from $3)`,
+		p.AgentSession, target, at).Scan(&outside)
 	if err != nil {
 		return fmt.Errorf("check agent write: %w", err)
 	}
@@ -175,14 +205,15 @@ func checkAgentWrite(ctx context.Context, tx pgx.Tx, p item.Principal, target uu
 }
 
 // checkAgentWiden applies the rule to a policy change that widens readers:
-// what it exposes may be what the session read, so any recorded read makes
-// it need approval.
+// what it exposes may be what the session read, so any recorded read (a
+// narrowing scope or a private Item) makes it need approval.
 func checkAgentWiden(ctx context.Context, tx pgx.Tx, p item.Principal, target uuid.UUID, at *uuid.UUID) error {
 	if !item.IsKind(p.Actor, item.KindAgent) {
 		return nil
 	}
 	var read bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from agent_session_reads where session = $1)`,
+	err := tx.QueryRow(ctx, `select exists (select 1 from agent_session_reads where session = $1)
+		     or exists (select 1 from agent_session_private_reads where session = $1)`,
 		p.AgentSession).Scan(&read)
 	if err != nil {
 		return fmt.Errorf("check agent widening: %w", err)

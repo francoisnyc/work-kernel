@@ -150,7 +150,7 @@ func (k *Service) ListEvents(ctx context.Context, req ListEventsRequest) (ListEv
 	if !ok {
 		return ListEventsResult{}, ErrNotFound
 	}
-	if err := recordReads(ctx, k.pool, reader, read); err != nil {
+	if err := recordReads(ctx, k.pool, reader, read, privateRead(it, ty)); err != nil {
 		return ListEventsResult{}, err
 	}
 

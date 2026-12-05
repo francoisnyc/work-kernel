@@ -607,7 +607,7 @@ func TestPrivateAsk_ARoleTakenAwayHidesItAndARoleGivenShowsIt(t *testing.T) {
 		}
 	}
 	// bob, who lost the role, cannot decide what he cannot read.
-	other := w.mustCreate(t, w.botForAna, "action_approval", 4, paApproval())
+	other := w.mustCreate(t, w.ana, "action_approval", 4, paApproval())
 	if err := w.move(t, w.bob, other, "refused", map[string]any{"f_reason": "no"}); !errors.Is(err, itemservice.ErrNotFound) {
 		t.Errorf("bob, no longer an approver, refuses an approval: err %v, want ErrNotFound", err)
 	}
