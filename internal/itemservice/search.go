@@ -54,6 +54,11 @@ type SearchRequest struct {
 // first, by when the Item entered its state. Only with Filter.WaitingOn.
 const OrderWaitingSince = "waiting_since"
 
+// OrderIncidentOpened is the other order that is no field: by when the
+// Item's oldest incident not yet closed opened. Only with Filter.Incident.
+// STUB (Phase B): declared, not yet accepted.
+const OrderIncidentOpened = "incident_opened"
+
 type OrderBy struct {
 	Field string
 	Desc  bool

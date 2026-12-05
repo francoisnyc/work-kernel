@@ -46,6 +46,18 @@ type Filter struct {
 	// ExternalID keeps the mirrored Items with this external_id (Phase B),
 	// equality only. omitempty: as for WaitingOn.
 	ExternalID string `json:",omitempty"`
+	// Incident keeps the Items with an incident not yet closed (open or
+	// retrying), of its Hook when it names one (the ops list of open
+	// incidents). Search and Count only; a customer asking is an
+	// *InvalidError at filter.incident. Search then fills Item.Incidents.
+	// STUB (Phase B): declared, not yet read.
+	Incident *IncidentFilter `json:",omitempty"`
+}
+
+// IncidentFilter narrows Filter.Incident: Hook, an action hook's ID; empty
+// means any hook.
+type IncidentFilter struct {
+	Hook string `json:",omitempty"`
 }
 
 // FieldFilter is a condition on one field: Eq, or a range of one or two
