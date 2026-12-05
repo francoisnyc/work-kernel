@@ -3585,9 +3585,18 @@ again is their rerun (`TestE2E_HRCheck_OutageIsAnError`).
   | ITEM ID --reason done_by_hand|not_needed`; `item get` prints the
   incidents.
 
+- **The web item page** (PR 2) shows a banner for each incident, in words
+  from the hook's ID ("Create invoice did not finish (budget exhausted)",
+  "… is running again"), with Retry for every staff reader (the kernel
+  decides) and, for those who hold `ops`, Skip with one of the two
+  reasons. Neither sends the etag: the incident's status guards the move.
+  `INCIDENT_NOT_OPEN`, `STALE` and `NOT_ALLOWED` are said in words; the
+  page reads itself after either, and its catch-up (`ListChanges`) updates
+  the banners. A customer is never shown one.
+
 **Not built** (`docs/journal.md`, Later): incidents for an acting timer's
-run; an ops list of open incidents (the Inbox); the web item page shows
-and acts on them (PR 2).
+run; an ops list of open incidents (the Inbox); a browser test of the
+banner on the stack.
 
 **Kernel changes:** migration `00017_item_incidents.sql`;
 `internal/lifecycle/incidents.go`; `internal/policy/incidents.go`;
