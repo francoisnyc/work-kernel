@@ -132,6 +132,14 @@ const versionMigrateReloads = "migrate-reloads"
 // which a run that passed this point before the change keeps on replay.
 const versionEnrichGaveUpRecorded = "enrich-gave-up-recorded"
 
+// versionEnrichFollowsInput is the GetVersion change ID of "an enrich hook
+// follows its input": an update whose EnrichInputs name an input of the
+// current state's enrich hooks queues them to run again. It is asked only
+// there, so a history recorded before the change (where the relay sent no
+// EnrichInputs) never reaches it. Reruns LoadItem reports are not behind
+// it: a LoadItem result recorded before the change has none.
+const versionEnrichFollowsInput = "enrich-follows-input"
+
 // MaxRetryInterval caps the pause between two attempts of an activity. A
 // hook gives up when its next attempt cannot start within its budget, so it
 // may end up to this long before the budget runs out.
@@ -730,6 +738,24 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 				}
 			}
 		}
+		// An update that changed an input of the current state's enrich
+		// hooks runs them again, caused by it ("an enrich hook follows its
+		// input"). One pending rerun per hook: the latest.
+		if ev.To == "" && len(ev.EnrichInputs) > 0 {
+			var hit []HookSpec
+			for _, h := range s.Enrich[s.State] {
+				if lifecycle.ReadsChanged(h.Reads, ev.EnrichInputs) {
+					hit = append(hit, h)
+				}
+			}
+			if len(hit) > 0 && workflow.GetVersion(ctx, versionEnrichFollowsInput, workflow.DefaultVersion, 1) >= 1 {
+				for _, h := range hit {
+					s.PendingReruns = slices.DeleteFunc(s.PendingReruns, func(r PendingRerun) bool { return r.HookID == h.ID })
+					s.PendingReruns = append(s.PendingReruns, PendingRerun{
+						HookID: h.ID, CauseSeq: ev.Seq, CorrelationID: ev.CorrelationID, Hop: ev.Hop})
+				}
+			}
+		}
 		enteredBy := "" // the hold whose allowed resolution this event is
 		switch {
 		case ev.Op == lifecycle.OpTransitionRequested:
@@ -822,7 +848,7 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 			atEpoch++
 			// The new state's enrich hooks. Those of a state already left
 			// and not yet started are dropped: the check is the backstop.
-			s.PendingEnrich = nil
+			s.PendingEnrich, s.PendingReruns = nil, nil
 			for _, h := range s.Enrich[ev.To] {
 				s.PendingEnrich = append(s.PendingEnrich, h.ID)
 			}
@@ -927,13 +953,13 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 		}
 	}
 
-	// startEnrich runs one enrich hook in a coroutine. workflow.Go is the
+	// startEnrich runs one enrich hook in a coroutine, for the cause hin
+	// names: the entry, or a change of its input (a rerun). workflow.Go is the
 	// SDK's deterministic stand-in for a goroutine: the SDK schedules it, so
 	// replay runs it the same way. When the budget runs out (or the hook
 	// fails for good), its fallback is written, if it has one; if it has
 	// none, its giving up is recorded (EnrichGaveUp), which settles it.
-	startEnrich := func(spec HookSpec) {
-		hin := hookInput(spec.ID, s.EnteredSeq, s.CorrelationID, s.Hop+1)
+	startEnrich := func(spec HookSpec, hin HookInput) {
 		running++
 		workflow.Go(ctx, func(gctx workflow.Context) {
 			defer func() { running--; wake++ }()
@@ -1356,7 +1382,7 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 
 	handlersDone := func() bool { return workflow.AllHandlersFinished(ctx) }
 	busy := func() bool {
-		return running > 0 || s.Hold != nil || len(s.PendingEnrich) > 0 || len(s.PendingActions) > 0 ||
+		return running > 0 || s.Hold != nil || len(s.PendingEnrich) > 0 || len(s.PendingReruns) > 0 || len(s.PendingActions) > 0 ||
 			len(s.PendingUndos) > 0 || actingLive > 0 || len(s.PendingReactions) > 0
 	}
 
@@ -1387,7 +1413,18 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 						spec = h
 					}
 				}
-				startEnrich(spec)
+				startEnrich(spec, hookInput(spec.ID, s.EnteredSeq, s.CorrelationID, s.Hop+1))
+			}
+			reruns := s.PendingReruns
+			s.PendingReruns = nil
+			for _, r := range reruns {
+				spec := HookSpec{ID: r.HookID}
+				for _, h := range s.Enrich[s.State] {
+					if h.ID == r.HookID {
+						spec = h
+					}
+				}
+				startEnrich(spec, hookInput(r.HookID, r.CauseSeq, r.CorrelationID, r.Hop+1))
 			}
 			if s.Hold != nil && !checkStarted {
 				startCheck()

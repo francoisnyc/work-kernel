@@ -75,7 +75,7 @@ func (a *Activities) LoadItem(ctx context.Context, itemID string) (Snapshot, err
 			timers[s.ID] = TimerSpec{After: timer.Duration, To: timer.To}
 		}
 		for _, h := range lifecycle.EnrichHooks(ty, s.ID) {
-			enrich[s.ID] = append(enrich[s.ID], HookSpec{ID: h.ID, HasFallback: len(h.Fallback) > 0})
+			enrich[s.ID] = append(enrich[s.ID], HookSpec{ID: h.ID, HasFallback: len(h.Fallback) > 0, Reads: h.Reads})
 		}
 	}
 	checks := map[string]string{}
@@ -121,6 +121,10 @@ func (a *Activities) LoadItem(ctx context.Context, itemID string) (Snapshot, err
 		Enrich: enrich, Checks: checks, HookBudget: a.HookBudget, PendingEnrich: pending,
 		HookAttemptTimeout: a.HookAttemptTimeout, Actions: actions,
 		HeldReactions: held, Undos: undos, UndoOnEntry: onEntry,
+	}
+	for _, r := range se.EnrichReruns {
+		snap.PendingReruns = append(snap.PendingReruns, PendingRerun{
+			HookID: r.Hook, CauseSeq: r.CauseSeq, CorrelationID: r.CorrelationID, Hop: r.Hop})
 	}
 	if se.EnteredHold != uuid.Nil {
 		snap.EnteredHold = se.EnteredHold.String()
