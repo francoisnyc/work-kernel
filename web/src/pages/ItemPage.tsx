@@ -3,13 +3,18 @@
 // contains, and its history. Every section reloads after an action, on
 // Refresh, and when a change that concerns the page is heard (useChanges:
 // a change to this Item, an Item it contains, a linked Item or its
-// container, by someone else or the kernel).
+// container, by someone else or the kernel). A customer, whom ListChanges
+// refuses, hears nothing: their page reads itself again every 20 s while
+// visible, and once more 2 s after their own write (useRereads).
+import { toJsonString } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import { flushSync } from "react-dom";
 import { useSession } from "../app/session";
 import { useChanges } from "../app/useChanges";
+import { useRereads } from "../app/useRereads";
 import { useLoad } from "../app/useLoad";
-import { ItemEventKind, LinkDirection, type Item, type ItemEvent, type ItemRef, type Type } from "../gen/kernel/v1/kernel_pb";
+import { ItemEventKind, ItemSchema, LinkDirection, type Item, type ItemEvent, type ItemRef, type Type } from "../gen/kernel/v1/kernel_pb";
 import { isCustomer } from "../model/customers";
 import { linkWrite } from "../model/links";
 import { emptySearch } from "../model/search";
@@ -30,12 +35,24 @@ export function ItemPage({ id }: { id: string }): ReactElement {
   const [version, setVersion] = useState(0);
   // After the user's own action or Refresh, the form takes the Item as read.
   const adopt = useRef(true);
+  // A read the page made by itself on a timer (a customer's page): it
+  // says "updated" only when something it shows changed.
+  const timed = useRef(false);
   const refresh = () => {
     adopt.current = true;
+    timed.current = false;
     setVersion((v) => v + 1);
   };
   // When the page last caught up by itself: shown next to Refresh.
   const [updatedAt, setUpdatedAt] = useState<Date>();
+  // What the Item, its contained Items and its history looked like at the
+  // last read, to tell whether a timed read found something new.
+  const seen = useRef<Record<string, string>>({});
+  const shown = useCallback((part: string, now: string) => {
+    const before = seen.current[part];
+    seen.current[part] = now;
+    if (timed.current && before !== undefined && before !== now) setUpdatedAt(new Date());
+  }, []);
 
   // The names of the Items whose changes concern the page: this one, its
   // container and the Items it links to (an Item it contains names it as
@@ -43,10 +60,25 @@ export function ItemPage({ id }: { id: string }): ReactElement {
   const watched = useRef(new Set<string>());
   const concerns = useCallback((other: Item) => other.container === name || watched.current.has(other.name), [name]);
   const heard = useCallback(() => {
+    timed.current = false;
     setUpdatedAt(new Date());
     setVersion((v) => v + 1);
   }, []);
-  const { ready } = useChanges(session.api, session.parent, !isCustomer(session.user), concerns, heard);
+  const customer = isCustomer(session.user);
+  const { ready } = useChanges(session.api, session.parent, !customer, concerns, heard);
+  // Called from a timer: rendered at once (flushSync), so each timed read
+  // is its own read and two never merge into one render.
+  const reread = useCallback(() => {
+    timed.current = true;
+    flushSync(() => setVersion((v) => v + 1));
+  }, []);
+  const { afterWrite } = useRereads(customer, reread);
+  // The user's own write: the page reads itself, and a customer's once
+  // more a moment later.
+  const wrote = () => {
+    refresh();
+    afterWrite();
+  };
 
   // Not before the cursor is taken: a change made in between would be lost.
   const { data: item, error } = useLoad(
@@ -68,6 +100,7 @@ export function ItemPage({ id }: { id: string }): ReactElement {
   }, []);
   useEffect(() => {
     if (!item) return;
+    shown("item", toJsonString(ItemSchema, item));
     if (adopt.current || !formItem || formItem.name !== item.name) {
       adopt.current = false;
       setFormItem(item);
@@ -159,7 +192,7 @@ export function ItemPage({ id }: { id: string }): ReactElement {
               session.wrote(res.commitSeq);
               return res;
             } finally {
-              refresh();
+              wrote();
             }
           }}
         />
@@ -200,7 +233,7 @@ export function ItemPage({ id }: { id: string }): ReactElement {
             const etag = onlySetOps(type, fields) ? "" : (formItem ?? item).etag;
             const res = await session.api.updateItem({ name, requestId: crypto.randomUUID(), etag, fields });
             session.wrote(res.commitSeq);
-            refresh();
+            wrote();
           }}
         />
       </section>
@@ -220,14 +253,14 @@ export function ItemPage({ id }: { id: string }): ReactElement {
             const w = linkWrite(item, direction, linkType, otherName, await sourceType(direction, otherName, type));
             const res = await session.api.linkItems({ ...w, requestId: crypto.randomUUID() });
             session.wrote(res.commitSeq);
-            refresh();
+            wrote();
           }}
           onUnlink={async (link) => {
             const other = link.item?.name ?? "";
             const w = linkWrite(item, link.direction, link.linkType, other, await sourceType(link.direction, other, type));
             const res = await session.api.unlinkItems({ ...w, requestId: crypto.randomUUID() });
             session.wrote(res.commitSeq);
-            refresh();
+            wrote();
           }}
         />
         {item.linksTruncated && (
@@ -279,8 +312,8 @@ export function ItemPage({ id }: { id: string }): ReactElement {
         </section>
       )}
 
-      <Children key={`c${version}`} item={item} />
-      <History key={`h${version}`} name={name} />
+      <Children key={`c${version}`} item={item} onShown={(s) => shown("children", s)} />
+      <History key={`h${version}`} name={name} onShown={(s) => shown("history", s)} />
     </>
   );
 }
@@ -291,12 +324,14 @@ function clock(d: Date): string {
 }
 
 // The Items contained in this one (a space's issues, an issue's comments).
-function Children({ item }: { item: Item }): ReactElement {
+// onShown gets what the first page shows, to tell whether it changed.
+function Children({ item, onShown }: { item: Item; onShown: (s: string) => void }): ReactElement {
   const session = useSession();
   const [items, setItems] = useState<Item[]>([]);
   const [next, setNext] = useState("");
   async function more(pageToken: string) {
     const res = await session.api.listItems({ parent: item.name, pageSize: 50, pageToken });
+    if (pageToken === "") onShown(res.items.map((i) => toJsonString(ItemSchema, i)).join("\n"));
     setItems((old) => (pageToken === "" ? res.items : [...old, ...res.items]));
     setNext(res.nextPageToken);
   }
@@ -352,12 +387,14 @@ function details(e: ItemEvent): (ReactElement | string)[] {
 }
 
 // The Item's events, oldest first, as the caller may see them.
-function History({ name }: { name: string }): ReactElement {
+// onShown gets the first page's events, to tell whether it changed.
+function History({ name, onShown }: { name: string; onShown: (s: string) => void }): ReactElement {
   const session = useSession();
   const [events, setEvents] = useState<ItemEvent[]>([]);
   const [next, setNext] = useState("");
   async function more(pageToken: string) {
     const res = await session.api.listItemEvents({ parent: name, pageSize: 100, pageToken });
+    if (pageToken === "") onShown(res.events.map((e) => e.name).join(" "));
     setEvents((old) => (pageToken === "" ? res.events : [...old, ...res.events]));
     setNext(res.nextPageToken);
   }
