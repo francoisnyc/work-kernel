@@ -44,6 +44,8 @@ type Kernel interface {
 	ApprovalAudience(context.Context, itemservice.ApproveWidenRequest) (itemservice.Audience, error)
 	Link(context.Context, itemservice.LinkRequest) (itemservice.WriteResult, error)
 	Unlink(context.Context, itemservice.LinkRequest) (itemservice.WriteResult, error)
+	RetryIncident(context.Context, itemservice.RetryIncidentRequest) (itemservice.WriteResult, error)
+	SkipIncident(context.Context, itemservice.SkipIncidentRequest) (itemservice.WriteResult, error)
 	Type(ctx context.Context, id string, version int) (*typedef.Type, error)
 	ListTypes(context.Context) ([]*typedef.Type, error)
 	ValidateTypes(context.Context, []typedef.Source) (typedef.Problems, error)

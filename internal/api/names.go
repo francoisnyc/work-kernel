@@ -24,6 +24,27 @@ func itemName(ns string, id uuid.UUID) string { return fmt.Sprintf("namespaces/%
 
 func holdName(itemName string, id uuid.UUID) string { return itemName + "/holds/" + id.String() }
 
+func incidentName(itemName string, id uuid.UUID) string {
+	return itemName + "/incidents/" + id.String()
+}
+
+// parseIncidentName reads namespaces/{ns}/items/{uuid}/incidents/{uuid}.
+func parseIncidentName(name string) (ns string, itemID, incidentID uuid.UUID, ok bool) {
+	parts, ok := segments(name, "namespaces", "", "items", "", "incidents", "")
+	if !ok {
+		return "", uuid.Nil, uuid.Nil, false
+	}
+	ns, itemID, ok = parseItemName(strings.Join(parts[:4], "/"))
+	if !ok {
+		return "", uuid.Nil, uuid.Nil, false
+	}
+	incidentID, err := uuid.Parse(parts[5])
+	if err != nil || parts[5] != incidentID.String() {
+		return "", uuid.Nil, uuid.Nil, false
+	}
+	return ns, itemID, incidentID, true
+}
+
 func typeName(ns, typeID string, version int) string {
 	return fmt.Sprintf("namespaces/%s/types/%s/versions/%d", ns, typeID, version)
 }

@@ -243,6 +243,8 @@ var eventKinds = map[string]kernelv1.ItemEventKind{
 	"transition_denied":    kernelv1.ItemEventKind_ITEM_EVENT_KIND_TRANSITION_DENIED,
 	"transition_failed":    kernelv1.ItemEventKind_ITEM_EVENT_KIND_TRANSITION_FAILED,
 	"hook_failed":          kernelv1.ItemEventKind_ITEM_EVENT_KIND_HOOK_FAILED,
+	"incident_retried":     kernelv1.ItemEventKind_ITEM_EVENT_KIND_INCIDENT_RETRIED,
+	"hook_skipped":         kernelv1.ItemEventKind_ITEM_EVENT_KIND_HOOK_SKIPPED,
 	"link_added":           kernelv1.ItemEventKind_ITEM_EVENT_KIND_LINK_ADDED,
 	"link_removed":         kernelv1.ItemEventKind_ITEM_EVENT_KIND_LINK_REMOVED,
 	"reaction_failed":      kernelv1.ItemEventKind_ITEM_EVENT_KIND_REACTION_FAILED,
@@ -303,6 +305,9 @@ func eventOut(ns, item string, ty *typedef.Type, e itemservice.Event) (*kernelv1
 	}
 	if e.HoldID != nil {
 		out.Hold = holdName(item, *e.HoldID)
+	}
+	if e.Incident != nil {
+		out.Incident = incidentName(item, *e.Incident)
 	}
 	if len(e.Values) > 0 {
 		f, err := fieldsOut(ty, e.Values)
