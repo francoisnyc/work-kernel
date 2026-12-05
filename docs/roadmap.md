@@ -786,6 +786,17 @@ notes for the two Types and the MCP server, not yet built):
 8. **A command line for scripts** (hitloop's `approve` exits 0 on yes, 1 on
    no, 2 on no answer yet): `pli approve "…" && ./deploy.sh` makes the
    kernel usable from CI and shell on day one.
+9. **An approval is a capability with a scope** (Meta's Muse, whose
+   Sentinel service grants each approval once, for a session, for a task,
+   for a time, or always, tied to one connector or destination and one
+   use; payments use single-use cards bound to a merchant, an amount and a
+   time window; added 2026-12-04). Today an approval Item says who decides
+   and with which values, and is used once. A Type could let the decider
+   choose a wider scope: this run of this agent, or a time window, never
+   more than the Type allows, and never "always" unless the Type says a
+   person may grant it. A reused approval still binds the approved values
+   and is re-checked at each use, like an effect re-checking what caused
+   it; revoking it is a move on the approval Item.
 
 Smaller, for later: callback failures shown and retried apart from the
 decision, with a callback per request (Placet); an agent's liveness beside
@@ -1002,6 +1013,15 @@ Ventoux item 4, made central.
   loads, or held for a person's approval.
 - **A test domain built to be attacked:** security operations (below), where
   the data is attacker-controlled by nature.
+- **A session that has read outside text loses any automatic pass**
+  (from Meta's Muse, where a tool process becomes tainted once it reads the
+  person's data and its requests then need review; added 2026-12-04). Once
+  an agent session has been given a value from an untrusted source (a
+  customer's text, an email, a web page), the session is marked, the mark
+  never clears, and a sub-session inherits it. Anything a Type lets an
+  agent do without a person (an auto-approval, a move below a risk
+  threshold) is then held for a person instead. Coarser than provenance
+  per value, but it needs no tracking inside the agent and fails closed.
 
 **Holes found by the bake-off** (`docs/research/camunda-bakeoff.md`, a
 compromised agent attacking the approvals scenario; 31 of 36 attempts were
