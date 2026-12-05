@@ -8276,8 +8276,17 @@ proto, schema or dependency change.
 - **A failed call**: 5 s later it starts again from a new cursor and
   reads the page again (changes in between are not in any window it
   holds).
-- **Customers**: `ListChanges` refuses them, so their page does not poll;
-  Refresh stays.
+- **Customers** (2026-12-04, `web/src/app/useRereads.ts`): `ListChanges`
+  refuses them (its `commit_seq` and cursor count everybody's writes), so
+  their page never calls it. While it is open and visible it reads itself
+  again every 20 s, with the reads Refresh makes (the Item, its contained
+  Items, its history), so it learns nothing Refresh would not show; while
+  the tab is hidden it reads nothing, and visible again it reads at once
+  if its last read is 20 s old. After the customer's own write it reads
+  once more about 2 s later, so what a reaction did is shown. "updated
+  HH:MM:SS" appears only when such a read found something changed; the
+  form rule below holds. Agents acting for a customer are still refused.
+  Opening `ListChanges` to customers waits for sealed cursors (Later).
 - **What the reader sees**: the state, links, rollups, contained Items
   and history change quietly, and "updated HH:MM:SS" appears next to
   Refresh.
@@ -8291,8 +8300,8 @@ proto, schema or dependency change.
 - **Cost**: one held call per open, visible page; a held call re-reads
   Postgres every 500 ms. The web container's proxy allows 30 s per call.
 
-**Later** (journal): customers' pages catching up; a real push (a Watch
-RPC or server-sent events) in place of polling.
+**Later** (journal): `ListChanges` for customers, once cursors are sealed;
+a real push (a Watch RPC or server-sent events) in place of polling.
 
 ## The agent write rule knows readers, as built (2026-12-04)
 
