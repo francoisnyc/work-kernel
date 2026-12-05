@@ -275,8 +275,8 @@ func TestServer_RequestApproval_GivesTheApprovedValues(t *testing.T) {
 	m := startAs(t, "tok-ana")
 	m.initialize()
 	item := str(ok(t, "request_approval", m.tool("request_approval", approval(5000))), "item")
-	if it := get(t, item); it.Type != "namespaces/acme/types/action_approval/versions/5" {
-		t.Errorf("Item type %s, want action_approval@5", it.Type)
+	if it := get(t, item); it.Type != "namespaces/acme/types/action_approval/versions/6" {
+		t.Errorf("Item type %s, want action_approval@6", it.Type)
 	}
 	move(t, "tok-bob", item, "approved", map[string]any{"f_approved_target": "order 42", "f_approved_amount": "500"})
 	got := ok(t, "check_answer", m.tool("check_answer", map[string]any{"item": item}))

@@ -39,7 +39,7 @@ func TestCloseOldAsks_TheRepositorysTypes(t *testing.T) {
 			t.Errorf("%s: want versions 4 and 5 in types/", id)
 			continue
 		}
-		if stored[fmt.Sprintf("%s@6", id)] != nil {
+		if id == "question" && stored[fmt.Sprintf("%s@6", id)] != nil {
 			t.Errorf("%s: want @5 the latest version", id)
 		}
 		if s, ok := v5["start"]; ok {
@@ -79,17 +79,18 @@ func TestCloseOldAsks_OnlyTheLatestIsCreatable(t *testing.T) {
 			t.Errorf("%s: not in types/", id)
 			continue
 		}
-		if l.Version != 5 {
-			t.Errorf("%s: the latest version in types/ is @%d, want @5", id, l.Version)
+		want := map[string]int{"question": 5, "action_approval": 6}[id]
+		if l.Version != want {
+			t.Errorf("%s: the latest version in types/ is @%d, want @%d", id, l.Version, want)
 			continue
 		}
-		for v := 1; v <= 4; v++ {
+		for v := 1; v < want; v++ {
 			if l.Start.Creatable(v, l.Version) {
-				t.Errorf("%s@%d is creatable while @5 is the latest; want it closed", id, v)
+				t.Errorf("%s@%d is creatable while @%d is the latest; want it closed", id, v, want)
 			}
 		}
-		if !l.Start.Creatable(5, l.Version) {
-			t.Errorf("%s@5 is not creatable", id)
+		if !l.Start.Creatable(want, l.Version) {
+			t.Errorf("%s@%d is not creatable", id, want)
 		}
 	}
 }

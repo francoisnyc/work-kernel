@@ -129,6 +129,7 @@ func TestListTypes_EveryVersionInOrder(t *testing.T) {
 		"namespaces/globex/types/action_approval/versions/3",
 		"namespaces/globex/types/action_approval/versions/4",
 		"namespaces/globex/types/action_approval/versions/5",
+		"namespaces/globex/types/action_approval/versions/6",
 		"namespaces/globex/types/apibean/versions/1",
 		"namespaces/globex/types/apihost/versions/1",
 		"namespaces/globex/types/apijar/versions/1",

@@ -27,7 +27,7 @@ import (
 const (
 	svcQuestionV2 = "namespaces/acme/types/question/versions/2"
 	svcQuestionV3 = "namespaces/acme/types/question/versions/5"
-	svcApprovalV3 = "namespaces/acme/types/action_approval/versions/5"
+	svcApprovalV3 = "namespaces/acme/types/action_approval/versions/6"
 )
 
 var svcTokens = []devtoken.Token{

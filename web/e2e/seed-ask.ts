@@ -13,7 +13,7 @@ import type { Api } from "./seed";
 
 const NS = "namespaces/acme";
 export const questionV1 = `${NS}/types/question/versions/5`;
-export const actionApprovalV1 = `${NS}/types/action_approval/versions/5`;
+export const actionApprovalV1 = `${NS}/types/action_approval/versions/6`;
 
 // triage-bot, acting for ana, over the namespace, as a server-run agent:
 // its own token, then the session header.

@@ -17,7 +17,7 @@ import (
 func TestNew_AsksWithVersion5ByDefault(t *testing.T) {
 	c := askperson.New(nil, "acme")
 	got := []string{c.QuestionType, c.ApprovalType}
-	want := []string{"namespaces/acme/types/question/versions/5", "namespaces/acme/types/action_approval/versions/5"}
+	want := []string{"namespaces/acme/types/question/versions/5", "namespaces/acme/types/action_approval/versions/6"}
 	if got[0] != want[0] || got[1] != want[1] {
 		t.Errorf("New(...) asks with %v, want %v", got, want)
 	}
@@ -56,7 +56,7 @@ func TestNew_AnApprovalAskedByDefaultIsReadByTheApprover(t *testing.T) {
 		t.Fatalf("ask approval: %v", err)
 	}
 	res, err := asUser("tok-bob").GetItem(testCtx(t), connect.NewRequest(&kernelv1.GetItemRequest{Name: a}))
-	if err != nil || res.Msg.Item.Type != "namespaces/acme/types/action_approval/versions/5" {
-		t.Fatalf("bob, an approver, reads the approval: type %s, err %v; want action_approval@5", res.Msg.GetItem().GetType(), err)
+	if err != nil || res.Msg.Item.Type != "namespaces/acme/types/action_approval/versions/6" {
+		t.Fatalf("bob, an approver, reads the approval: type %s, err %v; want action_approval@6", res.Msg.GetItem().GetType(), err)
 	}
 }
