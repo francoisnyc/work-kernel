@@ -33,6 +33,9 @@ type Event struct {
 	// ClosesHold: the event closes a hold (resolves it, or an escape
 	// cancels it); Allowed: by applying the requested move.
 	ClosesHold, Allowed bool
+	// EnrichInputs are the enrich hooks' inputs an update changed
+	// (EnrichInputs): such an update starts the workflow, to run them again.
+	EnrichInputs []string
 }
 
 // StartsWorkflow reports whether an event needs the Item's workflow to be
