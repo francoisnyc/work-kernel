@@ -47,9 +47,9 @@ func TestRelay_NamesTheEnrichInputsAnUpdateChanged(t *testing.T) {
 		}
 	}
 	update(map[string]any{"f_customer_id": "cust-1", "f_title": "Customer 1"}) // 3: the input, and another field
-	update(map[string]any{"f_customer_id": nil})                                // 4: clears it
-	update(map[string]any{"f_title": "Renamed"})                                // 5: not an input
-	if _, err := k.Transition(ctx, itemservice.TransitionRequest{ // 6: leaves triage
+	update(map[string]any{"f_customer_id": nil})                               // 4: clears it
+	update(map[string]any{"f_title": "Renamed"})                               // 5: not an input
+	if _, err := k.Transition(ctx, itemservice.TransitionRequest{              // 6: leaves triage
 		IdempotencyKey: newKey(), Principal: alice, ItemID: id, ToState: "open",
 	}); err != nil {
 		t.Fatalf("to open: %v", err)
