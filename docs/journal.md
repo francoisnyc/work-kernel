@@ -92,8 +92,10 @@ Ideas noted during the spike, not built yet.
   - **Answered and expired asks on @1 to @3 stay readable by their scope.** Migrate cannot reach a done or
     canceled Item (`CLOSED`), and neither @5 has a `migrate` block; making them private would need something
     other than a migrate.
-  - **Ex-approvers.** Someone who decided and then lost `approver` no longer reads the decision (the state's actor
-    as a reader, say).
+  - ~~Ex-approvers~~: done 2026-12-05 for new approvals (design.md, "An approver who decided still reads it, as
+    built": `action_approval@6`, `f_decided_by` set to `mover`). Its own Later item:
+    - **Approvals decided on @4 and @5 stay closed to ex-approvers.** Migrate refuses a done Item (`CLOSED`), and
+      neither version has a `migrate` block; reaching them needs something other than a migrate.
   - **The agent write rule and private asks.** The rule knows narrowing scopes, not readers: an agent that read a
     private ask may write its content to an open Item with no approval asked.
   - **Replay after losing access.** A person's replay still gets the stored answer (also step 2's Later).
