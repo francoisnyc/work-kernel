@@ -15,10 +15,16 @@ Ideas noted during the spike, not built yet.
   - **A shorter scaled day in the long workflow e2e tests** (34 s, 25 s, 14 s): it changes the timing those tests
     check, so left as it is.
 - **Ticket triage's Later item** (journal, 2026-12-03):
-  - **An enrich hook does not run again when its input arrives.** A ticket created with no customer ID runs its
-    enrich hooks once, on entering triage; giving the customer ID later, still in triage, fetches nothing:
-    `f_plan` stays `unknown` and `f_on_hold` unset. This is the incidents step's rerun (design.md, "Next step:
-    incidents").
+  - ~~An enrich hook does not run again when its input arrives~~: done 2026-12-05 (design.md, "An enrich hook
+    follows its input, as built"), narrower than the incidents step, which remains for action hooks.
+- **An enrich hook follows its input's Later items** (journal, 2026-12-05):
+  - **A cleared input keeps a no-fallback hook's old output.** Clearing the customer ID reruns the hooks, which
+    fail for good: get_plan writes `unknown` again, but get_credit_status records `hook_failed` and `f_on_hold`
+    keeps the old customer's value, as on entry.
+  - **Mirrored Items follow nothing.** A mirrored Type's changes are never inputs, since a mirrored entry is not
+    read as an entry yet (journal, 2026-12-03). No Type has both a mirror and an enrich hook.
+  - **No confirm-before-call for enrich hooks.** A rerun overtaken by a later change, or by leaving the state,
+    still calls its read-only connector once; only its write is refused (`ErrCauseNotConfirmed`, logged).
 - **The item page catching up's Later items** (journal, 2026-12-04):
   - ~~A customer's item page does not catch up~~: done 2026-12-04 (design.md, "The item page catches up, as
     built", Customers): their page reads itself every 20 s while visible and 2 s after their own write.
@@ -6200,5 +6206,30 @@ patch naming a field the move sets is malformed (`INVALID_REQUEST` on `fields.<i
 test helper hard-coded the approval's version for its timer.
 
 **Later:** approvals already decided on `@4` and `@5` stay closed to ex-approvers (the Later list).
+
+**Next session starts at:** the owner's review of the PR.
+
+## 2026-12-05 — An enrich hook follows its input (Phases A to C)
+
+**Built.** While an Item is in an enrich hook's state, an update by a person, an agent, a service or a customer that
+sets or clears one of the hook's `reads` runs the hook again for that entry, caused by the update, under
+`hook:<item>:<update seq>:<hook>`. Only the latest cause of each hook writes (value, fallback, `hook_failed`);
+anything else is `ErrCauseNotConfirmed`. The pure rules in `internal/lifecycle/enrich_follows.go`; the relay sends
+`Event.EnrichInputs` and starts a run for such an update; `StateEntry.EnrichReruns` (loader and quiet check); the
+workflow queues reruns behind `GetVersion` `enrich-follows-input` and runs those `LoadItem` reports. No Type, schema,
+proto, API or dependency change; ticket@3 to @10 follow their inputs as they are. 32 new tests in six files (plus three history recorders, skipped unless asked); three
+new histories (one recorded on main before the change, two after: the loader's path and the live run's). No existing
+test changed.
+
+**Surprised by:** a fresh run swallows the very update that starts it (it loads it as applied), so the reruns had
+to be read from history (`EnrichReruns`), not only heard in `apply`; and that path records no version marker, hence
+a second history for the live-run branch. A write for an entry the Item has left stays unbound, as before: binding
+it would have changed more than this step. The Docker daemon stopped mid-session again.
+
+**Open:** gofmt wants whitespace in my Phase B test `internal/relay/enrich_follows_test.go` (comment alignment);
+tests are protected, so the exact change went to the coordinator. CI's result, in the PR.
+
+**Later:** a cleared input keeps a no-fallback hook's old output; mirrored Items; no confirm-before-call for enrich
+hooks (the Later list).
 
 **Next session starts at:** the owner's review of the PR.
