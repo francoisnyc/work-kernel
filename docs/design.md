@@ -179,7 +179,8 @@ made. Each entry is its own business event: re-entering the state runs it
 again under a new key. Once its state is entered it runs to completion, even
 if the Item has moved on (enrich hooks of a state already left may be
 dropped; actions never are). If it cannot complete, it writes `hook_failed`
-(below).
+(below), which opens an incident someone can retry or skip (see "Incidents
+for action hooks, as built").
 
 ## Write path
 
@@ -3413,8 +3414,11 @@ lost, the stored success comes back for the same inputs, and other inputs
 are 422 `key_conflict`, which is right: the effect happened with the old
 ones. The report has a rerun mint a new key, audited, because it can create
 a second invoice. Here a deliberate second effect means entering the state
-again, which is a new entry and a new key. (Incidents, which offer retry,
-rerun and skip, are the next step, below.)
+again, which is a new entry and a new key. Every attempt within a budget
+already reads its inputs again, so it is a rerun in the report's words; and
+the incident's retry, after a budget ran out, is one too (see "Incidents
+for action hooks, as built"): there is no retry with the inputs as first
+sent.
 
 **The conformance test** (`internal/hookproto/conformance`) is test code
 any connector runs over HTTP, `conformance.Run(t, Target{URL, Secret,
@@ -3460,8 +3464,9 @@ dropped first answer), and its version can be set for tests.
 - *Failure policy per binding, in the Type* (the report's table: timeouts
   by kind, `fail`, `ignore` audited, `degrade`). Today: a check fails
   closed, an enrich hook with a fallback degrades to it, an action records
-  `hook_failed`, and so does an enrich hook with no fallback (see "An
-  enrich hook that gives up is recorded, as built").
+  `hook_failed` and opens an incident (see "Incidents for action hooks, as
+  built"), and an enrich hook with no fallback records `hook_failed` (see
+  "An enrich hook that gives up is recorded, as built").
 
 **Namespaces later: the connector name as an alias.** The report wants
 namespaced connector names (`acme.hr-directory`); renaming would change
@@ -3495,43 +3500,112 @@ these becomes true:
 5. Bundles are installed across many independent deployments and upgrades
    start breaking Items in flight.
 
-### Next step: incidents
+### Incidents for action hooks, as built (2026-12-05)
 
-What happens after a hook's budget runs out, so that nothing is dropped and
-someone can act. Specified here; to build next.
+What happens after an action hook's budget runs out, so that nothing is
+dropped and someone can act. Until this step an action hook that gave up
+recorded `hook_failed`, which settled it: nothing ran it again, the
+migrate went through, and nobody was asked (ticket@4's `create_invoice`
+with the ERP down for the whole budget: the ticket stayed approved with no
+invoice, and only re-entering the state made one, under a new key). The
+owner's answers at Phase A (through the coordinator): action hooks only,
+one retry that reads the inputs again, a table, no backfill, agents
+excluded, skip codes `done_by_hand` and `not_needed`, `ops` on sam's dev
+token.
 
-An enrich hook needs none of this to catch up: it runs again when its
-input changes (see "An enrich hook follows its input, as built"), so
-incidents remain for action hooks.
+An enrich hook needs none of this: it runs again when its input changes
+(see "An enrich hook follows its input, as built"). A check is unchanged:
+it fails closed, its hold resolves as error, and the requester asking
+again is their rerun (`TestE2E_HRCheck_OutageIsAnError`).
 
-- **Checks are unchanged.** A check fails closed: its hold resolves as
-  error (`budget_exhausted`, or a connector reason), the request stays where
-  it was, and the requester asking again is their rerun (a new hold, a new
-  key). `TestE2E_HRCheck_OutageIsAnError` holds this.
-- **An incident opens** on the Item for an action hook, and for an enrich
-  hook with no fallback, when it gives up (its budget ran out, or it failed
-  for good). An enrich hook with a fallback writes it, as today, and opens
-  none. The action's `hook_failed` is still recorded; the incident is the
-  open part. While it is open the Item says so (`Get`, history), and the
-  action is not complete for its entry.
-- **Three moves close it:**
-  - *retry*: run the hook again with a fresh budget, the same key and the
-    inputs exactly as first sent (kept with the incident). For a fault fixed
-    since (the connector was down, misconfigured).
-  - *rerun*: run it again with a fresh budget and the same key, reading the
-    inputs again. For an Item someone corrected (a wrong customer ID).
-    Success-only stores make it safe: see "Retry and rerun" above.
-  - *skip*: close it without running the hook; `hook_skipped` is recorded,
-    and the action counts as complete for its entry.
-- **Who:** retry and rerun, anyone who may move the Item in its current
-  state, or the `ops` role; skip, `ops` only, since it gives up an effect on
-  purpose. Each move is recorded with the person as actor, the hook as
-  `originating_hook`, and a reason code.
-- **What it takes:** an `item_incidents` table or open-incident events (a
-  schema change); three operations in `kernel.v1` (which only grows) and pli
-  commands; a workflow update that schedules the hook again, behind
-  `GetVersion` so recorded histories replay; the `ops` role in the dev
-  tokens.
+- **An incident opens** in the write that records `hook_failed`, for an
+  action hook run by entering a state or by an applied reaction, that gave
+  up as `budget_exhausted` or `action_failed` (`lifecycle.OpensIncident`).
+  Not for `key_conflict` (the duplicate exists; running again cannot
+  help), `no_recipient` (by design), `cause_not_confirmed` (forged) or an
+  acting timer's run (Later). `hook_failed` is unchanged and still settles
+  the run (`PendingActions`), so no run retries it by itself.
+- **The table** `item_incidents`: one row per hook and cause, with its
+  status (`open`, `retrying`, `resolved`, `skipped`), the reason it last
+  gave up, the `hook_failed` that opened it, the retry running and the
+  event that closed it. Opaque IDs and codes only. Items that gave up
+  before this step have no incident (no backfill).
+- **While one is not closed** (`open` or `retrying`) the Item says so: `Get`
+  shows it (`Item.incidents`: name, hook, status, reason, the cause's
+  `item_seq`, when it opened), never to a customer (`policy.Project`); and
+  a migrate is refused as `action_unfinished`: the action is not complete
+  for its entry.
+- **Two moves close it:**
+  - *retry* (`RetryIncident`): one write, `incident_retried {hook,
+    incident, cause_seq}`, by the caller; the incident is then `retrying`.
+    The relay starts the Item's run (the one that gave up has completed);
+    the run, or a fresh one whose `LoadItem` reports `PendingRetries`,
+    runs the hook for its cause, **under its own key and reading its
+    inputs again**, one hop below the retry. Its write-back (or
+    `hook_ran`) resolves the incident. If it gives up again, its
+    `hook_failed` has a key of its own,
+    `hook_failed:<item>:<cause>:<hook>:r<retry seq>`, and the incident is
+    `open` again with the new reason, keeping its ID and the record that
+    opened it.
+  - *skip* (`SkipIncident`, ops only): one write, `hook_skipped {hook,
+    incident, reason}`, with a code (`done_by_hand`, `not_needed`); the
+    incident is closed and the action counts as complete for its entry.
+    Nothing is sent.
+  An incident that is not `open` takes neither: `INCIDENT_NOT_OPEN`
+  (FAILED_PRECONDITION). Both take the caller's idempotency key and the
+  etag, return `commit_seq`, and change no field, state or content.
+- **Retry, not retry and rerun.** The spec had a retry with the inputs
+  as first sent and a rerun that reads them again. Every attempt within a
+  budget already reads its inputs again (`HookInput`), and keeping the
+  first inputs would have meant storing field values with the incident.
+  So there is one move, which reads them again: it covers a connector fixed
+  since and an Item corrected since. Success-only stores make it safe (see
+  "Retry and rerun").
+- **Who:** retry, a person acting for themselves who may make a move out
+  of the Item's state (`policy.Moves`: `allowed`, `except`, the claim), or
+  who holds `ops`; skip, `ops` only (`policy.MayRetryIncident`,
+  `MaySkipIncident`). Never an agent, whoever it acts for, a service or a
+  customer: closed by default, like the fields closed to agents. The Item
+  not visible is NOT_FOUND first; who may not is FORBIDDEN before the
+  incident is looked up, so a refusal never tells whether one exists.
+- **An effect re-checks what caused it.** `ConfirmCause` takes the run's
+  `RetrySeq`: a run naming one is confirmed only while that retry is
+  running for this hook and cause; a run naming none, only while the hook
+  has not given up for that cause. So a forged retry of a skipped incident
+  sends nothing. These refusals are not recorded on the Item: the cause is
+  true, the retry is not.
+- **The workflow.** An `incident_retried` event (the relay's `Event.Hook`
+  and `Event.CauseSeq`) queues the hook behind `workflow.GetVersion`
+  (change ID `incident-retry`), asked only there: a history recorded
+  before the change has no such event. `HookInput.RetrySeq` names the
+  retry; a retry both loaded and delivered runs once; entering a state
+  drops none. `LoadItem`'s `PendingRetries` are not behind it: a result
+  recorded before the change has none.
+- **pli:** `incident retry INCIDENT | ITEM ID` and `incident skip INCIDENT
+  | ITEM ID --reason done_by_hand|not_needed`; `item get` prints the
+  incidents.
+
+**Not built** (`docs/journal.md`, Later): incidents for an acting timer's
+run; an ops list of open incidents (the Inbox); the web item page shows
+and acts on them (PR 2).
+
+**Kernel changes:** migration `00017_item_incidents.sql`;
+`internal/lifecycle/incidents.go`; `internal/policy/incidents.go`;
+`internal/itemservice/incidents.go` and the hooks into `HookFailed`,
+`appendEvent`, `Get`, `StateEntry`, the migrate's quiet check and
+`ConfirmCause`; the relay; the workflow and its activities; kernel.v1 grows
+(`RetryIncident`, `SkipIncident`, `Item.incidents`, `Incident`,
+`IncidentStatus`, `SkipReason`, `ItemEvent.incident`, `INCIDENT_RETRIED`,
+`HOOK_SKIPPED`); pli; `ops` on sam's dev token. No Type or dependency
+change. **Tests:** the `hook_incident*_test.go` files in lifecycle,
+policy, itemservice, relay, workflow, api and pli; histories
+`ticket_v4_action_gave_up_before_incidents.json` (recorded on main before
+the change), `ticket_v4_incident_retry.json` (the loader's path) and
+`ticket_v4_incident_retry_live_run.json` (the live run, through the
+branch). Existing tests changed with the owner's OK (the coordinator's
+commit): pli's `TestMain` hands its kernel to the new tests, the etag
+rule's table names the two new events, and the contract test the two new
+operations.
 
 ## Ventoux V2b and V2c, as built (2026-11-22)
 
@@ -8206,7 +8280,8 @@ lookup gave up, and the field stays empty.
 **What this does not do** (`docs/journal.md`, Later): an enrich hook does
 not run again when its input arrives. A ticket given its customer ID
 later, still in triage, keeps `f_plan: unknown` and an empty credit
-status. That is the rerun of "Next step: incidents", of which this step
+status. That is the rerun of "Next step: incidents" (now "Incidents for
+action hooks, as built"), of which this step
 builds only the record.
 
 **Kernel changes (three):** `Internal.HookFailed` admits an enrich hook
@@ -8487,7 +8562,8 @@ in triage, did nothing: the update enters no state, so the relay started no
 run (the entry's run had completed), and nothing owed the hooks again. The
 owner's answers at Phase A (through the coordinator): automatic, inputs
 from the hook's own `reads`, no Type key, existing ticket versions included;
-narrower than "Next step: incidents", which remains for action hooks.
+narrower than "Next step: incidents", which remained for action hooks
+(see "Incidents for action hooks, as built").
 
 **The rule.** While an Item is in an enrich hook's state, an update that
 sets or clears one of the hook's `reads` runs the hook again for that
