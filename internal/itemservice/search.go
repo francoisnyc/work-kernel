@@ -54,6 +54,10 @@ type SearchRequest struct {
 // first, by when the Item entered its state. Only with Filter.WaitingOn.
 const OrderWaitingSince = "waiting_since"
 
+// OrderIncidentOpened is the other order that is no field: by when the
+// Item's oldest incident not yet closed opened. Only with Filter.Incident.
+const OrderIncidentOpened = "incident_opened"
+
 type OrderBy struct {
 	Field string
 	Desc  bool
@@ -91,6 +95,13 @@ func (k *Service) Search(ctx context.Context, req SearchRequest) (SearchResult, 
 	found, next, err := k.page(ctx, q)
 	if err != nil {
 		return SearchResult{}, err
+	}
+	// The ops list: each row with its incidents not yet closed, before
+	// Project, which decides who is shown them.
+	if req.Filter.Incident != nil {
+		if err := fillIncidents(ctx, k.pool, found); err != nil {
+			return SearchResult{}, err
+		}
 	}
 	// Every outbound path goes through Project, with each Item's own Type
 	// version (a customer sees its customer fields only). Any count or

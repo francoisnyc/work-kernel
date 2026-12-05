@@ -24,8 +24,8 @@ import (
 // filterOpts are the FILTERS flags, shared by item search and item list.
 type filterOpts struct {
 	types, states, categories, wheres, links, empties, notEmpties listFlag
-	orderBy, waitingOn, in                                        string
-	claimed                                                       bool
+	orderBy, waitingOn, in, incidentHook                          string
+	claimed, hasIncident                                          bool
 }
 
 func filterFlags(fs *flag.FlagSet) *filterOpts {
@@ -39,6 +39,8 @@ func filterFlags(fs *flag.FlagSet) *filterOpts {
 	fs.Var(&f.links, "linked", "out:NAME=ITEM (Items that link to ITEM) or in:NAME=ITEM (Items ITEM links to, by the inverse name); repeatable")
 	fs.StringVar(&f.waitingOn, "waiting-on", "", "me or role:NAME: the open Items that wait on you, or on a role")
 	fs.BoolVar(&f.claimed, "claimed", false, "with a role's queue: its claimed rows instead, whoever holds them")
+	fs.BoolVar(&f.hasIncident, "has-incident", false, "the Items with an incident not yet closed: an action hook that gave up (item search, item count)")
+	fs.StringVar(&f.incidentHook, "incident-hook", "", "with --has-incident: only incidents of this action hook")
 	fs.StringVar(&f.in, "in", "", "a container ITEM: only the Items below it, at any depth (item search, item count, inbox)")
 	fs.StringVar(&f.orderBy, "order-by", "", "sort by a field: 'FIELD', 'FIELD asc' or 'FIELD desc' (default: newest first)")
 	return f
@@ -46,10 +48,17 @@ func filterFlags(fs *flag.FlagSet) *filterOpts {
 
 // filter builds the ItemFilter; nil when no flag was given.
 func (f *filterOpts) filter(ns string) (*kernelv1.ItemFilter, error) {
-	if len(f.types)+len(f.states)+len(f.categories)+len(f.wheres)+len(f.links)+len(f.empties)+len(f.notEmpties) == 0 && f.waitingOn == "" && f.in == "" && !f.claimed {
+	if f.incidentHook != "" && !f.hasIncident {
+		return nil, usagef("--incident-hook narrows --has-incident: give both")
+	}
+	if len(f.types)+len(f.states)+len(f.categories)+len(f.wheres)+len(f.links)+len(f.empties)+len(f.notEmpties) == 0 && f.waitingOn == "" && f.in == "" && !f.claimed &&
+		!f.hasIncident {
 		return nil, nil
 	}
 	out := &kernelv1.ItemFilter{States: f.states, WaitingOn: f.waitingOn, In: f.in, Claimed: f.claimed}
+	if f.hasIncident {
+		out.Incident = &kernelv1.IncidentFilter{Hook: f.incidentHook}
+	}
 	for _, t := range f.types {
 		if !strings.Contains(t, "/") {
 			t = "namespaces/" + ns + "/types/" + t

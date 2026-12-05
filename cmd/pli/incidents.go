@@ -1,8 +1,9 @@
 package main
 
 // Incidents: an action hook that gave up, on its Item (item get prints
-// them), and the two moves that close one.
+// them), the list of the Items with one, and the two moves that close one.
 //
+//	incident list [WORDS...] [--hook H] [FILTERS] [PAGING] [--newest] [--count]
 //	incident retry INCIDENT | ITEM ID [--etag E] [--request-id ID]
 //	incident skip  INCIDENT | ITEM ID --reason done_by_hand|not_needed [--etag E] [--request-id ID]
 //
@@ -21,6 +22,13 @@ import (
 var skipReasonsIn = map[string]kernelv1.SkipReason{
 	"done_by_hand": kernelv1.SkipReason_SKIP_REASON_DONE_BY_HAND,
 	"not_needed":   kernelv1.SkipReason_SKIP_REASON_NOT_NEEDED,
+}
+
+// incidentList is item search --has-incident [--incident-hook H], oldest
+// incident first (order_by incident_opened; --newest, desc), printed the
+// same way; with --count, item count's answer.
+func (c *cli) incidentList(ctx context.Context, args []string) error {
+	return c.search(ctx, "incident list", args)
 }
 
 // incidentRef turns INCIDENT, or ITEM ID, into an incident's name.

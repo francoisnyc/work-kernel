@@ -6286,3 +6286,21 @@ branch was refused by the session's permission check; the old head was already i
 **Later:** the browser test (an ERP outage switch and a short budget); an ops list of open incidents.
 
 **Next session starts at:** the owner's review of PR 2.
+
+## 2026-12-05 — Ops list of open incidents, PR 1: kernel, API and pli (Phases A to C)
+
+**Built.** `ItemFilter.incident` (`IncidentFilter { hook }`) on `SearchItems` and `CountItems`: the Items with an
+incident not yet closed, of one hook when named, by a semi-join on the existing partial index
+`item_incidents_open`. A filtered search fills each row's `incidents` (as `GetItem`) before `policy.Project`.
+`order_by: incident_opened` (oldest unclosed incident first, `desc` newest). A customer asking and `ListItems` are
+refused at `filter.incident`. pli `incident list [--hook] [--newest] [--count]` and `--has-incident
+[--incident-hook]` on `item search` and `item count`. No RPC, no migration. 17 new tests; no existing test changed.
+
+**Surprised by:** the API keeps its own "words or a filter" check (`filter.empty`), apart from the kernel's, so a
+filter field must be added to both. The partial index carried the plan on its own: no new index. The Docker daemon
+stopped between sessions again.
+
+**Later:** filters on an incident's status or reason; a kernel "retry all for this hook" (one key, many Items); a
+live catch-up (`ListChanges`) on the Inbox.
+
+**Next session starts at:** the owner's review of PR 1; then PR 2, the Inbox tab for `ops`.

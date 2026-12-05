@@ -13,6 +13,7 @@
 //	  item history ITEM [PAGING]
 //	  item link SRC LINK_TYPE TARGET [--etag E] [--request-id ID]
 //	  item unlink SRC LINK_TYPE TARGET [--etag E] [--request-id ID]
+//	  incident list [WORDS...] [--hook H] [FILTERS] [PAGING] [--newest] [--count]
 //	  incident retry INCIDENT | ITEM ID [--etag E] [--request-id ID]
 //	  incident skip INCIDENT | ITEM ID --reason done_by_hand|not_needed [--etag E] [--request-id ID]
 //	  type get TYPE
@@ -129,6 +130,8 @@ const usage = `usage: pli [--server URL] [--tokens FILE] --as NAME [--session ID
   item history ITEM [PAGING]
   item link SRC LINK_TYPE TARGET [--etag E] [--request-id ID]     (LINK_TYPE: the declared name)
   item unlink SRC LINK_TYPE TARGET [--etag E] [--request-id ID]
+  incident list [WORDS...] [--hook H] [FILTERS] [PAGING] [--newest] [--count]
+                                  (the Items with an incident not yet closed, oldest incident first; --newest: newest first)
   incident retry INCIDENT | ITEM ID [--etag E] [--request-id ID]
                                   (run an action hook that gave up again; INCIDENT as item get prints it)
   incident skip INCIDENT | ITEM ID --reason done_by_hand|not_needed [--etag E] [--request-id ID]   (ops only)
@@ -154,8 +157,10 @@ FILTERS: [--type TYPE]... [--state S]... [--category C]... [--where F=V|F>V|F>=V
          [--waiting-on me|role:NAME]                 (the open Items that wait on you, or on a role)
          [--claimed]                                 (with --waiting-on role:NAME or inbox --role: its claimed rows instead)
          [--in ITEM]                                 (item search, item count and inbox: everything below a container)
+         [--has-incident [--incident-hook H]]        (item search, item count: Items with an incident not yet closed)
          [--order-by 'FIELD [asc|desc]']             (default: newest first)
          [--order-by waiting_since]                  (with --waiting-on: oldest waiting first; 'waiting_since desc': newest)
+         [--order-by incident_opened]                (with --has-incident: oldest incident first; 'incident_opened desc': newest)
 PAGING:  [--page-size N] [--page-token T]`
 
 // usageError is a wrong command line: exit 2, nothing sent.
@@ -249,6 +254,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		"item history":    c.itemHistory,
 		"item link":       c.itemLink,
 		"item unlink":     c.itemUnlink,
+		"incident list":   c.incidentList,
 		"incident retry":  c.incidentRetry,
 		"incident skip":   c.incidentSkip,
 		"agent start":     c.agentStart,
@@ -744,9 +750,14 @@ func (c *cli) search(ctx context.Context, name string, args []string) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	minSeq := fs.Int64("min-seq", 0, "answer only once the write with this commit_seq is visible")
 	fl, pg := filterFlags(fs), pagingFlags(fs)
-	var role string
-	var oldest bool
+	var role, hook string
+	var oldest, newest bool
 	count := name == "item count"
+	if name == "incident list" {
+		fs.StringVar(&hook, "hook", "", "only incidents of this action hook")
+		fs.BoolVar(&newest, "newest", false, "newest incident first (--order-by 'incident_opened desc')")
+		fs.BoolVar(&count, "count", false, "how many Items have one, capped at 50, instead of the Items")
+	}
 	if name == "inbox" {
 		fs.StringVar(&role, "role", "", "a role's queue (finance) instead of what waits on you")
 		fs.BoolVar(&oldest, "oldest", false, "oldest waiting first (--order-by waiting_since)")
@@ -769,6 +780,21 @@ func (c *cli) search(ctx context.Context, name string, args []string) error {
 		fl.waitingOn = "me"
 		if role != "" {
 			fl.waitingOn = "role:" + role
+		}
+	}
+	if name == "incident list" {
+		if fl.orderBy != "" || fl.hasIncident || fl.incidentHook != "" {
+			return usagef("incident list is item search --has-incident, oldest incident first: give --hook and --newest, not --order-by, --has-incident or --incident-hook")
+		}
+		if count && newest {
+			return usagef("a count has no order: no --newest with --count")
+		}
+		fl.hasIncident, fl.incidentHook = true, hook
+		if !count {
+			fl.orderBy = "incident_opened"
+			if newest {
+				fl.orderBy += " desc"
+			}
 		}
 	}
 	if fl.in != "" {

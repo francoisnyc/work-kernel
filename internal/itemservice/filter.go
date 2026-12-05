@@ -46,6 +46,17 @@ type Filter struct {
 	// ExternalID keeps the mirrored Items with this external_id (Phase B),
 	// equality only. omitempty: as for WaitingOn.
 	ExternalID string `json:",omitempty"`
+	// Incident keeps the Items with an incident not yet closed (open or
+	// retrying), of its Hook when it names one (the ops list of open
+	// incidents). Search and Count only; a customer asking is an
+	// *InvalidError at filter.incident. Search then fills Item.Incidents.
+	Incident *IncidentFilter `json:",omitempty"`
+}
+
+// IncidentFilter narrows Filter.Incident: Hook, an action hook's ID; empty
+// means any hook.
+type IncidentFilter struct {
+	Hook string `json:",omitempty"`
 }
 
 // FieldFilter is a condition on one field: Eq, or a range of one or two
@@ -68,7 +79,8 @@ type FieldFilter struct {
 // empty reports whether the filter says nothing.
 func (f Filter) empty() bool {
 	return len(f.TypeIDs) == 0 && len(f.States) == 0 && len(f.Categories) == 0 && len(f.Fields) == 0 &&
-		len(f.Links) == 0 && f.WaitingOn == "" && f.In == nil && !f.Claimed && f.ExternalID == ""
+		len(f.Links) == 0 && f.WaitingOn == "" && f.In == nil && !f.Claimed && f.ExternalID == "" &&
+		f.Incident == nil
 }
 
 // sqlFilter is a Filter checked against the registered Types and turned into
@@ -167,6 +179,13 @@ func (k *Service) resolveFilter(ctx context.Context, p item.Principal, f Filter)
 	if f.ExternalID != "" {
 		out.args["external_id"] = f.ExternalID
 		out.conds = append(out.conds, "m.mirror_external_id = @external_id")
+	}
+	if f.Incident != nil {
+		cond, err := incidentCond(p, *f.Incident, out.args)
+		if err != nil {
+			return out, err
+		}
+		out.conds = append(out.conds, cond)
 	}
 	if f.Claimed && f.WaitingOn == "" {
 		return out, &InvalidError{Path: "filter.claimed", Reason: "want it with waiting_on role:<name>, a role's claimed rows"}

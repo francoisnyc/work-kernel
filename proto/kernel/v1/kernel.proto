@@ -211,8 +211,8 @@ message Item {
   Mirror mirror = 20;
   // The Item's incidents not yet closed, oldest first: action hooks that
   // gave up (their budget ran out, or they failed for good), for someone
-  // to retry or skip. Filled by GetItem and by every write's answer; never
-  // for a customer.
+  // to retry or skip. Filled by GetItem, by every write's answer, and by
+  // SearchItems with filter.incident; never for a customer.
   repeated Incident incidents = 21;
 }
 
@@ -575,6 +575,11 @@ message SearchItemsRequest {
   // each Item entered the state it is in: oldest waiting first, or with
   // " desc" newest; Items that entered at the same instant by Item ID,
   // ascending. A release puts an Item back in its queue as of the release.
+  //
+  // Another is incident_opened, accepted only together with
+  // filter.incident (else INVALID_ARGUMENT): by when the Item's oldest
+  // incident not yet closed opened, oldest first, or with " desc" newest;
+  // ties by Item ID, ascending.
   string order_by = 7;
 }
 
@@ -632,6 +637,19 @@ message ItemFilter {
   // A mirrored Item's external_id (Item.mirror), equality only. Part of
   // what a page token is bound to.
   string external_id = 9;
+  // Keeps the Items with an incident not yet closed (open or retrying):
+  // an action hook that gave up. The answer of SearchItems then fills
+  // each Item's incidents. On SearchItems and CountItems; INVALID_ARGUMENT
+  // on ListItems, and for a customer. Part of what a page token is bound
+  // to.
+  IncidentFilter incident = 10;
+}
+
+// Items with an incident not yet closed (ItemFilter.incident).
+message IncidentFilter {
+  // Only incidents of this action hook (its ID in the Item's Type
+  // version). Empty: any hook.
+  string hook = 1;
 }
 
 // Items with a link of this name to or from item, as the result Items see

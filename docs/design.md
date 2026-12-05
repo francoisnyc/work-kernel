@@ -3595,8 +3595,8 @@ again is their rerun (`TestE2E_HRCheck_OutageIsAnError`).
   the banners. A customer is never shown one.
 
 **Not built** (`docs/journal.md`, Later): incidents for an acting timer's
-run; an ops list of open incidents (the Inbox); a browser test of the
-banner on the stack.
+run; a browser test of the banner on the stack. (The ops list of open
+incidents: next section; its Inbox tab is PR 2 there.)
 
 **Kernel changes:** migration `00017_item_incidents.sql`;
 `internal/lifecycle/incidents.go`; `internal/policy/incidents.go`;
@@ -3615,6 +3615,64 @@ branch). Existing tests changed with the owner's OK (the coordinator's
 commit): pli's `TestMain` hands its kernel to the new tests, the etag
 rule's table names the two new events, and the contract test the two new
 operations.
+
+### Ops list of open incidents, as built (PR 1, 2026-12-05)
+
+The list the incidents lacked: an open incident showed only on its own
+Item, so an ERP down for an hour left 30 tickets with "Create invoice did
+not finish" and nobody told or able to find them without opening each.
+The owner's answers at Phase A (through the coordinator): a filter on the
+search, not a new read; anyone may list, each seeing what they can read;
+retry-all on the client (the Inbox's selection bar), a kernel bulk move
+Later; Skip one row at a time. PR 1 is the kernel, API and pli; PR 2 the
+Inbox tab for `ops`.
+
+- **`ItemFilter.incident`** (field 10, `IncidentFilter { hook }`): keeps
+  the Items with an incident not yet closed (`open` or `retrying`);
+  resolved and skipped ones do not count. `hook` narrows it to one action
+  hook's incidents; a hook no Item has an incident of finds nothing (hooks
+  are per Type: it is no error). It combines with every other filter
+  (`types`, `in`, words) and is part of what a page token is bound to.
+- **`SearchItems` and `CountItems` only.** `ListItems` refuses it
+  (`INVALID_ARGUMENT` at `filter.incident`), as it does `filter.in`.
+- **Who:** anyone who may search. It is a search: visibility, narrowing,
+  a Type's `readers`, an agent session's scopes and a service's own Items
+  apply as to any search, in the SQL before the page, so ops sees only
+  what ops can read. **A customer is refused** (`filter.incident`): an
+  incident is never shown to one, so asking tells nothing.
+- **The rows.** A search with the filter fills each Item's `incidents`:
+  every incident of the Item not yet closed, exactly as `GetItem` shows
+  them to the same caller, whatever `hook` narrowed the search. They are
+  read for the whole page in one statement and set before
+  `policy.Project`, which decides who is shown them. Without the filter a
+  search fills none (as `Item.moves` is filled only with `waiting_on`).
+- **`order_by: incident_opened`** (`desc` for newest): by when the Item's
+  oldest incident not yet closed opened (the incident row's time, written
+  with the `hook_failed` that opened it); a closed one no longer counts.
+  Ties by Item ID; keyset pages as for `waiting_since`. Only with the
+  filter, else `INVALID_ARGUMENT` at `order_by`. Without it the filter
+  keeps the search's order, newest created first.
+- **The cost.** The condition is a semi-join on the existing partial index
+  `item_incidents_open` (the incidents not yet closed are few); no
+  migration. A plan test seeds 20,000 Items with resolved incidents and
+  holds four filtered searches to that index.
+- **pli:** `incident list [WORDS...] [--hook H] [FILTERS] [PAGING]
+  [--newest] [--count]` is `item search --has-incident`, oldest incident
+  first; `--count` is `item count`'s answer, and takes no `--newest` or
+  page. `item search` and `item count` take `--has-incident
+  [--incident-hook H]`; `--incident-hook` alone is a usage error.
+
+**Not built** (`docs/journal.md`, Later): filters on the incident's status
+or reason; a kernel "retry all for this hook"; the Inbox tab (PR 2); a
+live catch-up (`ListChanges`) on the Inbox.
+
+**Kernel changes:** `ItemFilter.incident`, `IncidentFilter`, the
+`incident_opened` order (kernel.v1 grows; no RPC); the filter, order and
+fill in `internal/itemservice` (`incidents.go`, `filter.go`, `reads.go`,
+`search.go`, `list.go`); the API's filter; pli. No migration, Type,
+lifecycle or dependency change. **Tests:** 17 new, in
+`ops_incidents_test.go` of the item service (11), the API (3) and pli
+(3). No existing test changed.
 
 ## Ventoux V2b and V2c, as built (2026-11-22)
 
