@@ -225,6 +225,13 @@ func (a *Activities) LoadItem(ctx context.Context, itemID string) (Snapshot, err
 			HookID: pa.Hook, CauseSeq: pa.CauseSeq, CorrelationID: pa.CorrelationID, Hop: pa.Hop,
 		})
 	}
+	// The retries asked for and not yet ended (incidents): a run started
+	// by the retry loads it as applied.
+	for _, r := range se.PendingRetries {
+		snap.PendingRetries = append(snap.PendingRetries, PendingRetry{
+			HookID: r.Hook, CauseSeq: r.CauseSeq, RetrySeq: r.RetrySeq, CorrelationID: r.CorrelationID, Hop: r.Hop,
+		})
+	}
 	if h := se.OpenHold; h != nil {
 		_, isReaction := ty.Reaction(h.Hook)
 		snap.Hold = &OpenHold{

@@ -268,6 +268,7 @@ func (a *Activities) confirmCause(ctx context.Context, in HookInput) error {
 	err = a.Items.Internal().ConfirmCause(ctx, itemservice.ConfirmCauseRequest{
 		ItemID: id, TypeID: in.TypeID, TypeVersion: in.TypeVersion, Hook: in.HookID,
 		CauseSeq: in.CauseSeq, Timer: in.Timer, Run: in.Run, IdempotencyKey: in.IdempotencyKey,
+		RetrySeq: in.RetrySeq,
 	})
 	// IsActivity: the tests call an activity as a plain method, where
 	// there is no activity logger to ask for.
@@ -287,12 +288,16 @@ func (a *Activities) HookFailed(ctx context.Context, in HookFailedInput) error {
 		return err
 	}
 	key := fmt.Sprintf("hook_failed:%s:%d:%s", in.Hook.ItemID, in.Hook.CauseSeq, in.Hook.HookID)
-	if in.Hook.Timer != "" {
+	switch {
+	case in.Hook.Timer != "":
 		key = "hook_failed:" + in.Hook.IdempotencyKey // one per run
+	case in.Hook.RetrySeq != 0:
+		// One per retry (incidents): the first run's record took the key above.
+		key = lifecycle.RetryFailedKey(in.Hook.ItemID, in.Hook.CauseSeq, in.Hook.HookID, in.Hook.RetrySeq)
 	}
 	_, err = a.Items.Internal().HookFailed(ctx, itemservice.HookFailedRequest{
 		IdempotencyKey: key, Principal: c.principal, ItemID: c.id, Reason: in.Reason, Attribution: c.attr,
-		Timer: in.Hook.Timer, Run: in.Hook.Run,
+		Timer: in.Hook.Timer, Run: in.Hook.Run, RetrySeq: in.Hook.RetrySeq,
 	})
 	if errors.Is(err, itemservice.ErrIdempotencyKeyReuse) {
 		return nil // already recorded for this entry

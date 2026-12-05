@@ -140,6 +140,14 @@ const versionEnrichGaveUpRecorded = "enrich-gave-up-recorded"
 // it: a LoadItem result recorded before the change has none.
 const versionEnrichFollowsInput = "enrich-follows-input"
 
+// versionIncidentRetry is the GetVersion change ID of incidents: an
+// incident_retried event (a person's retry of an action hook that gave
+// up) queues the hook to run again for its cause. It is asked only there,
+// so a history recorded before the change, which has no such event, never
+// reaches it. Retries LoadItem reports are not behind it: a LoadItem
+// result recorded before the change has none.
+const versionIncidentRetry = "incident-retry"
+
 // MaxRetryInterval caps the pause between two attempts of an activity. A
 // hook gives up when its next attempt cannot start within its budget, so it
 // may end up to this long before the budget runs out.
@@ -708,6 +716,15 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 	// migrated says the Item was migrated while this run was alive (step
 	// 3b): the run hands over once nothing it started is running.
 	var migrated bool
+	// retried marks the retries (by their incident_retried event) this run
+	// has queued or started: one both loaded and delivered runs once.
+	retried := map[int64]bool{}
+	addRetry := func(r PendingRetry) {
+		if !retried[r.RetrySeq] {
+			retried[r.RetrySeq] = true
+			s.PendingRetries = append(s.PendingRetries, r)
+		}
+	}
 	// addReaction queues a reaction for a trigger, unless that very one is
 	// queued already: a run that starts because of a trigger finds it in
 	// what LoadItem reported, and is then told of it too.
@@ -778,6 +795,13 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 						HookID: h.ID, CauseSeq: ev.Seq, CorrelationID: ev.CorrelationID, Hop: ev.Hop})
 				}
 			}
+		}
+		// A person retried an action hook that gave up (incidents): it runs
+		// again for its cause, whatever the state.
+		if ev.Op == lifecycle.OpIncidentRetried && ev.Hook != "" &&
+			workflow.GetVersion(ctx, versionIncidentRetry, workflow.DefaultVersion, 1) >= 1 {
+			addRetry(PendingRetry{HookID: ev.Hook, CauseSeq: ev.CauseSeq, RetrySeq: ev.Seq,
+				CorrelationID: ev.CorrelationID, Hop: ev.Hop})
 		}
 		enteredBy := "" // the hold whose allowed resolution this event is
 		switch {
@@ -963,6 +987,9 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 		gone = true
 	}
 	ready = true
+	for _, r := range s.PendingRetries {
+		retried[r.RetrySeq] = true // loaded: a delivery of the same retry adds nothing
+	}
 	budget := s.HookBudget
 	if budget <= 0 {
 		budget = DefaultHookBudget
@@ -1406,6 +1433,7 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 	handlersDone := func() bool { return workflow.AllHandlersFinished(ctx) }
 	busy := func() bool {
 		return running > 0 || s.Hold != nil || len(s.PendingEnrich) > 0 || len(s.PendingReruns) > 0 || len(s.PendingActions) > 0 ||
+			len(s.PendingRetries) > 0 ||
 			len(s.PendingUndos) > 0 || actingLive > 0 || len(s.PendingReactions) > 0
 	}
 
@@ -1456,6 +1484,13 @@ func runItem(ctx workflow.Context, in Input, closeDelay time.Duration) error {
 			s.PendingActions = nil
 			for _, pa := range actions {
 				startAction(pa)
+			}
+			retries := s.PendingRetries
+			s.PendingRetries = nil
+			for _, r := range retries {
+				hin := hookInput(r.HookID, r.CauseSeq, r.CorrelationID, r.Hop+1)
+				hin.RetrySeq = r.RetrySeq
+				runAction(hin)
 			}
 			if !undoCapped {
 				for _, u := range s.PendingUndos {

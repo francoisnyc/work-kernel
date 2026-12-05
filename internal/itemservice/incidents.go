@@ -331,10 +331,14 @@ func incidentsOf(ctx context.Context, q rowsQuerier, id uuid.UUID) ([]item.Incid
 	if err != nil {
 		return nil, fmt.Errorf("read incidents: %w", err)
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (item.Incident, error) {
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (item.Incident, error) {
 		var n item.Incident
 		return n, r.Scan(&n.ID, &n.Hook, &n.CauseSeq, &n.Status, &n.Reason, &n.OpenedSeq, &n.OpenedAt)
 	})
+	if len(out) == 0 {
+		return nil, err // nil, not empty: an Item with none reads as before
+	}
+	return out, err
 }
 
 // pendingRetries reads the retries asked for and not yet ended, with the
