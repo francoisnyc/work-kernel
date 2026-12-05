@@ -1213,6 +1213,12 @@ Only what the domains force, in the order they force it. Likely first:
 - issue keys, totals, `update_time`, search inside a container (the PoC apps'
   list in `docs/design.md`, "PoC apps as built: what the API lacked").
 
+**Item keys (PAY-123), planned 2026-12-05:** a keyed container's key (2 to
+16 characters, a capital letter first, then capitals and digits) and a
+number from its counter for every Item below it; the UUID stays the
+identity; a move gives a new key and the old one still finds the Item.
+Plan: `docs/plans/item-keys.md`.
+
 **Scaling: known limits.** The check runs per Item, in parallel, under the
 Item's row lock, and the item service is stateless, so it scales out; the
 bench measured about 1,300–1,500 writes/s with 16 writers and no lock waits
@@ -1231,6 +1237,8 @@ campaigns) brings it close:
 - **Link guards lock linked Items `FOR SHARE`:** a popular target (a sprint,
   a release) becomes contended. Rollups in place of scans over large link
   sets.
+- **Creates in one keyed container queue on its counter row** (Item keys,
+  planned): one row update per create, far below the measured write rate.
 - **One Postgres:** scale it up first; then shard by `namespace_id`, or by
   containment tree so a case and its children share a shard. The open rule:
   a guard locks only within its shard; links across shards are read
