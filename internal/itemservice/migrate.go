@@ -329,11 +329,15 @@ func (k *Service) notQuiet(ctx context.Context, tx pgx.Tx, id uuid.UUID, it lock
 	if err != nil {
 		return nil, err
 	}
+	reruns, err := k.owedReruns(ctx, tx, id, old, it.State, entered)
+	if err != nil {
+		return nil, err
+	}
 	actions, err := k.pendingActions(ctx, tx, id, old)
 	if err != nil {
 		return nil, err
 	}
-	if len(actions) > 0 || len(enrich) > 0 {
+	if len(actions) > 0 || len(enrich) > 0 || len(reruns) > 0 {
 		add(lifecycle.ActionUnfinished)
 	}
 	undos, err := k.pendingUndos(ctx, tx, id, old)

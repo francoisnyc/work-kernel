@@ -33,6 +33,9 @@ type Event struct {
 	// ClosesHold: the event closes a hold (resolves it, or an escape
 	// cancels it); Allowed: by applying the requested move.
 	ClosesHold, Allowed bool
+	// EnrichInputs are the enrich hooks' inputs an update changed
+	// (EnrichInputs): such an update starts the workflow, to run them again.
+	EnrichInputs []string
 }
 
 // StartsWorkflow reports whether an event needs the Item's workflow to be
@@ -52,6 +55,13 @@ func StartsWorkflow(t *typedef.Type, ev Event) bool {
 	// the Item's state a timer that needs a run to arm it. A run with
 	// nothing to do completes at once.
 	if ev.Op == OpMigrated {
+		return true
+	}
+	// An update that changed an enrich hook's input ("an enrich hook
+	// follows its input"): the run that ran the hooks for the entry has
+	// usually completed. One in a state whose hooks do not read it
+	// completes at once.
+	if len(ev.EnrichInputs) > 0 {
 		return true
 	}
 	// A hold closed any other way than allowed (denied, failed, canceled

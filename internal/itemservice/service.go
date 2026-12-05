@@ -587,6 +587,15 @@ func (k *Service) visibleItem(ctx context.Context, p item.Principal, id uuid.UUI
 	return it, policyScope, nil
 }
 
+// EnrichRerun is an enrich hook owed again for a change of its input: the
+// change is its cause, and its key is lifecycle.HookKey of the change.
+type EnrichRerun struct {
+	Hook          string
+	CauseSeq      int64 // the update that changed the input
+	CorrelationID string
+	Hop           int // of that update
+}
+
 // StateEntry says which state an Item is in and which event put it there.
 // It is what a workflow needs to pick up an Item mid-history. It holds state
 // names and opaque IDs only: no field values, so there is nothing for
@@ -611,6 +620,11 @@ type StateEntry struct {
 	// entered the state (track 1, item 6, step 3a). The loader runs these,
 	// not the current version's enrich hooks of the state.
 	PendingEnrich []string
+	// EnrichReruns are the enrich hooks owed again for the current entry
+	// because a person, an agent, a service or a customer changed one of
+	// their inputs since ("an enrich hook follows its input"): per hook,
+	// the latest such change not yet settled, in the Type's order.
+	EnrichReruns []EnrichRerun
 	// PendingActions are the action hooks not yet completed, for any entry
 	// of their state, not just the current one: an action is never dropped
 	// because the Item moved on (or the worker died).
@@ -702,6 +716,9 @@ func (k *Service) StateEntry(ctx context.Context, id uuid.UUID) (StateEntry, err
 		return StateEntry{}, err
 	}
 	if se.PendingEnrich, err = k.owedEnrich(ctx, k.pool, id, ty, se.State, se.EnteredSeq, se.HooksRun); err != nil {
+		return StateEntry{}, err
+	}
+	if se.EnrichReruns, err = k.owedReruns(ctx, k.pool, id, ty, se.State, se.EnteredSeq); err != nil {
 		return StateEntry{}, err
 	}
 	if se.PendingActions, err = k.pendingActions(ctx, k.pool, id, ty); err != nil {

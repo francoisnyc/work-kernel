@@ -129,10 +129,50 @@ func (k *Service) owedEnrich(ctx context.Context, q rowsQuerier, id uuid.UUID, c
 	if err != nil {
 		return nil, err
 	}
+	latest, err := latestChanges(ctx, q, id, ty, state, entered)
+	if err != nil {
+		return nil, err
+	}
 	var out []string
 	for _, h := range lifecycle.EnrichHooks(ty, state) {
+		if _, changed := latest[h.ID]; changed {
+			continue // superseded by a change of its input: owedReruns
+		}
 		if !slices.Contains(ran, h.ID) {
 			out = append(out, h.ID)
+		}
+	}
+	return out, nil
+}
+
+// owedReruns returns the enrich hooks owed again for the latest change of
+// their input in the entry at entered, in the Type's order.
+func (k *Service) owedReruns(ctx context.Context, q rowsQuerier, id uuid.UUID, cur *typedef.Type,
+	state string, entered int64) ([]EnrichRerun, error) {
+	ev, err := k.readEntryVersions(ctx, q, id, cur)
+	if err != nil {
+		return nil, err
+	}
+	ty, err := ev.at(ctx, entered)
+	if err != nil {
+		return nil, err
+	}
+	latest, err := latestChanges(ctx, q, id, ty, state, entered)
+	if err != nil {
+		return nil, err
+	}
+	var out []EnrichRerun
+	for _, h := range lifecycle.EnrichHooks(ty, state) {
+		c, ok := latest[h.ID]
+		if !ok {
+			continue
+		}
+		ran, err := hooksRanFor(ctx, q, id, c.CauseSeq)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(ran, h.ID) {
+			out = append(out, c)
 		}
 	}
 	return out, nil

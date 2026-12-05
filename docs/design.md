@@ -3500,6 +3500,10 @@ these becomes true:
 What happens after a hook's budget runs out, so that nothing is dropped and
 someone can act. Specified here; to build next.
 
+An enrich hook needs none of this to catch up: it runs again when its
+input changes (see "An enrich hook follows its input, as built"), so
+incidents remain for action hooks.
+
 - **Checks are unchanged.** A check fails closed: its hold resolves as
   error (`budget_exhausted`, or a connector reason), the request stays where
   it was, and the requester asking again is their rerun (a new hold, a new
@@ -8473,6 +8477,105 @@ shared database would close `@1` to `@5` for its other tests),
 `internal/api/decided_by_test.go`, `pkg/askperson/decided_by_test.go`.
 Existing tests gained `@6` (counts, lists, labels, hints, the reading's
 sentence) and ask with it (the coordinator's commits, owner-approved).
+
+## An enrich hook follows its input, as built (2026-12-05)
+
+The rerun the ticket triage step left out. A ticket created in triage with
+no customer ID gets `f_plan: unknown` (get_plan's fallback) and a
+`hook_failed` for get_credit_status. Setting the customer ID later, still
+in triage, did nothing: the update enters no state, so the relay started no
+run (the entry's run had completed), and nothing owed the hooks again. The
+owner's answers at Phase A (through the coordinator): automatic, inputs
+from the hook's own `reads`, no Type key, existing ticket versions included;
+narrower than "Next step: incidents", which remains for action hooks.
+
+**The rule.** While an Item is in an enrich hook's state, an update that
+sets or clears one of the hook's `reads` runs the hook again for that
+entry, caused by the update.
+
+- **Who counts** (the loop guard): an update by a person, an agent, a
+  service or a customer. A hook's write (an enrich hook's value, a check's
+  correction), a reaction's and the timer's never do, so hooks cannot set
+  each other off. Only an `update` counts: an event that enters a state
+  runs the state's hooks as an entry. A mirrored Type follows nothing
+  (Later).
+- **The key** is the hook's key for the update,
+  `hook:<item>:<update seq>:<hook>`: one write per hook and cause (its
+  value, its fallback or `hook_failed`). The entry's key is already taken
+  by what settled the entry, so it could not be reused. Connector stores
+  play no part: an enrich hook is read-only and sends the connector no key.
+- **Only the latest cause writes.** Per hook, its cause in the entry the
+  Item is in is the latest such update since the entry, else the entry.
+  The item service admits an enrich hook's write (value, fallback,
+  `hook_failed`) only for that cause; anything else is refused as a cause
+  not confirmed (`ErrCauseNotConfirmed`) and nothing is written. So a
+  first rerun overtaken by a second change writes nothing, and neither
+  does a slow entry run once its input changed. A write for an update
+  made in a state the Item has since left is refused too. A write caused
+  by an entry the Item has left is judged as before (not bound).
+- **What is owed** (the loader and the migrate's quiet check read the same
+  thing): `StateEntry.PendingEnrich` is the entry's hooks with no change
+  since, not yet settled; `StateEntry.EnrichReruns` is, per hook, the
+  latest change not yet settled (no event by the hook caused by it). A
+  rerun owed is `action_unfinished` to a migrate.
+- **What is overwritten:** whatever the hook writes, as on entry: the
+  fallback (`unknown` becomes `pro`), and a person's hand edit of that
+  field. A cleared input reruns the hooks, which fail for good: get_plan
+  writes `unknown` again, and a hook with no fallback records `hook_failed`
+  and leaves its old value in place (Later).
+
+**The pure rules** (`internal/lifecycle/enrich_follows.go`):
+`EnrichInputs(type, change)`, the relay's half (it knows the Type, not the
+state): the fields among those changed that any enrich hook reads;
+`RerunsEnrich(type, state, change)`, the state's hooks a change reruns, for
+the item service; `ReadsChanged(reads, changed)`, for the workflow, which
+has the hooks' reads but not the Type. `StartsWorkflow` starts a run for an
+update with enrich inputs (in a state whose hooks do not read them, the run
+completes at once).
+
+**The relay** reads each event's actor and sends `Event.EnrichInputs`, the
+inputs an update changed: IDs only, sorted; nil for every other event.
+`FieldIDs` stays the at-fields.
+
+**The workflow.** `HookSpec.Reads` carries each enrich hook's reads.
+- An update whose `EnrichInputs` an enrich hook of the current state reads
+  queues a rerun (`Snapshot.PendingReruns`), one per hook, the latest,
+  caused by the update, one hop below it. Entering a state drops them. The
+  main loop starts them as it starts the entry's hooks; giving up is as
+  for an entry (`EnrichFallback`, or `EnrichGaveUp` for the change).
+- Behind `workflow.GetVersion` (change ID `enrich-follows-input`), asked
+  only where a rerun is queued. A history recorded before the change never
+  reaches it: the relay sent no `EnrichInputs`.
+- A run started by the update loads the update as applied, so `LoadItem`
+  reports the reruns owed (`PendingReruns`, from `EnrichReruns`). A
+  `LoadItem` result recorded before the change has none.
+
+**What a reader sees.** The history gains the hooks' writes caused by the
+update ("f_plan set by get_plan"), after the earlier fallback and
+`hook_failed` lines; the fields fill in. The item page hears it through
+`ListChanges`, a customer's page on its 20 s re-read. No UI change.
+
+**What a Type author sees:** nothing. No new key, no new Type version:
+every enrich hook already declares `reads`. The nine tickets stuck in
+triage need no repair: setting their customer ID reruns both hooks.
+
+**Not built** (`docs/journal.md`, Later): a cleared input does not clear a
+no-fallback hook's old output; mirrored Items follow nothing; a superseded
+rerun still calls its read-only connector once before its write is
+refused (no confirm-before-call for enrich hooks).
+
+No schema, proto, API, payload-shape, Type-version or dependency change.
+**Tests:** `internal/lifecycle/enrich_follows_test.go`,
+`internal/relay/enrich_follows_test.go`,
+`internal/itemservice/enrich_follows_test.go`,
+`internal/workflow/enrich_follows_workflow_test.go`,
+`internal/workflow/enrich_follows_e2e_test.go` (ticket@3 end to end;
+`LoadItem`; replay of `ticket_v3_input_changed_before_follow.json`,
+recorded on main before the change, and of
+`ticket_v3_enrich_follows_input.json`, the loader's path),
+`internal/workflow/enrich_follows_live_e2e_test.go` (replay of
+`ticket_v3_enrich_follows_live_run.json`, the live-run path through the
+`GetVersion` branch). No existing test changed.
 
 ## Out of scope for the spike
 
