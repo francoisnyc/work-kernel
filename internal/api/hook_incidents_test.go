@@ -1,7 +1,7 @@
 // Tests for incidents through the public API (docs/design.md, "Next step:
-// incidents"): Item.incidents on GetItem; RetryIncident and SkipIncident,
-// their answers and refusals; the history's INCIDENT_RETRIED and
-// HOOK_SKIPPED. The kernel's own writes (the hook giving up) are played
+// incidents"), on ticket v4's create_invoice: Item.incidents on GetItem;
+// RetryIncident and SkipIncident, their answers and refusals; the
+// history's INCIDENT_RETRIED and HOOK_SKIPPED. The kernel's own writes (the hook giving up) are played
 // through the internal door, as the worker plays them.
 package api_test
 
@@ -17,65 +17,50 @@ import (
 	"github.com/francoisnyc/work-kernel/internal/api"
 	"github.com/francoisnyc/work-kernel/internal/item"
 	"github.com/francoisnyc/work-kernel/internal/itemservice"
-	"github.com/francoisnyc/work-kernel/internal/typedef"
 )
 
-// apiinc: an order placed by its action hook. placed -> closed is for
-// apiinc_clerk only: ana holds it, bob does not. sam holds ops.
-const apiIncSrc = `
-id: apiinc
-version: 1
-initial_state: new
-fields:
-  - {id: f_customer, type: string}
-  - {id: f_amount,   type: int}
-  - {id: f_order,    type: string}
-states:
-  - {id: new,    category: todo}
-  - {id: placed, category: active}
-  - {id: closed, category: done}
-transitions:
-  - {from: new, to: placed}
-  - {from: placed, to: closed, allowed: ['role:apiinc_clerk']}
-hooks:
-  - {id: place, on: enter, state: placed, kind: action, action: erp.create_invoice,
-     reads: [f_customer, f_amount], writes: [f_order]}
-`
-
-const apiIncV1 = "namespaces/acme/types/apiinc/versions/1"
+const ticketV4 = "namespaces/acme/types/ticket/versions/4"
 
 var apiIncOnce sync.Once
 
+// apiIncSetup grants sam ops in acme. ana holds approver; anyone on staff
+// (ana, bob) may move an approved ticket on, and so may retry.
 func apiIncSetup(t *testing.T) {
 	t.Helper()
 	apiIncOnce.Do(func() {
-		ty, err := typedef.Parse([]byte(apiIncSrc))
-		if err != nil {
-			t.Fatalf("parse apiinc: %v", err)
-		}
-		if err := k.RegisterType(testCtx(t), ty); err != nil {
-			t.Fatalf("register apiinc: %v", err)
-		}
 		if _, err := pool.Exec(testCtx(t), `insert into principal_roles (namespace_id, principal, role)
-			values ('acme', 'user:ana', 'apiinc_clerk'), ('acme', 'user:sam', 'ops') on conflict do nothing`); err != nil {
-			t.Fatalf("grant roles: %v", err)
+			values ('acme', 'user:sam', 'ops') on conflict do nothing`); err != nil {
+			t.Fatalf("grant ops: %v", err)
 		}
 	})
 }
 
-// gaveUpOrder creates an order as ana, places it (event 2), and records
-// that place gave up (event 3). It returns the order's name and its
-// incident's.
+// gaveUpOrder walks a ticket v4 to approved (event 5, the check allowed
+// through the internal door) and records that create_invoice gave up
+// (event 6). It returns the ticket's name and its incident's.
 func gaveUpOrder(t *testing.T) (string, string) {
 	t.Helper()
 	apiIncSetup(t)
-	name := create(t, "ana", apiIncV1, map[string]any{"f_customer": "c-1", "f_amount": 100}).Item.Name
-	transition(t, "ana", name, "placed")
-	id := itemID(t, name)
+	name := create(t, "ana", ticketV4, map[string]any{
+		"f_title": "Onboarding", "f_customer_id": "c-1", "f_amount": 100, "f_assignee": "user-bob",
+	}).Item.Name
+	transition(t, "ana", name, "open")
+	transition(t, "ana", name, "in_progress")
+	held := transition(t, "ana", name, "approved")
+	id, holdID := itemID(t, name), itemID(t, held.Hold)
+	if _, err := k.Internal().ResolveHold(testCtx(t), itemservice.ResolveHoldRequest{
+		IdempotencyKey: "hold:" + holdID.String(), Principal: item.Principal{Actor: "hook:ticket:erp_check"},
+		ItemID: id, HoldID: holdID, Verdict: itemservice.VerdictAllow,
+		Attribution: item.Attribution{OriginatingHook: "hook:ticket@v4:erp_check",
+			CausationID: fmt.Sprintf("%s:%d", id, held.ItemSeq), Hop: 1},
+	}); err != nil {
+		t.Fatalf("allow the approval: %v", err)
+	}
 	if _, err := k.Internal().HookFailed(testCtx(t), itemservice.HookFailedRequest{
-		IdempotencyKey: fmt.Sprintf("hook_failed:%s:2:place", id), Principal: item.Principal{Actor: "hook:apiinc:place"},
-		ItemID: id, Reason: "budget_exhausted",
-		Attribution: item.Attribution{OriginatingHook: "hook:apiinc@v1:place", CausationID: fmt.Sprintf("%s:2", id), Hop: 1},
+		IdempotencyKey: fmt.Sprintf("hook_failed:%s:5:create_invoice", id),
+		Principal:      item.Principal{Actor: "hook:ticket:create_invoice"}, ItemID: id, Reason: "budget_exhausted",
+		Attribution: item.Attribution{OriginatingHook: "hook:ticket@v4:create_invoice",
+			CausationID: fmt.Sprintf("%s:5", id), Hop: 2},
 	}); err != nil {
 		t.Fatalf("HookFailed: %v", err)
 	}
@@ -107,10 +92,10 @@ func TestIncident_GetItemShowsIt(t *testing.T) {
 		t.Fatalf("incidents = %v, want one", got)
 	}
 	i := got[0]
-	if !strings.HasPrefix(i.Name, name+"/incidents/") || i.Name != inc || i.Hook != "place" ||
+	if !strings.HasPrefix(i.Name, name+"/incidents/") || i.Name != inc || i.Hook != "create_invoice" ||
 		i.Status != kernelv1.IncidentStatus_INCIDENT_STATUS_OPEN || i.Reason != "BUDGET_EXHAUSTED" ||
-		i.CauseSeq != 2 || i.OpenTime == nil {
-		t.Errorf("incident = %v; want %s/incidents/..., place, OPEN, BUDGET_EXHAUSTED, cause 2, an open time", i, name)
+		i.CauseSeq != 5 || i.OpenTime == nil {
+		t.Errorf("incident = %v; want %s/incidents/..., create_invoice, OPEN, BUDGET_EXHAUSTED, cause 5, an open time", i, name)
 	}
 }
 
@@ -124,15 +109,15 @@ func TestRetryIncident_API(t *testing.T) {
 		t.Fatalf("RetryIncident: %v", err)
 	}
 	m := res.Msg
-	if m.ItemSeq != 4 || m.CommitSeq == 0 || m.Item.GetName() != name || len(m.Item.Incidents) != 1 ||
+	if m.ItemSeq != 7 || m.CommitSeq == 0 || m.Item.GetName() != name || len(m.Item.Incidents) != 1 ||
 		m.Item.Incidents[0].Status != kernelv1.IncidentStatus_INCIDENT_STATUS_RETRYING {
-		t.Errorf("RetryIncident = %v; want item_seq 4, a commit_seq, the Item with its incident RETRYING", m)
+		t.Errorf("RetryIncident = %v; want item_seq 7, a commit_seq, the Item with its incident RETRYING", m)
 	}
 	events := history(t, "ana", name)
 	last := events[len(events)-1]
-	if last.Kind != kernelv1.ItemEventKind_ITEM_EVENT_KIND_INCIDENT_RETRIED || last.Hook != "place" ||
+	if last.Kind != kernelv1.ItemEventKind_ITEM_EVENT_KIND_INCIDENT_RETRIED || last.Hook != "create_invoice" ||
 		last.Incident != inc || last.Actor != "user:ana" || last.Fields != nil {
-		t.Errorf("event = %v, want INCIDENT_RETRIED of place, %s, by user:ana, no fields", last, inc)
+		t.Errorf("event = %v, want INCIDENT_RETRIED of create_invoice, %s, by user:ana, no fields", last, inc)
 	}
 }
 
@@ -141,10 +126,8 @@ func TestRetryIncident_API(t *testing.T) {
 func TestRetryIncident_API_Refusals(t *testing.T) {
 	name, inc := gaveUpOrder(t)
 	other, _ := gaveUpOrder(t)
-	_, err := retryIncident(t, "bob", inc, "")
-	apiError(t, "bob, who may not move it", err, connect.CodePermissionDenied, "NOT_ALLOWED")
 	bot := asAgent("bot", startSession(t, "bot", "user:ana", []string{"namespaces/acme"}, "read", "transition:*"))
-	_, err = bot.RetryIncident(testCtx(t), connect.NewRequest(&kernelv1.RetryIncidentRequest{Name: inc, RequestId: newID()}))
+	_, err := bot.RetryIncident(testCtx(t), connect.NewRequest(&kernelv1.RetryIncidentRequest{Name: inc, RequestId: newID()}))
 	apiError(t, "an agent for ana", err, connect.CodePermissionDenied, "NOT_ALLOWED")
 	_, err = retryIncident(t, "ana", other+"/incidents/"+strings.TrimPrefix(inc, name+"/incidents/"), "")
 	apiError(t, "the incident under another Item", err, connect.CodeNotFound, "NOT_FOUND")
@@ -168,7 +151,7 @@ func TestRetryIncident_API_Refusals(t *testing.T) {
 	}
 	etag := get(t, "ana", name).Etag
 	if _, err := as("ana").UpdateItem(testCtx(t), connect.NewRequest(&kernelv1.UpdateItemRequest{
-		Name: name, RequestId: newID(), Fields: fields(t, map[string]any{"f_amount": 200}),
+		Name: name, RequestId: newID(), Fields: fields(t, map[string]any{"f_title": "renamed"}),
 	})); err != nil {
 		t.Fatalf("update: %v", err)
 	}
@@ -191,7 +174,7 @@ func TestRetryIncident_API_Refusals(t *testing.T) {
 func TestSkipIncident_API(t *testing.T) {
 	name, inc := gaveUpOrder(t)
 	_, err := skipIncident(t, "ana", inc, kernelv1.SkipReason_SKIP_REASON_DONE_BY_HAND)
-	apiError(t, "a clerk skips", err, connect.CodePermissionDenied, "NOT_ALLOWED")
+	apiError(t, "staff who may retry skip", err, connect.CodePermissionDenied, "NOT_ALLOWED")
 	_, err = skipIncident(t, "sam-acme", inc, kernelv1.SkipReason_SKIP_REASON_UNSPECIFIED)
 	if ce := apiError(t, "no reason", err, connect.CodeInvalidArgument, "INVALID_REQUEST"); ce != nil {
 		if v := violations(t, ce); len(v) != 1 || v[0] != "reason" {
@@ -202,14 +185,14 @@ func TestSkipIncident_API(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SkipIncident: %v", err)
 	}
-	if res.Msg.ItemSeq != 4 || len(res.Msg.Item.Incidents) != 0 {
-		t.Errorf("SkipIncident = %v; want item_seq 4 and no incident left", res.Msg)
+	if res.Msg.ItemSeq != 7 || len(res.Msg.Item.Incidents) != 0 {
+		t.Errorf("SkipIncident = %v; want item_seq 7 and no incident left", res.Msg)
 	}
 	events := history(t, "ana", name)
 	last := events[len(events)-1]
-	if last.Kind != kernelv1.ItemEventKind_ITEM_EVENT_KIND_HOOK_SKIPPED || last.Hook != "place" ||
+	if last.Kind != kernelv1.ItemEventKind_ITEM_EVENT_KIND_HOOK_SKIPPED || last.Hook != "create_invoice" ||
 		last.Incident != inc || last.Reason != "DONE_BY_HAND" || last.Actor != "user:sam" {
-		t.Errorf("event = %v, want HOOK_SKIPPED of place, %s, DONE_BY_HAND, by user:sam", last, inc)
+		t.Errorf("event = %v, want HOOK_SKIPPED of create_invoice, %s, DONE_BY_HAND, by user:sam", last, inc)
 	}
 	_, err = skipIncident(t, "sam-acme", inc, kernelv1.SkipReason_SKIP_REASON_NOT_NEEDED)
 	apiError(t, "a second skip", err, connect.CodeFailedPrecondition, "INCIDENT_NOT_OPEN")

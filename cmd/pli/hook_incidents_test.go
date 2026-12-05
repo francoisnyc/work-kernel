@@ -20,7 +20,6 @@ import (
 
 	"github.com/francoisnyc/work-kernel/internal/item"
 	"github.com/francoisnyc/work-kernel/internal/itemservice"
-	"github.com/francoisnyc/work-kernel/internal/typedef"
 )
 
 // pliKernel and pliPool are the test server's item service and database,
@@ -31,31 +30,13 @@ var (
 	pliPool   *pgxpool.Pool
 )
 
-const pliIncSrc = `
-id: pliinc
-version: 1
-initial_state: new
-fields:
-  - {id: f_customer, type: string}
-  - {id: f_amount,   type: int}
-  - {id: f_order,    type: string}
-states:
-  - {id: new,    category: todo}
-  - {id: placed, category: active}
-  - {id: closed, category: done}
-transitions:
-  - {from: new, to: placed}
-  - {from: placed, to: closed, allowed: ['role:pliinc_clerk']}
-hooks:
-  - {id: place, on: enter, state: placed, kind: action, action: erp.create_invoice,
-     reads: [f_customer, f_amount], writes: [f_order]}
-`
-
 var pliIncOnce sync.Once
 
-// pliGaveUp creates an order as ana (who holds pliinc_clerk and ops; bob
-// holds neither), places it, and records that place gave up. It returns
-// the order's name and its incident's.
+// pliGaveUp walks a ticket v4 to approved as ana (event 5; the check is
+// allowed through the internal door) and records that create_invoice gave
+// up (event 6). ana holds approver and ops; bob, on staff, may move an
+// approved ticket on and so may retry, but holds no ops. It returns the
+// ticket's name and its incident's.
 func pliGaveUp(t *testing.T) (string, string) {
 	t.Helper()
 	if pliKernel == nil || pliPool == nil {
@@ -63,25 +44,28 @@ func pliGaveUp(t *testing.T) (string, string) {
 	}
 	ctx := context.Background()
 	pliIncOnce.Do(func() {
-		ty, err := typedef.Parse([]byte(pliIncSrc))
-		if err != nil {
-			t.Fatalf("parse: %v", err)
-		}
-		if err := pliKernel.RegisterType(ctx, ty); err != nil {
-			t.Fatalf("register: %v", err)
-		}
 		if _, err := pliPool.Exec(ctx, `insert into principal_roles (namespace_id, principal, role)
-			values ('acme', 'user:ana', 'pliinc_clerk'), ('acme', 'user:ana', 'ops') on conflict do nothing`); err != nil {
-			t.Fatalf("grant roles: %v", err)
+			values ('acme', 'user:ana', 'ops') on conflict do nothing`); err != nil {
+			t.Fatalf("grant ops: %v", err)
 		}
 	})
-	name := create(t, "ana", "--type", "pliinc@1", "--set", "f_customer=c-1", "--set", "f_amount=100")
-	ok(t, "ana", "item", "transition", name, "--to", "placed")
-	id := uuid.MustParse(bareID(name))
+	name := create(t, "ana", "--type", "ticket@4", "--set", "f_title=Onboarding", "--set", "f_customer_id=c-1",
+		"--set", "f_amount=100", "--set", "f_assignee=user-bob")
+	ok(t, "ana", "item", "transition", name, "--to", "open")
+	ok(t, "ana", "item", "transition", name, "--to", "in_progress")
+	held := ok(t, "ana", "item", "transition", name, "--to", "approved")
+	id, holdID := uuid.MustParse(bareID(name)), uuid.MustParse(bareID(held["hold"].(string)))
+	if _, err := pliKernel.Internal().ResolveHold(ctx, itemservice.ResolveHoldRequest{
+		IdempotencyKey: "hold:" + holdID.String(), Principal: item.Principal{Actor: "hook:ticket:erp_check"},
+		ItemID: id, HoldID: holdID, Verdict: itemservice.VerdictAllow,
+		Attribution: item.Attribution{OriginatingHook: "hook:ticket@v4:erp_check", CausationID: fmt.Sprintf("%s:4", id), Hop: 1},
+	}); err != nil {
+		t.Fatalf("allow the approval: %v", err)
+	}
 	if _, err := pliKernel.Internal().HookFailed(ctx, itemservice.HookFailedRequest{
-		IdempotencyKey: fmt.Sprintf("hook_failed:%s:2:place", id), Principal: item.Principal{Actor: "hook:pliinc:place"},
-		ItemID: id, Reason: "action_failed",
-		Attribution: item.Attribution{OriginatingHook: "hook:pliinc@v1:place", CausationID: fmt.Sprintf("%s:2", id), Hop: 1},
+		IdempotencyKey: fmt.Sprintf("hook_failed:%s:5:create_invoice", id),
+		Principal:      item.Principal{Actor: "hook:ticket:create_invoice"}, ItemID: id, Reason: "action_failed",
+		Attribution: item.Attribution{OriginatingHook: "hook:ticket@v4:create_invoice", CausationID: fmt.Sprintf("%s:5", id), Hop: 2},
 	}); err != nil {
 		t.Fatalf("HookFailed: %v", err)
 	}
@@ -90,8 +74,8 @@ func pliGaveUp(t *testing.T) (string, string) {
 		t.Fatalf("item get: incidents %v, want one", incs)
 	}
 	inc := incs[0].(map[string]any)
-	if inc["hook"] != "place" || inc["status"] != "INCIDENT_STATUS_OPEN" || inc["reason"] != "ACTION_FAILED" {
-		t.Errorf("incident = %v, want place, OPEN, ACTION_FAILED", inc)
+	if inc["hook"] != "create_invoice" || inc["status"] != "INCIDENT_STATUS_OPEN" || inc["reason"] != "ACTION_FAILED" {
+		t.Errorf("incident = %v, want create_invoice, OPEN, ACTION_FAILED", inc)
 	}
 	return name, inc["name"].(string)
 }
@@ -100,11 +84,12 @@ func pliGaveUp(t *testing.T) (string, string) {
 // the answer is the Item with the incident RETRYING.
 func TestPli_IncidentRetry(t *testing.T) {
 	name, inc := pliGaveUp(t)
-	fails(t, "bob", "PERMISSION_DENIED NOT_ALLOWED", "incident", "retry", inc)
-	out := ok(t, "ana", "incident", "retry", bareID(name), bareID(inc))
+	ok(t, "bot", "agent", "start", "--for", "user:ana", "--scopes", "namespace", "--powers", "read")
+	fails(t, "bot", "PERMISSION_DENIED NOT_ALLOWED", "incident", "retry", inc)
+	out := ok(t, "bob", "incident", "retry", bareID(name), bareID(inc))
 	incs, _ := itemOf(t, out)["incidents"].([]any)
-	if out["item_seq"] != "4" || len(incs) != 1 || incs[0].(map[string]any)["status"] != "INCIDENT_STATUS_RETRYING" {
-		t.Errorf("incident retry = %v, want item_seq 4 and the incident RETRYING", out)
+	if out["item_seq"] != "7" || len(incs) != 1 || incs[0].(map[string]any)["status"] != "INCIDENT_STATUS_RETRYING" {
+		t.Errorf("incident retry = %v, want item_seq 7 and the incident RETRYING", out)
 	}
 	fails(t, "ana", "FAILED_PRECONDITION INCIDENT_NOT_OPEN", "incident", "retry", inc)
 
@@ -117,7 +102,8 @@ func TestPli_IncidentRetry(t *testing.T) {
 	}
 }
 
-// Skip needs a reason; ops only. The history shows it.
+// Skip needs a reason; ops only (bob may retry, not skip). The history
+// shows it.
 func TestPli_IncidentSkip(t *testing.T) {
 	name, inc := pliGaveUp(t)
 	for _, args := range [][]string{
