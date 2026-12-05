@@ -120,6 +120,20 @@ service ItemService {
   rpc LinkItems(LinkItemsRequest) returns (LinkItemsResponse);
   // Remove a link, with the same rules as LinkItems.
   rpc UnlinkItems(UnlinkItemsRequest) returns (UnlinkItemsResponse);
+
+  // Run an action hook that gave up again (an incident, Item.incidents):
+  // the same key as its first run, its inputs read again. Anyone who may
+  // make a move out of the Item's state, or who holds ops; never an
+  // agent, a service or a customer. The incident is then RETRYING until
+  // the hook writes back (it closes) or gives up again (it is OPEN again).
+  // An incident that is not OPEN is FAILED_PRECONDITION
+  // (INCIDENT_NOT_OPEN).
+  rpc RetryIncident(RetryIncidentRequest) returns (RetryIncidentResponse);
+  // Close an incident without running its hook: the effect is given up on
+  // purpose, and the action counts as done for its entry. Ops only, with a
+  // reason. An incident that is not OPEN is FAILED_PRECONDITION
+  // (INCIDENT_NOT_OPEN).
+  rpc SkipIncident(SkipIncidentRequest) returns (SkipIncidentResponse);
 }
 
 // An Item as the caller may see it.
@@ -195,6 +209,78 @@ message Item {
   // Set when the Item is mirrored from a workflow (its Type declares
   // mirror): who keeps it, the source's ID and the last source_seq applied.
   Mirror mirror = 20;
+  // The Item's incidents not yet closed, oldest first: action hooks that
+  // gave up (their budget ran out, or they failed for good), for someone
+  // to retry or skip. Filled by GetItem and by every write's answer; never
+  // for a customer.
+  repeated Incident incidents = 21;
+}
+
+// An action hook that gave up for one entry of its state (Item.incidents).
+// Codes and names only, never a field value.
+message Incident {
+  // namespaces/{ns}/items/{item}/incidents/{incident}
+  string name = 1;
+  // The action hook's ID in the Item's Type version.
+  string hook = 2;
+  IncidentStatus status = 3;
+  // Why it last gave up, in UPPER_SNAKE: BUDGET_EXHAUSTED or ACTION_FAILED.
+  string reason = 4;
+  // The item_seq of the event the action is bound to (the entry into its
+  // state, or an applied reaction).
+  int64 cause_seq = 5;
+  // When it opened: the time of the hook_failed that opened it.
+  google.protobuf.Timestamp open_time = 6;
+}
+
+enum IncidentStatus {
+  INCIDENT_STATUS_UNSPECIFIED = 0;
+  // Waiting for someone: RetryIncident or SkipIncident.
+  INCIDENT_STATUS_OPEN = 1;
+  // A retry was asked for and has not ended.
+  INCIDENT_STATUS_RETRYING = 2;
+}
+
+// Why ops skipped an incident.
+enum SkipReason {
+  SKIP_REASON_UNSPECIFIED = 0;
+  // Someone made the effect by hand.
+  SKIP_REASON_DONE_BY_HAND = 1;
+  // The effect is no longer wanted.
+  SKIP_REASON_NOT_NEEDED = 2;
+}
+
+message RetryIncidentRequest {
+  // namespaces/{ns}/items/{item}/incidents/{incident}
+  string name = 1;
+  // Required; see CreateItemRequest.request_id.
+  string request_id = 2;
+  // Optional if-match on the Item, as on UpdateItemRequest.
+  string etag = 3;
+}
+
+message RetryIncidentResponse {
+  // The Item after the write, its incidents included.
+  Item item = 1;
+  int64 item_seq = 2;
+  int64 commit_seq = 3;
+}
+
+message SkipIncidentRequest {
+  // namespaces/{ns}/items/{item}/incidents/{incident}
+  string name = 1;
+  // Required; see CreateItemRequest.request_id.
+  string request_id = 2;
+  // Optional if-match on the Item, as on UpdateItemRequest.
+  string etag = 3;
+  // Required.
+  SkipReason reason = 4;
+}
+
+message SkipIncidentResponse {
+  Item item = 1;
+  int64 item_seq = 2;
+  int64 commit_seq = 3;
 }
 
 // What a mirrored Item mirrors (Item.mirror).
@@ -680,9 +766,9 @@ message ItemEvent {
   string requested_state = 15;
   // The hold a held transition opened, resolved or canceled.
   string hold = 16;
-  // HOOK_FAILED: the hook.
+  // HOOK_FAILED, INCIDENT_RETRIED, HOOK_SKIPPED: the hook.
   string hook = 17;
-  // TRANSITION_DENIED, TRANSITION_FAILED, HOOK_FAILED: a code.
+  // TRANSITION_DENIED, TRANSITION_FAILED, HOOK_FAILED, HOOK_SKIPPED: a code.
   string reason = 18;
 
   // The fields this event set, with the values it set; a cleared field is
@@ -732,6 +818,9 @@ message ItemEvent {
   // MIRRORED, and CREATED by MirrorItem: the source's order number the
   // write carried.
   int64 source_seq = 37;
+  // INCIDENT_RETRIED and HOOK_SKIPPED: the incident,
+  // namespaces/{ns}/items/{item}/incidents/{incident}.
+  string incident = 38;
 }
 
 enum ItemEventKind {
@@ -771,6 +860,13 @@ enum ItemEventKind {
   // and cleared, to_state the state when it changed (from_state the one
   // left), source_seq the source's order number.
   ITEM_EVENT_KIND_MIRRORED = 15;
+  // Someone asked for an action hook that gave up to run again: hook names
+  // it, incident the incident. No field or state change.
+  ITEM_EVENT_KIND_INCIDENT_RETRIED = 16;
+  // Ops closed an incident without running its hook: hook names it,
+  // incident the incident, reason why (DONE_BY_HAND, NOT_NEEDED). No field
+  // or state change.
+  ITEM_EVENT_KIND_HOOK_SKIPPED = 17;
 }
 
 message StartAgentSessionRequest {

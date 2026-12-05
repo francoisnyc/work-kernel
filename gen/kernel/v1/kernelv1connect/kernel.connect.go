@@ -106,6 +106,12 @@ const (
 	ItemServiceLinkItemsProcedure = "/kernel.v1.ItemService/LinkItems"
 	// ItemServiceUnlinkItemsProcedure is the fully-qualified name of the ItemService's UnlinkItems RPC.
 	ItemServiceUnlinkItemsProcedure = "/kernel.v1.ItemService/UnlinkItems"
+	// ItemServiceRetryIncidentProcedure is the fully-qualified name of the ItemService's RetryIncident
+	// RPC.
+	ItemServiceRetryIncidentProcedure = "/kernel.v1.ItemService/RetryIncident"
+	// ItemServiceSkipIncidentProcedure is the fully-qualified name of the ItemService's SkipIncident
+	// RPC.
+	ItemServiceSkipIncidentProcedure = "/kernel.v1.ItemService/SkipIncident"
 )
 
 // ItemServiceClient is a client for the kernel.v1.ItemService service.
@@ -194,6 +200,19 @@ type ItemServiceClient interface {
 	LinkItems(context.Context, *connect.Request[v1.LinkItemsRequest]) (*connect.Response[v1.LinkItemsResponse], error)
 	// Remove a link, with the same rules as LinkItems.
 	UnlinkItems(context.Context, *connect.Request[v1.UnlinkItemsRequest]) (*connect.Response[v1.UnlinkItemsResponse], error)
+	// Run an action hook that gave up again (an incident, Item.incidents):
+	// the same key as its first run, its inputs read again. Anyone who may
+	// make a move out of the Item's state, or who holds ops; never an
+	// agent, a service or a customer. The incident is then RETRYING until
+	// the hook writes back (it closes) or gives up again (it is OPEN again).
+	// An incident that is not OPEN is FAILED_PRECONDITION
+	// (INCIDENT_NOT_OPEN).
+	RetryIncident(context.Context, *connect.Request[v1.RetryIncidentRequest]) (*connect.Response[v1.RetryIncidentResponse], error)
+	// Close an incident without running its hook: the effect is given up on
+	// purpose, and the action counts as done for its entry. Ops only, with a
+	// reason. An incident that is not OPEN is FAILED_PRECONDITION
+	// (INCIDENT_NOT_OPEN).
+	SkipIncident(context.Context, *connect.Request[v1.SkipIncidentRequest]) (*connect.Response[v1.SkipIncidentResponse], error)
 }
 
 // NewItemServiceClient constructs a client for the kernel.v1.ItemService service. By default, it
@@ -333,6 +352,18 @@ func NewItemServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(itemServiceMethods.ByName("UnlinkItems")),
 			connect.WithClientOptions(opts...),
 		),
+		retryIncident: connect.NewClient[v1.RetryIncidentRequest, v1.RetryIncidentResponse](
+			httpClient,
+			baseURL+ItemServiceRetryIncidentProcedure,
+			connect.WithSchema(itemServiceMethods.ByName("RetryIncident")),
+			connect.WithClientOptions(opts...),
+		),
+		skipIncident: connect.NewClient[v1.SkipIncidentRequest, v1.SkipIncidentResponse](
+			httpClient,
+			baseURL+ItemServiceSkipIncidentProcedure,
+			connect.WithSchema(itemServiceMethods.ByName("SkipIncident")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -359,6 +390,8 @@ type itemServiceClient struct {
 	approveWiden      *connect.Client[v1.ApproveWidenRequest, v1.ApproveWidenResponse]
 	linkItems         *connect.Client[v1.LinkItemsRequest, v1.LinkItemsResponse]
 	unlinkItems       *connect.Client[v1.UnlinkItemsRequest, v1.UnlinkItemsResponse]
+	retryIncident     *connect.Client[v1.RetryIncidentRequest, v1.RetryIncidentResponse]
+	skipIncident      *connect.Client[v1.SkipIncidentRequest, v1.SkipIncidentResponse]
 }
 
 // CreateItem calls kernel.v1.ItemService.CreateItem.
@@ -466,6 +499,16 @@ func (c *itemServiceClient) UnlinkItems(ctx context.Context, req *connect.Reques
 	return c.unlinkItems.CallUnary(ctx, req)
 }
 
+// RetryIncident calls kernel.v1.ItemService.RetryIncident.
+func (c *itemServiceClient) RetryIncident(ctx context.Context, req *connect.Request[v1.RetryIncidentRequest]) (*connect.Response[v1.RetryIncidentResponse], error) {
+	return c.retryIncident.CallUnary(ctx, req)
+}
+
+// SkipIncident calls kernel.v1.ItemService.SkipIncident.
+func (c *itemServiceClient) SkipIncident(ctx context.Context, req *connect.Request[v1.SkipIncidentRequest]) (*connect.Response[v1.SkipIncidentResponse], error) {
+	return c.skipIncident.CallUnary(ctx, req)
+}
+
 // ItemServiceHandler is an implementation of the kernel.v1.ItemService service.
 type ItemServiceHandler interface {
 	// Create an Item of a Type version, optionally in a container and narrowed.
@@ -552,6 +595,19 @@ type ItemServiceHandler interface {
 	LinkItems(context.Context, *connect.Request[v1.LinkItemsRequest]) (*connect.Response[v1.LinkItemsResponse], error)
 	// Remove a link, with the same rules as LinkItems.
 	UnlinkItems(context.Context, *connect.Request[v1.UnlinkItemsRequest]) (*connect.Response[v1.UnlinkItemsResponse], error)
+	// Run an action hook that gave up again (an incident, Item.incidents):
+	// the same key as its first run, its inputs read again. Anyone who may
+	// make a move out of the Item's state, or who holds ops; never an
+	// agent, a service or a customer. The incident is then RETRYING until
+	// the hook writes back (it closes) or gives up again (it is OPEN again).
+	// An incident that is not OPEN is FAILED_PRECONDITION
+	// (INCIDENT_NOT_OPEN).
+	RetryIncident(context.Context, *connect.Request[v1.RetryIncidentRequest]) (*connect.Response[v1.RetryIncidentResponse], error)
+	// Close an incident without running its hook: the effect is given up on
+	// purpose, and the action counts as done for its entry. Ops only, with a
+	// reason. An incident that is not OPEN is FAILED_PRECONDITION
+	// (INCIDENT_NOT_OPEN).
+	SkipIncident(context.Context, *connect.Request[v1.SkipIncidentRequest]) (*connect.Response[v1.SkipIncidentResponse], error)
 }
 
 // NewItemServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -687,6 +743,18 @@ func NewItemServiceHandler(svc ItemServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(itemServiceMethods.ByName("UnlinkItems")),
 		connect.WithHandlerOptions(opts...),
 	)
+	itemServiceRetryIncidentHandler := connect.NewUnaryHandler(
+		ItemServiceRetryIncidentProcedure,
+		svc.RetryIncident,
+		connect.WithSchema(itemServiceMethods.ByName("RetryIncident")),
+		connect.WithHandlerOptions(opts...),
+	)
+	itemServiceSkipIncidentHandler := connect.NewUnaryHandler(
+		ItemServiceSkipIncidentProcedure,
+		svc.SkipIncident,
+		connect.WithSchema(itemServiceMethods.ByName("SkipIncident")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/kernel.v1.ItemService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ItemServiceCreateItemProcedure:
@@ -731,6 +799,10 @@ func NewItemServiceHandler(svc ItemServiceHandler, opts ...connect.HandlerOption
 			itemServiceLinkItemsHandler.ServeHTTP(w, r)
 		case ItemServiceUnlinkItemsProcedure:
 			itemServiceUnlinkItemsHandler.ServeHTTP(w, r)
+		case ItemServiceRetryIncidentProcedure:
+			itemServiceRetryIncidentHandler.ServeHTTP(w, r)
+		case ItemServiceSkipIncidentProcedure:
+			itemServiceSkipIncidentHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -822,4 +894,12 @@ func (UnimplementedItemServiceHandler) LinkItems(context.Context, *connect.Reque
 
 func (UnimplementedItemServiceHandler) UnlinkItems(context.Context, *connect.Request[v1.UnlinkItemsRequest]) (*connect.Response[v1.UnlinkItemsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kernel.v1.ItemService.UnlinkItems is not implemented"))
+}
+
+func (UnimplementedItemServiceHandler) RetryIncident(context.Context, *connect.Request[v1.RetryIncidentRequest]) (*connect.Response[v1.RetryIncidentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kernel.v1.ItemService.RetryIncident is not implemented"))
+}
+
+func (UnimplementedItemServiceHandler) SkipIncident(context.Context, *connect.Request[v1.SkipIncidentRequest]) (*connect.Response[v1.SkipIncidentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kernel.v1.ItemService.SkipIncident is not implemented"))
 }
