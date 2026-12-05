@@ -40,6 +40,10 @@ type HookFailedRequest struct {
 	// recorded in the payload; empty and 0 for an action on entering a state.
 	Timer string
 	Run   int
+	// RetrySeq is the incident_retried event of the retry that gave up
+	// (incidents); 0 for the hook's first run. A retry's record has a key
+	// of its own (lifecycle.RetryFailedKey) and opens the incident again.
+	RetrySeq int64 `json:",omitempty"`
 }
 
 // HookFailed writes a hook_failed event: the hook and the reason, nothing

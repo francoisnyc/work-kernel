@@ -63,8 +63,11 @@ type Event struct {
 	To          string // the state entered (transition; create: the first state)
 	RequestedTo string // a held transition's requested state
 	HoldID      *uuid.UUID
-	Hook        string // hook_failed
-	Reason      string // a code: transition_denied, transition_failed, hook_failed
+	Hook        string // hook_failed, incident_retried, hook_skipped
+	Reason      string // a code: transition_denied, transition_failed, hook_failed, hook_skipped
+	// Incident is the incident an incident_retried or a hook_skipped
+	// event closes or retries; nil for every other event.
+	Incident *uuid.UUID
 
 	// Values are the fields this event set, with their values; a cleared
 	// field is present with a nil value. A field whose value was erased

@@ -100,6 +100,10 @@ type Item struct {
 	// Mirror is set when the Item is mirrored from a workflow (its Type
 	// declares mirror; Phase B): nil for every other Item.
 	Mirror *Mirror
+	// Incidents are the Item's incidents not yet closed (open, or a retry
+	// running), oldest first: action hooks that gave up (incidents). Never
+	// shown to a customer.
+	Incidents []Incident
 }
 
 // Mirror is what a mirrored Item mirrors: who keeps it (the Type's
@@ -122,6 +126,28 @@ type WithheldMove struct {
 type Rollup struct {
 	Counts map[string]int64
 }
+
+// Incident is an action hook that gave up for one cause (the entry into
+// its state, or an applied reaction), not yet closed: someone may run it
+// again (retry) or, ops only, give it up (skip). Opaque IDs and codes only.
+type Incident struct {
+	ID       uuid.UUID
+	Hook     string // the action hook's ID in the Item's Type version
+	CauseSeq int64  // the event the action is bound to
+	Status   string // IncidentOpen or IncidentRetrying
+	Reason   string // why it last gave up: budget_exhausted or action_failed
+	// OpenedSeq is the hook_failed that opened it; OpenedAt its time.
+	OpenedSeq int64
+	OpenedAt  time.Time
+}
+
+// The states of an incident. Only IncidentOpen takes a retry or a skip.
+const (
+	IncidentOpen     = "open"
+	IncidentRetrying = "retrying" // a retry was asked for and has not ended
+	IncidentResolved = "resolved" // the hook wrote back (or ran) after a retry
+	IncidentSkipped  = "skipped"  // ops gave the effect up
+)
 
 // Hold is a request for a checked transition, held while its check runs.
 type Hold struct {

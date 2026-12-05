@@ -644,6 +644,11 @@ type StateEntry struct {
 	// this entry have completed (hook_ran or hook_failed) (Step 2, part 3):
 	// a run after a crash goes on from there.
 	ActingRuns map[string]int
+	// PendingRetries are the retries asked for and not yet ended
+	// (incidents): per incident whose status is retrying, the action hook
+	// to run again, for its cause, under its own key. A run started by the
+	// retry loads it as applied, so the loader reports it.
+	PendingRetries []PendingRetry
 }
 
 // HoldEntry is an open hold, as the workflow needs it: opaque IDs, state

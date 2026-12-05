@@ -44,6 +44,9 @@ type ConfirmCauseRequest struct {
 	// one the kernel derives from the cause, or one cause could be used
 	// under many keys, each a new order.
 	IdempotencyKey string
+	// RetrySeq is the incident_retried event a retry of the hook names
+	// (incidents); 0 for the hook's first run.
+	RetrySeq int64 `json:",omitempty"`
 }
 
 // ConfirmCause confirms the cause of one run of an action hook, from
