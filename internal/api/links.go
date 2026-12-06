@@ -25,8 +25,8 @@ type linkRequest interface {
 
 // linkIn checks a link request's shape and names, and builds the kernel's
 // request. A name in another namespace is NOT_FOUND, like a hidden Item.
-func linkIn(p item.Principal, m linkRequest) (itemservice.LinkRequest, *connect.Error) {
-	src, cerr := inNamespace(p, m.GetName(), "name")
+func (s *server) linkIn(ctx context.Context, p item.Principal, m linkRequest) (itemservice.LinkRequest, *connect.Error) {
+	src, cerr := s.inNamespace(ctx, p, m.GetName(), "name")
 	if cerr != nil {
 		return itemservice.LinkRequest{}, cerr
 	}
@@ -36,7 +36,7 @@ func linkIn(p item.Principal, m linkRequest) (itemservice.LinkRequest, *connect.
 	if m.GetLinkType() == "" {
 		return itemservice.LinkRequest{}, badField("link_type", "required: a link type the source's Type declares")
 	}
-	dst, cerr := inNamespace(p, m.GetTarget(), "target")
+	dst, cerr := s.inNamespace(ctx, p, m.GetTarget(), "target")
 	if cerr != nil {
 		return itemservice.LinkRequest{}, cerr
 	}
@@ -54,13 +54,13 @@ func linkIn(p item.Principal, m linkRequest) (itemservice.LinkRequest, *connect.
 func (s *server) linkWrite(ctx context.Context, m linkRequest,
 	op func(context.Context, itemservice.LinkRequest) (itemservice.WriteResult, error)) (*kernelv1.Item, itemservice.WriteResult, error) {
 	p := caller(ctx)
-	kreq, cerr := linkIn(p, m)
+	kreq, cerr := s.linkIn(ctx, p, m)
 	if cerr != nil {
 		return nil, itemservice.WriteResult{}, cerr
 	}
 	res, err := op(ctx, kreq)
 	if err != nil {
-		return nil, itemservice.WriteResult{}, errorIn(err, p.Namespace, m.GetName())
+		return nil, itemservice.WriteResult{}, errorIn(err, p.Namespace, itemName(p.Namespace, kreq.SourceID))
 	}
 	it, err := s.current(ctx, p, kreq.SourceID)
 	if err != nil {

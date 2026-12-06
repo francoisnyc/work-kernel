@@ -24,14 +24,14 @@ import (
 // scopeIn reads a scope's name: namespaces/{ns} is the whole namespace
 // (uuid.Nil), a container's name is that Item. A name in another namespace
 // is NOT_FOUND; anything else is INVALID_ARGUMENT on field.
-func scopeIn(p item.Principal, name, field string) (uuid.UUID, *connect.Error) {
+func (s *server) scopeIn(ctx context.Context, p item.Principal, name, field string) (uuid.UUID, *connect.Error) {
 	if ns, ok := parseNamespace(name); ok {
 		if ns != p.Namespace {
 			return uuid.Nil, notFound()
 		}
 		return uuid.Nil, nil
 	}
-	id, cerr := inNamespace(p, name, field)
+	id, cerr := s.inNamespace(ctx, p, name, field)
 	if cerr != nil {
 		return uuid.Nil, badFieldOr(cerr, field, "want namespaces/{ns} or namespaces/{ns}/items/{item}")
 	}
@@ -82,7 +82,7 @@ func (s *server) StartAgentSession(ctx context.Context, req *connect.Request[ker
 	}
 	scopes := make([]uuid.UUID, 0, len(m.Scopes))
 	for _, name := range m.Scopes {
-		id, cerr := scopeIn(p, name, "scopes")
+		id, cerr := s.scopeIn(ctx, p, name, "scopes")
 		if cerr != nil {
 			return nil, cerr
 		}
@@ -116,7 +116,7 @@ func (s *server) ApproveWiden(ctx context.Context, req *connect.Request[kernelv1
 	if m.Session == "" {
 		return nil, badField("session", "required")
 	}
-	scope, cerr := scopeIn(p, m.Scope, "scope")
+	scope, cerr := s.scopeIn(ctx, p, m.Scope, "scope")
 	if cerr != nil {
 		return nil, cerr
 	}
@@ -178,7 +178,7 @@ func (s *server) exchange(ctx context.Context, p item.Principal, m *kernelv1.Sta
 	}
 	scopes := make([]uuid.UUID, 0, len(m.Scopes))
 	for _, name := range m.Scopes {
-		id, cerr := scopeIn(p, name, "scopes")
+		id, cerr := s.scopeIn(ctx, p, name, "scopes")
 		if cerr != nil {
 			return nil, cerr
 		}

@@ -30,6 +30,7 @@ import (
 type Kernel interface {
 	Create(context.Context, itemservice.CreateRequest) (itemservice.WriteResult, error)
 	Get(context.Context, item.Principal, uuid.UUID) (item.Item, error)
+	ResolveKey(context.Context, item.Principal, string) (uuid.UUID, error)
 	Update(context.Context, itemservice.UpdateRequest) (itemservice.WriteResult, error)
 	Transition(context.Context, itemservice.TransitionRequest) (itemservice.TransitionResult, error)
 	Migrate(context.Context, itemservice.MigrateRequest) (itemservice.MigrateResult, error)

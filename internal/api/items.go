@@ -23,15 +23,34 @@ import (
 // like a hidden Item), then asks the kernel. A request refused before the
 // kernel uses no request_id.
 
-// inNamespace reads an Item name in the caller's namespace. A malformed name
-// is INVALID_ARGUMENT on field; a name in another namespace is NOT_FOUND.
-func inNamespace(p item.Principal, name, field string) (uuid.UUID, *connect.Error) {
+// inNamespace reads an Item name in the caller's namespace: by its UUID, or
+// by a key (item keys: namespaces/{ns}/items/PAY-123 or …/items/PAY, in
+// canonical upper case), which the kernel resolves under the UUID's rules.
+// A malformed name is INVALID_ARGUMENT on field; a name in another
+// namespace, or a key the caller cannot see or that names nothing, is
+// NOT_FOUND.
+func (s *server) inNamespace(ctx context.Context, p item.Principal, name, field string) (uuid.UUID, *connect.Error) {
 	ns, id, ok := parseItemName(name)
+	if ok {
+		if ns != p.Namespace {
+			return uuid.Nil, notFound()
+		}
+		return id, nil
+	}
+	ns, key, ok := parseItemKeyName(name)
 	if !ok {
 		return uuid.Nil, badField(field, "want namespaces/{ns}/items/{item}")
 	}
 	if ns != p.Namespace {
 		return uuid.Nil, notFound()
+	}
+	id, err := s.k.ResolveKey(ctx, p, key)
+	if err != nil {
+		var invalid *itemservice.InvalidError
+		if errors.As(err, &invalid) {
+			return uuid.Nil, badField(field, "want namespaces/{ns}/items/{item}")
+		}
+		return uuid.Nil, errorIn(err, p.Namespace, "")
 	}
 	return id, nil
 }
@@ -50,11 +69,11 @@ func parentNamespace(p item.Principal, parent string) *connect.Error {
 }
 
 // optionalItem reads an optional Item name: empty is nil.
-func optionalItem(p item.Principal, name, field string) (*uuid.UUID, *connect.Error) {
+func (s *server) optionalItem(ctx context.Context, p item.Principal, name, field string) (*uuid.UUID, *connect.Error) {
 	if name == "" {
 		return nil, nil
 	}
-	id, cerr := inNamespace(p, name, field)
+	id, cerr := s.inNamespace(ctx, p, name, field)
 	if cerr != nil {
 		return nil, cerr
 	}
@@ -84,6 +103,8 @@ func (s *server) view(ctx context.Context, p item.Principal, it item.Item) (*ker
 		// Who put it in its state (the Inbox for people, PR 3a).
 		StateActor:           it.StateActor,
 		StateActorOnBehalfOf: it.StateActorOnBehalfOf,
+		// Its key (item keys): a name, never the identity.
+		Key: it.Key,
 	}
 	if !it.CreatedAt.IsZero() {
 		out.CreateTime = timestamppb.New(it.CreatedAt)
@@ -218,7 +239,7 @@ func (s *server) CreateItem(ctx context.Context, req *connect.Request[kernelv1.C
 	if ns != p.Namespace {
 		return nil, notFound()
 	}
-	container, cerr := optionalItem(p, m.Container, "container")
+	container, cerr := s.optionalItem(ctx, p, m.Container, "container")
 	if cerr != nil {
 		return nil, cerr
 	}
@@ -238,6 +259,7 @@ func (s *server) CreateItem(ctx context.Context, req *connect.Request[kernelv1.C
 		Fields: fields, ContainerID: container,
 	}
 	kreq.Requester = m.Requester
+	kreq.Key = m.Key // a keyed container's key (item keys)
 	if m.Narrow != nil {
 		kreq.Narrow = &itemservice.Narrow{Readers: m.Narrow.Principals}
 	}
@@ -256,7 +278,7 @@ func (s *server) CreateItem(ctx context.Context, req *connect.Request[kernelv1.C
 
 func (s *server) GetItem(ctx context.Context, req *connect.Request[kernelv1.GetItemRequest]) (*connect.Response[kernelv1.GetItemResponse], error) {
 	p := caller(ctx)
-	id, cerr := inNamespace(p, req.Msg.Name, "name")
+	id, cerr := s.inNamespace(ctx, p, req.Msg.Name, "name")
 	if cerr != nil {
 		return nil, cerr
 	}
@@ -271,7 +293,7 @@ func (s *server) GetItem(ctx context.Context, req *connect.Request[kernelv1.GetI
 
 func (s *server) UpdateItem(ctx context.Context, req *connect.Request[kernelv1.UpdateItemRequest]) (*connect.Response[kernelv1.UpdateItemResponse], error) {
 	p, m := caller(ctx), req.Msg
-	id, cerr := inNamespace(p, m.Name, "name")
+	id, cerr := s.inNamespace(ctx, p, m.Name, "name")
 	if cerr != nil {
 		return nil, cerr
 	}
@@ -300,7 +322,7 @@ func (s *server) UpdateItem(ctx context.Context, req *connect.Request[kernelv1.U
 		}
 	}
 	if m.Move != nil {
-		to, cerr := optionalItem(p, m.Move.Container, "move.container")
+		to, cerr := s.optionalItem(ctx, p, m.Move.Container, "move.container")
 		if cerr != nil {
 			return nil, cerr
 		}
@@ -319,7 +341,7 @@ func (s *server) UpdateItem(ctx context.Context, req *connect.Request[kernelv1.U
 	}
 	res, err := s.k.Update(ctx, kreq)
 	if err != nil {
-		return nil, errorWith(err, m.Name, "policy.narrow.principals", p.Namespace)
+		return nil, errorWith(err, itemName(p.Namespace, id), "policy.narrow.principals", p.Namespace)
 	}
 	it, err := s.current(ctx, p, id)
 	if err != nil {
@@ -341,7 +363,7 @@ var outcomes = map[itemservice.Outcome]kernelv1.TransitionOutcome{
 // 1, item 6, step 2), or with validate_only says what keeps it from that.
 func (s *server) MigrateItem(ctx context.Context, req *connect.Request[kernelv1.MigrateItemRequest]) (*connect.Response[kernelv1.MigrateItemResponse], error) {
 	p, m := caller(ctx), req.Msg
-	id, cerr := inNamespace(p, m.Name, "name")
+	id, cerr := s.inNamespace(ctx, p, m.Name, "name")
 	if cerr != nil {
 		return nil, cerr
 	}
@@ -359,7 +381,7 @@ func (s *server) MigrateItem(ctx context.Context, req *connect.Request[kernelv1.
 		IdempotencyKey: m.RequestId, Principal: p, ItemID: id, TypeID: typeID, TypeVersion: version, ValidateOnly: m.ValidateOnly,
 	})
 	if err != nil {
-		return nil, errorFor(err, m.Name)
+		return nil, errorFor(err, itemName(p.Namespace, id))
 	}
 	it, err := s.current(ctx, p, id)
 	if err != nil {
@@ -378,7 +400,7 @@ func (s *server) MigrateItem(ctx context.Context, req *connect.Request[kernelv1.
 
 func (s *server) TransitionItem(ctx context.Context, req *connect.Request[kernelv1.TransitionItemRequest]) (*connect.Response[kernelv1.TransitionItemResponse], error) {
 	p, m := caller(ctx), req.Msg
-	id, cerr := inNamespace(p, m.Name, "name")
+	id, cerr := s.inNamespace(ctx, p, m.Name, "name")
 	if cerr != nil {
 		return nil, cerr
 	}
@@ -408,7 +430,7 @@ func (s *server) TransitionItem(ctx context.Context, req *connect.Request[kernel
 	}
 	res, err := s.k.Transition(ctx, kreq)
 	if err != nil {
-		return nil, errorFor(err, m.Name)
+		return nil, errorFor(err, itemName(p.Namespace, id))
 	}
 	it, err := s.current(ctx, p, id)
 	if err != nil {
