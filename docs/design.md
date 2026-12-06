@@ -8753,8 +8753,8 @@ recorded on main before the change, and of
 ## Item keys (decided 2026-12-06)
 
 The plan is `docs/plans/item-keys.md`; its open questions and the ones
-Phase A added were answered by the owner on 2026-12-06. **Step 2a, the
-kernel, is built** (below, "As built"); the API and pli (2b) and the web
+Phase A added were answered by the owner on 2026-12-06. **Steps 2a (the
+kernel) and 2b (the API and pli) are built** (below, "As built"); the web
 apps (2c) come next.
 
 An Item may have a **key**, `PAY-123`: a name people type and quote,
@@ -8908,6 +8908,27 @@ cycle checks and before the agent write rule: the Items whose nearest
 keyed container would change (the moved Item and what is below it,
 stopping at a keyed container), refused over `MaxRenumber`, 0 until
 step 3.
+
+**As built: step 2b, the API and pli (2026-12-06).** `Item.key` (22) is
+set in the one place the API builds an Item for the wire, so every read
+and every write's answer carries it. `CreateItemRequest.key` (8) goes to
+the kernel as given. Every request field that names an Item goes through
+one resolver (`inNamespace`): a canonical UUID name as before, else a
+name whose last segment is a canonical key (`itemservice.ValidItemKey`)
+is resolved by the kernel's `ResolveKey`; a key the caller cannot see, or
+that names nothing, is `NOT_FOUND` before anything else is asked, and
+anything else is `INVALID_ARGUMENT` on the field (so
+`namespaces/acme/items/nope` is still malformed). Answers name Items by
+UUID, and so does the metadata of a refusal (a hold's name). An agent
+naming the scopes of the session it is starting by key has no session
+yet: `ResolveKey` judges such a key as `StartAgentSession` judges a scope
+(visible to the agent and its user), and `StartAgentSession` judges it
+again. `ErrKeyTaken` is `ALREADY_EXISTS` / `KEY_TAKEN` with no metadata;
+`renumber_limit` is `FAILED_PRECONDITION` / `RENUMBER_LIMIT` with `limit`
+and `count`; each has its fixed message. pli: `item create --key`, and a
+bare `ITEM` that is a key in any case is sent in upper case (`pli item
+get pay-12`). Sub-resource names (`…/items/{item}/holds/…`,
+`…/incidents/…`) still take the UUID only (journal, Later).
 
 ## Out of scope for the spike
 

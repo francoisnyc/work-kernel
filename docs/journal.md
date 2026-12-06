@@ -6369,3 +6369,20 @@ to take the number back, and design.md says a create that rolls back never took 
 **Later:** a sentence for `keyed` in the readings (a part and its witness).
 
 **Next session starts at:** PR 3 (the API and pli) once PR 2 merges.
+
+## 2026-12-06 — Item keys, step 2b: the API and pli (PR 3, Phases B and C)
+
+**Built.** `Item.key = 22` and `CreateItemRequest.key = 8` (proto only grows; buf breaking clean). Every Item-naming
+request field goes through one resolver: a UUID name, else a canonical key resolved by the kernel's `ResolveKey`
+(`NOT_FOUND` when hidden or missing; `INVALID_ARGUMENT` on the field when malformed). `KEY_TAKEN` and `RENUMBER_LIMIT`
+with fixed messages. pli `item create --key`, and bare keys in any case. 10 new tests (9 API, 1 pli).
+
+**Surprised by:** an agent naming its new session's scopes by key has no session yet, so `ResolveKey` could not judge
+it as a read; it now judges such a key as `StartAgentSession` judges a scope. New test files that register Types in
+the shared test database must sort after the tests that expect exactly the repository's Types (the `zz_` files).
+Two of my own Phase B tests had wrong call shapes (a Type filter by bare id; a customer through `as`): sent to the
+owner as old → new.
+
+**Later:** sub-resource names by key (`…/items/PAY-12/holds/…`, `…/incidents/…`).
+
+**Next session starts at:** PR 4 (the web apps, step 2c) once PR 3 merges.
