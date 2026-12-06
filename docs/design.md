@@ -8753,8 +8753,9 @@ recorded on main before the change, and of
 ## Item keys (decided 2026-12-06)
 
 The plan is `docs/plans/item-keys.md`; its open questions and the ones
-Phase A added were answered by the owner on 2026-12-06. Not built yet:
-step 2 (keys on create, and lookup by key) comes next.
+Phase A added were answered by the owner on 2026-12-06. **Step 2a, the
+kernel, is built** (below, "As built"); the API and pli (2b) and the web
+apps (2c) come next.
 
 An Item may have a **key**, `PAY-123`: a name people type and quote,
 never the identity. The UUID stays the identity everywhere: events,
@@ -8879,6 +8880,34 @@ not wait for the container's own writes.
 PRs: the kernel; the API and pli; the web apps. (3) Moves renumber.
 (4) Search by key (an exact match, and a prefix `PAY-` within the
 container), then `UpdateItem.key`.
+
+**As built: step 2a, the kernel (2026-12-06).** Migration 00018 as above,
+with an index on `keyed_containers (namespace_id)` for the create's first
+question. `typedef.Type.Keyed`; its checks (`CONFLICT` at `keyed` with
+`mirror` or `readers`; at `reactions[i]`, `own[i]` or `shared[i]` on the
+Type that creates a keyed one); `keyed` in the JSON Schema and in `pli
+fmt`'s order, after `readers`. In the item service (`keys.go`):
+`CreateRequest.Key` is checked against the Type version before the
+transaction (`InvalidError` on `key`); `walkKeys` runs before the
+container is locked, reads the container unlocked and locks each
+container above it FOR KEY SHARE up to the nearest keyed one (locking the
+container itself there would mean asking for FOR UPDATE while holding a
+weaker lock, as `childScope` explains), and once `childScope` holds the
+container, `check` confirms it has not moved meanwhile, else the
+transaction starts again; `giveKeys` runs after the Item row is written,
+in `Create`, a create reaction and `MirrorItem`, and either gives a keyed
+container its key (`ErrKeyTaken` when the namespace holds or held it) or
+raises the nearest keyed container's counter and records the number
+(test hook point `item_numbered`). Reads fill `Item.Key` from the two
+`current` indexes (`keyColumn`), in `Get`, `Search`, `List` and every
+read built on them. `ResolveKey` takes the canonical form only, finds the
+Item by any key its container has had and any number it has had, and
+then judges it as `Get` does (visible, inside a session's scopes, through
+`policy.Project`). A move runs `checkRenumber` after its visibility and
+cycle checks and before the agent write rule: the Items whose nearest
+keyed container would change (the moved Item and what is below it,
+stopping at a keyed container), refused over `MaxRenumber`, 0 until
+step 3.
 
 ## Out of scope for the spike
 
