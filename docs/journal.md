@@ -6363,8 +6363,9 @@ weaker lock deadlocks two first children; so the walk locks only the containers 
 did not move once it is held. The write path already retries a deadlock (40P01), so the no-deadlock test proves
 progress, not the absence of retries. The Docker daemon stopped once mid-session.
 
-**Open questions:** the rolled-back create's gap (above).
+**Open questions:** none. The gap: the owner chose to keep the counter (A); the test now expects the next create
+to take the number back, and design.md says a create that rolls back never took its number.
 
 **Later:** a sentence for `keyed` in the readings (a part and its witness).
 
-**Next session starts at:** the owner's answer on the gap test; then PR 3 (the API and pli) once PR 2 merges.
+**Next session starts at:** PR 3 (the API and pli) once PR 2 merges.

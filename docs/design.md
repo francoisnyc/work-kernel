@@ -8783,8 +8783,8 @@ links, causation IDs, workflows, the mirror, idempotency.
   number of the **nearest** keyed container above it (a story in an epic
   in PAY is `PAY-…`), in the create's transaction, whichever path creates
   it: `Create`, a create reaction or `MirrorItem`. One counter per keyed
-  container; numbers are never reused, so a rolled-back create or an
-  archived Item leaves a gap. Items outside every keyed container have no
+  container. Numbers are never reused: an archived Item leaves a gap; a
+  create that rolls back never took its number. Items outside every keyed container have no
   key. To find its nearest keyed container, a create locks the containers
   above it FOR KEY SHARE, from its own up to the nearest keyed one, so no
   move changes that chain before it commits (a move takes FOR UPDATE; a
