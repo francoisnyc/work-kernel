@@ -6342,3 +6342,29 @@ already carry an `f_key` field, which customers of a desk see.
 **Later:** erasing a key; a background renumbering for subtrees over 1,000 Items.
 
 **Next session starts at:** the owner's review of PR 1; then PR 2 (step 2a, the kernel), tests first.
+
+## 2026-12-06 — Item keys, step 2a: the kernel (PR 2, Phases B and C)
+
+**Built.** Migration 00018 (`keyed_containers`, `container_keys`, `item_numbers`, and an index on
+`keyed_containers (namespace_id)`). `typedef.Type.Keyed` with its `CONFLICT` checks, the JSON Schema, `pli fmt`'s
+order and a corpus file; `keyed` left out of the plain-language readings until it has a part and a witness. In the
+item service (`keys.go`): the key checked on create, the walk up to the nearest keyed container (FOR KEY SHARE,
+before the container is locked, confirmed after), the key or number given on all three create paths, `Item.Key`
+on every read, `ResolveKey` (canonical form, any former key or number, then the UUID's rules through
+`policy.Project`), and `checkRenumber` in a move (limit 0 until step 3). 23 new tests (18 kernel, 5 typedef); no
+existing test changed. Five existing guards (schema keys, schema strictness, corpus, typefmt keys, Project paths)
+and the readings' key table were satisfied by the build, not edited.
+
+**Surprised by:** a counter row raised in the create's transaction gives its number back when the create rolls
+back, so the design's "a rolled-back create leaves a gap" does not hold, and one Phase B test expected the gap
+(sent to the owner: keep the counter and fix the words and the test, or a sequence per container). The walk
+cannot lock the create's own container: `childScope` may need FOR UPDATE there, and asking for it while holding a
+weaker lock deadlocks two first children; so the walk locks only the containers above, and confirms the container
+did not move once it is held. The write path already retries a deadlock (40P01), so the no-deadlock test proves
+progress, not the absence of retries. The Docker daemon stopped once mid-session.
+
+**Open questions:** the rolled-back create's gap (above).
+
+**Later:** a sentence for `keyed` in the readings (a part and its witness).
+
+**Next session starts at:** the owner's answer on the gap test; then PR 3 (the API and pli) once PR 2 merges.
