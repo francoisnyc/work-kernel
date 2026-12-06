@@ -16,6 +16,7 @@ package workflow_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"go.temporal.io/sdk/workflow"
@@ -118,8 +119,11 @@ func TestIncidentRetry_TwoRetries_EachRuns(t *testing.T) {
 	for _, c := range h.action {
 		retries = append(retries, c.In.RetrySeq)
 	}
+	// Both retries are delivered at once, so their RunAction calls may run
+	// in either order: each runs once, whatever the order.
+	slices.Sort(retries)
 	if !reflect.DeepEqual(retries, []int64{8, 10}) {
-		t.Errorf("RunAction for retries %v, want 8 then 10", retries)
+		t.Errorf("RunAction for retries %v, want 8 and 10, each once", retries)
 	}
 }
 
