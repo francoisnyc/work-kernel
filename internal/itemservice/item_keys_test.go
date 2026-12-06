@@ -366,10 +366,12 @@ func TestItemKeys_ConcurrentCreatesGetDifferentNumbers(t *testing.T) {
 	}
 }
 
-// A create that rolls back after it took its number leaves a gap: numbers
-// are never reused. The test hook point "item_numbered" runs in the
-// create's transaction just after the number is taken.
-func TestItemKeys_ARolledBackCreateLeavesAGap(t *testing.T) {
+// A create that rolls back after it took its number gives it back: the
+// counter is raised in the create's transaction, so the next create takes
+// it, and no number is ever given twice. The test hook point
+// "item_numbered" runs in the create's transaction just after the number
+// is taken.
+func TestItemKeys_ARolledBackCreateTakesNoNumber(t *testing.T) {
 	w := newIKWorld(t)
 	pay := w.space(t, "PAY", nil)
 	boom := errors.New("boom after numbering")
@@ -386,8 +388,11 @@ func TestItemKeys_ARolledBackCreateLeavesAGap(t *testing.T) {
 	if !errors.Is(err, boom) {
 		t.Fatalf("the create = %v, want it to fail at item_numbered", err)
 	}
-	if got := w.keyOf(t, w.story(t, &pay)); got != "PAY-2" {
-		t.Errorf("the next create = %q, want PAY-2 (PAY-1 a gap)", got)
+	if got := w.keyOf(t, w.story(t, &pay)); got != "PAY-1" {
+		t.Errorf("the next create = %q, want PAY-1 (the rolled-back create took none)", got)
+	}
+	if n := count(t, "select count(*) from item_numbers n join items i on i.id = n.item_id where i.container_id = $1", pay); n != 1 {
+		t.Errorf("%d numbers given, want 1", n)
 	}
 }
 
