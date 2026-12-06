@@ -639,6 +639,8 @@ func (t *Type) check() error {
 	t.checkServices(r)
 	// Who reads an Item of the Type (private asks).
 	t.checkReaders(r)
+	// A keyed container (item keys): given its key by whoever creates it.
+	t.checkKeyed(r)
 	// Clears name fields, and may not sit on a held transition.
 	t.checkClears(r)
 	// Computed effects: the same, and each expression compiles to a value

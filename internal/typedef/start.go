@@ -315,10 +315,16 @@ func CheckStart(types []*Type) error {
 		}{{"own", t.Own}, {"shared", t.Shared}} {
 			for j, id := range list.ids {
 				target, ok := latest[id]
+				p := at(list.key, j)
+				// Item keys: a customer's create gives no key.
+				if ok && target.Keyed {
+					c.on(t).fail(CodeConflict, p, "Remove the Type from the list: a keyed container is given its key by whoever creates it",
+						"admits customers to %s, whose latest version (v%d) is keyed", id, target.Version)
+					continue
+				}
 				if !ok || target.Start == nil {
 					continue
 				}
-				p := at(list.key, j)
 				switch {
 				case target.Start.Nobody():
 					c.on(t).fail(CodeConflict, p, "Remove the Type from the list, or let someone start it",
@@ -331,6 +337,12 @@ func CheckStart(types []*Type) error {
 		}
 		for i, r := range t.Reactions {
 			if r.Kind != ReactionCreate {
+				continue
+			}
+			// Item keys: a reaction gives no key.
+			if made := versionOf(byID[r.Type], r.Version); made != nil && made.Keyed {
+				c.on(t).fail(CodeConflict, at("reactions", i), "Create a Type that is not keyed, or remove the reaction",
+					"reaction %s creates %s v%d, which is keyed: nothing gives it its key", r.ID, r.Type, made.Version)
 				continue
 			}
 			if target, ok := latest[r.Type]; ok && !target.Start.Admits(t.ID) {

@@ -1,0 +1,10 @@
+# Corpus for the schema tests: a keyed container (item keys, step 2). It is
+# given its key when it is created, and the Items below it are numbered
+# from it. It loads on its own (stages a and b).
+id: corpus_keyed
+version: 1
+
+fields:
+  - id: f_name
+    type: string
+keyed: true
