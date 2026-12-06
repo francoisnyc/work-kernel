@@ -17,6 +17,7 @@ package workflow_test
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"go.temporal.io/sdk/workflow"
 
@@ -110,8 +111,8 @@ func TestIncidentRetry_TwoRetries_EachRuns(t *testing.T) {
 	h := newActionHarness(t, invoicedSnapshot("done", 7, 7))
 	h.actionErr["invoice"] = failedForGood()
 	h.deliver(0, retryEvent(8, 6, "corr-8"))
-	h.deliver(0, wf.Event{Seq: 9, Op: "hook_failed"})
-	h.deliver(0, retryEvent(10, 6, "corr-10"))
+	h.deliver(time.Minute, wf.Event{Seq: 9, Op: "hook_failed"})
+	h.deliver(2*time.Minute, retryEvent(10, 6, "corr-10"))
 	h.runToCompletion()
 
 	var retries []int64
