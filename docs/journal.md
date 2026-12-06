@@ -6304,3 +6304,21 @@ stopped between sessions again.
 live catch-up (`ListChanges`) on the Inbox.
 
 **Next session starts at:** the owner's review of PR 1; then PR 2, the Inbox tab for `ops`.
+
+## 2026-12-06 — Ops list of open incidents, PR 2: the Inbox tab (Phases B and C)
+
+**Built.** An "Incidents" tab in the Inbox for those who hold `ops` (`web/src/pages/IncidentsTab.tsx`,
+`web/src/model/opsincidents.ts`): its number from `CountItems` with `filter.incident`; rows from `SearchItems`,
+oldest incident first or newest, an "Action" hook filter, [More]; each incident with the item page's banner (Retry,
+Skip with a reason) and "opened … ago"; several rows at once, "Retry (n)", one `RetryIncident` per open incident
+with its own key and a result line each, no bulk Skip; "No action is stuck." when empty; read on open and after
+every write. 18 new vitest tests; no existing test, API or package change.
+
+**Surprised by:** the waiting tabs' page is built around `waiting_on`; the Incidents tab fitted better as its own
+view the page hands over to than as another branch of every read. Prettier is not enforced, and the existing
+files do not pass it, so nothing was reformatted.
+
+**Later:** the browser test of the tab on the stack (it needs an ERP outage switch and a short budget); a live
+catch-up (`ListChanges`) on the Inbox; filters on an incident's status or reason; a kernel "retry all".
+
+**Next session starts at:** the owner's review of PR 2.
