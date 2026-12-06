@@ -148,6 +148,11 @@ var LeftOut = map[string]string{
 	"transitions[].help":    "help for people on a screen: it changes nothing the engine does",
 	"transitions[].primary": "which move a screen offers first: it decides nothing about who may make it",
 	"summary":               "which fields a screen shows under an Item's title: it changes nothing the engine does",
+	// Item keys, step 2a: the sentence ("each is given a key, such as PAY,
+	// when it is created, and what is created inside it is numbered from
+	// it, PAY-1, PAY-2") would need a new part and its witness; until the
+	// owner agrees that, the key is left out, as the mirror's are.
+	"keyed": "not read yet: its sentence waits for a part and a witness (item keys)",
 	// The Type's own (the Inbox, the look).
 	"label": "a name for people, starting the reading's first sentence beside the ID: it changes nothing the engine does",
 	"help":  "help for people on a screen: it changes nothing the engine does",
