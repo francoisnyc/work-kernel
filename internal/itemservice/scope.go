@@ -617,6 +617,11 @@ func (k *Service) move(ctx context.Context, tx pgx.Tx, p item.Principal, id uuid
 			return uuid.Nil, fmt.Errorf("%w: an Item cannot move into itself or anything below it", ErrInvalid)
 		}
 	}
+	// Item keys: a move that would renumber more Items than may be
+	// renumbered is refused (until step 3, any).
+	if err := checkRenumber(ctx, tx, nsOf(p), id, to); err != nil {
+		return uuid.Nil, err
+	}
 	if err := checkAgentWrite(ctx, tx, p, target, to); err != nil {
 		return uuid.Nil, err
 	}

@@ -607,9 +607,22 @@ func (in *Internal) ReactCreate(ctx context.Context, req ReactionRunRequest) (Re
 			if err != nil {
 				return WriteResult{}, fmt.Errorf("new item id: %w", err)
 			}
+			// Nothing here can give a keyed container its key (item keys;
+			// the Types are refused at load).
+			if created.Keyed {
+				return WriteResult{}, keyInvalid("a reaction cannot create a keyed Type")
+			}
+			// Item keys: the containers above, up to the nearest keyed one.
+			chain, err := walkKeys(ctx, tx, tg.ns, &container)
+			if err != nil {
+				return WriteResult{}, err
+			}
 			// In its container's scope: the container's readers are its own.
 			scopeID, err := childScope(ctx, tx, tg.ns, &container)
 			if err != nil {
+				return WriteResult{}, err
+			}
+			if err := chain.check(ctx, tx); err != nil {
 				return WriteResult{}, err
 			}
 			at, err := stampWrite(ctx, tx)
@@ -633,6 +646,9 @@ func (in *Internal) ReactCreate(ctx context.Context, req ReactionRunRequest) (Re
 				at, tg.principal().Actor, bump.n)
 			if err != nil {
 				return WriteResult{}, fmt.Errorf("insert item: %w", err)
+			}
+			if err := giveKeys(ctx, tx, tg.ns, created, id, "", chain, itemSeq); err != nil {
+				return WriteResult{}, err
 			}
 			res, err := appendEvent(ctx, tx, created, id, itemSeq, tg.recorded(), attr, bump, payload, fields)
 			if err != nil {

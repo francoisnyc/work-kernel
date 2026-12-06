@@ -200,12 +200,24 @@ func (k *Service) mirrorCreate(ctx context.Context, tx pgx.Tx, req MirrorRequest
 	if err != nil {
 		return WriteResult{}, fmt.Errorf("new item id: %w", err)
 	}
+	// Item keys: the containers above, up to the nearest keyed one. A
+	// mirrored Type is never keyed (refused at load).
+	if ty.Keyed {
+		return WriteResult{}, keyInvalid("a mirrored Type cannot be keyed")
+	}
+	chain, err := walkKeys(ctx, tx, ns, req.ContainerID)
+	if err != nil {
+		return WriteResult{}, err
+	}
 	target, err := landingScope(ctx, tx, ns, req.ContainerID)
 	if err != nil {
 		return WriteResult{}, err
 	}
 	scopeID, err := childScope(ctx, tx, ns, req.ContainerID)
 	if err != nil {
+		return WriteResult{}, err
+	}
+	if err := chain.check(ctx, tx); err != nil {
 		return WriteResult{}, err
 	}
 	// What is not found first; then where it may be created; then powers.
@@ -271,6 +283,9 @@ func (k *Service) mirrorCreate(ctx context.Context, tx pgx.Tx, req MirrorRequest
 		p.Actor, p.OnBehalfOf, at, bump.n, req.ExternalID, req.SourceSeq)
 	if err != nil {
 		return WriteResult{}, fmt.Errorf("insert item: %w", err)
+	}
+	if err := giveKeys(ctx, tx, ns, ty, id, "", chain, itemSeq); err != nil {
+		return WriteResult{}, err
 	}
 	if req.Narrow != nil {
 		node, err := insertNode(ctx, tx, scopeID, id, true, readers)
