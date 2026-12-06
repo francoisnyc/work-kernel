@@ -6,6 +6,11 @@
 // only, resolved under the UUID's rules (NOT_FOUND when hidden), and the
 // answers carry the UUID name; a move that would renumber is
 // RENUMBER_LIMIT (limit, count).
+//
+// The file is named zz_ so that its tests, which register Types of their
+// own in the shared database, run after types_test.go (TestListTypes_EveryVersionInOrder), which
+// expects exactly the repository's Types (go test runs files in name order,
+// as versions_migrate_test.go already relies on).
 package api_test
 
 import (

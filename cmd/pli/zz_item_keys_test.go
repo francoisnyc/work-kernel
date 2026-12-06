@@ -2,6 +2,11 @@
 // `item create --key` gives a keyed container its key; a bare key names
 // an Item wherever ITEM goes (upper-cased, so `pli item get pay-1` works);
 // the answers carry Item.key.
+//
+// The file is named zz_ so that its tests, which register Types of their
+// own in the shared database, run after main_test.go (TestPli_Types), which
+// expects exactly the repository's Types (go test runs files in name order,
+// as versions_migrate_test.go already relies on).
 package main
 
 import (
