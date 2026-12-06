@@ -46,6 +46,10 @@ var (
 	itemKeyRE = regexp.MustCompile(`^([A-Z][A-Z0-9]{1,15})(?:-([1-9][0-9]{0,17}))?$`)
 )
 
+// ValidItemKey reports whether s is a key in canonical form: PAY, or
+// PAY-123 (no leading zero). It says nothing of whether the key exists.
+func ValidItemKey(s string) bool { return itemKeyRE.MatchString(s) }
+
 func keyInvalid(format string, args ...any) error {
 	return &InvalidError{Path: "key", Reason: fmt.Sprintf(format, args...)}
 }
@@ -243,6 +247,25 @@ func (k *Service) ResolveKey(ctx context.Context, p item.Principal, key string) 
 		if err != nil {
 			return uuid.Nil, fmt.Errorf("resolve key: %w", err)
 		}
+	}
+	// An agent naming the scopes of the session it is starting has no
+	// session yet: the key is judged as StartAgentSession judges a scope
+	// (visible to the agent and its user), which it does again itself.
+	if item.IsKind(p.Actor, item.KindAgent) && p.AgentSession == "" {
+		err := pgx.BeginFunc(ctx, k.pool, func(tx pgx.Tx) error {
+			scope, err := landingScope(ctx, tx, nsOf(p), &id)
+			if err != nil {
+				return err
+			}
+			if err := checkVisible(ctx, tx, p, scope); err != nil {
+				return err
+			}
+			return k.checkSeesInTx(ctx, tx, p, id)
+		})
+		if err != nil {
+			return uuid.Nil, err
+		}
+		return id, nil
 	}
 	// Then the UUID's rules, exactly: visible to p, inside its session,
 	// and through Project.
