@@ -1101,7 +1101,13 @@ type Item struct {
 	// gave up (their budget ran out, or they failed for good), for someone
 	// to retry or skip. Filled by GetItem, by every write's answer, and by
 	// SearchItems with filter.incident; never for a customer.
-	Incidents     []*Incident `protobuf:"bytes,21,rep,name=incidents,proto3" json:"incidents,omitempty"`
+	Incidents []*Incident `protobuf:"bytes,21,rep,name=incidents,proto3" json:"incidents,omitempty"`
+	// The Item's key (item keys): PAY-123 for an Item below a keyed
+	// container, numbered from the nearest one above it; PAY for a keyed
+	// container itself; empty for an Item with none. A name for people to
+	// type and quote, never the identity: name stays the UUID. Filled on
+	// every read and every write's answer, for whoever sees the Item.
+	Key           string `protobuf:"bytes,22,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1281,6 +1287,13 @@ func (x *Item) GetIncidents() []*Incident {
 		return x.Incidents
 	}
 	return nil
+}
+
+func (x *Item) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
 }
 
 // An action hook that gave up for one entry of its state (Item.incidents).
@@ -2055,7 +2068,14 @@ type CreateItemRequest struct {
 	// may send it, only for a customer the container admits; anything else
 	// is INVALID_ARGUMENT on requester, which never says whether the
 	// customer exists.
-	Requester     string `protobuf:"bytes,7,opt,name=requester,proto3" json:"requester,omitempty"`
+	Requester string `protobuf:"bytes,7,opt,name=requester,proto3" json:"requester,omitempty"`
+	// The key of a keyed container (item keys): required when the Type
+	// version is keyed, else INVALID_ARGUMENT on key. 2 to 16 characters, a
+	// letter first, then letters and digits; lower case is taken as upper
+	// case. Unique in the namespace, and a key once used is never given to
+	// another container: ALREADY_EXISTS / KEY_TAKEN, even when the container
+	// that holds it is hidden from the caller.
+	Key           string `protobuf:"bytes,8,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2135,6 +2155,13 @@ func (x *CreateItemRequest) GetNarrow() *Readers {
 func (x *CreateItemRequest) GetRequester() string {
 	if x != nil {
 		return x.Requester
+	}
+	return ""
+}
+
+func (x *CreateItemRequest) GetKey() string {
+	if x != nil {
+		return x.Key
 	}
 	return ""
 }
@@ -8600,7 +8627,7 @@ var File_kernel_v1_kernel_proto protoreflect.FileDescriptor
 
 const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\n" +
-	"\x16kernel/v1/kernel.proto\x12\tkernel.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa3\a\n" +
+	"\x16kernel/v1/kernel.proto\x12\tkernel.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb5\a\n" +
 	"\x04Item\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1c\n" +
@@ -8626,7 +8653,8 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"stateActor\x126\n" +
 	"\x18state_actor_on_behalf_of\x18\x13 \x01(\tR\x14stateActorOnBehalfOf\x12)\n" +
 	"\x06mirror\x18\x14 \x01(\v2\x11.kernel.v1.MirrorR\x06mirror\x121\n" +
-	"\tincidents\x18\x15 \x03(\v2\x13.kernel.v1.IncidentR\tincidents\x1aR\n" +
+	"\tincidents\x18\x15 \x03(\v2\x13.kernel.v1.IncidentR\tincidents\x12\x10\n" +
+	"\x03key\x18\x16 \x01(\tR\x03key\x1aR\n" +
 	"\fRollupsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
 	"\x05value\x18\x02 \x01(\v2\x16.kernel.v1.RollupValueR\x05value:\x028\x01\"\xd3\x01\n" +
@@ -8690,7 +8718,7 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\aReaders\x12\x1e\n" +
 	"\n" +
 	"principals\x18\x01 \x03(\tR\n" +
-	"principals\"\xf7\x01\n" +
+	"principals\"\x89\x02\n" +
 	"\x11CreateItemRequest\x12\x16\n" +
 	"\x06parent\x18\x01 \x01(\tR\x06parent\x12\x1d\n" +
 	"\n" +
@@ -8699,7 +8727,8 @@ const file_kernel_v1_kernel_proto_rawDesc = "" +
 	"\tcontainer\x18\x04 \x01(\tR\tcontainer\x12/\n" +
 	"\x06fields\x18\x05 \x01(\v2\x17.google.protobuf.StructR\x06fields\x12*\n" +
 	"\x06narrow\x18\x06 \x01(\v2\x12.kernel.v1.ReadersR\x06narrow\x12\x1c\n" +
-	"\trequester\x18\a \x01(\tR\trequester\"s\n" +
+	"\trequester\x18\a \x01(\tR\trequester\x12\x10\n" +
+	"\x03key\x18\b \x01(\tR\x03key\"s\n" +
 	"\x12CreateItemResponse\x12#\n" +
 	"\x04item\x18\x01 \x01(\v2\x0f.kernel.v1.ItemR\x04item\x12\x19\n" +
 	"\bitem_seq\x18\x02 \x01(\x03R\aitemSeq\x12\x1d\n" +

@@ -214,6 +214,12 @@ message Item {
   // to retry or skip. Filled by GetItem, by every write's answer, and by
   // SearchItems with filter.incident; never for a customer.
   repeated Incident incidents = 21;
+  // The Item's key (item keys): PAY-123 for an Item below a keyed
+  // container, numbered from the nearest one above it; PAY for a keyed
+  // container itself; empty for an Item with none. A name for people to
+  // type and quote, never the identity: name stays the UUID. Filled on
+  // every read and every write's answer, for whoever sees the Item.
+  string key = 22;
 }
 
 // An action hook that gave up for one entry of its state (Item.incidents).
@@ -386,6 +392,13 @@ message CreateItemRequest {
   // is INVALID_ARGUMENT on requester, which never says whether the
   // customer exists.
   string requester = 7;
+  // The key of a keyed container (item keys): required when the Type
+  // version is keyed, else INVALID_ARGUMENT on key. 2 to 16 characters, a
+  // letter first, then letters and digits; lower case is taken as upper
+  // case. Unique in the namespace, and a key once used is never given to
+  // another container: ALREADY_EXISTS / KEY_TAKEN, even when the container
+  // that holds it is hidden from the caller.
+  string key = 8;
 }
 
 message CreateItemResponse {
