@@ -52,6 +52,20 @@ lists issue keys among the basics for real use.
 
 ## Open questions for the owner
 
+**Answered 2026-12-06** (the owner's "Ok" to Phase A's recommendations;
+the decisions are in `docs/design.md`, "Item keys"): renaming is
+allowed, by whoever may update the container, and rewrites no number;
+a moved subtree is renumbered in the move's transaction up to 1,000
+Items, else `RENUMBER_LIMIT`; the size leak is accepted. Phase A's own
+questions, answered the same day: a keyed container takes no number;
+customers and services see keys; `KEY_TAKEN` is a named exception to
+"hidden and missing look the same"; keys live in tables of their own,
+not on the Item row; resource names take keys in upper case only; until
+step 3, a move that changes a nearest keyed container is refused;
+migrate never gives a key (a first key comes with the rename call);
+keys must not name people; a create locks its container chain FOR KEY
+SHARE up to the nearest keyed container. The questions as first asked:
+
 - **Renaming a container's key** (PAY becomes PAYM). Proposed: allowed, by
   whoever may update the container; every key of every Item below changes
   in the same transaction, and every old key stays a former key. A key once
@@ -71,8 +85,9 @@ lists issue keys among the basics for real use.
 1. **The design note** in `docs/design.md`, from the decisions above,
    with its refusals: a malformed key (`INVALID_ARGUMENT`), a key taken or
    formerly used (`ALREADY_EXISTS`), a key for a Type that is not keyed.
-2. **Keys on create, and lookup by key.** The counter, the Item's key on
-   its row, `GetItem` by key, the CLI, the web apps showing it, the Jira
+2. **Keys on create, and lookup by key.** The counter, the Item's key in
+   tables of its own (not on its row: see `docs/design.md`, "Item keys"),
+   `GetItem` by key, the CLI, the web apps showing it, the Jira
    app's stand-in removed. Tests: a digit first is refused; two creates at
    once get different numbers; a key the caller cannot see is `NOT_FOUND`;
    no event payload holds a key.

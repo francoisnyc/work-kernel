@@ -73,6 +73,9 @@ Each is validated (schema, lifecycle, policy), then either accepted and recorded
 rejected with a reason. (`mirror` is the write of an Item a workflow on another
 system owns: see "Items mirrored from a workflow, as built".)
 
+An Item may also have a **key** (`PAY-123`), a name for people to type and
+quote, never its identity: see "Item keys".
+
 ## Kernel rules for size
 
 - **Pay for what you use.** An Item that keeps every default (no lifecycle,
@@ -8746,6 +8749,136 @@ recorded on main before the change, and of
 `internal/workflow/enrich_follows_live_e2e_test.go` (replay of
 `ticket_v3_enrich_follows_live_run.json`, the live-run path through the
 `GetVersion` branch). No existing test changed.
+
+## Item keys (decided 2026-12-06)
+
+The plan is `docs/plans/item-keys.md`; its open questions and the ones
+Phase A added were answered by the owner on 2026-12-06. Not built yet:
+step 2 (keys on create, and lookup by key) comes next.
+
+An Item may have a **key**, `PAY-123`: a name people type and quote,
+never the identity. The UUID stays the identity everywhere: events,
+links, causation IDs, workflows, the mirror, idempotency.
+
+- **Format.** A container's key is 2 to 16 characters, a capital letter
+  first, then capitals and digits (`^[A-Z][A-Z0-9]{1,15}$`); a digit
+  first is refused (`2024-15` reads as a date). An Item's key is its
+  container's key, `-`, and a number from 1. Lower case is taken as upper
+  case where a person types (`key` on a create, pli, the web search box,
+  search). A resource name takes only the canonical upper-case form, as
+  it takes only the canonical UUID: `namespaces/acme/items/nope` stays
+  `INVALID_ARGUMENT`.
+- **Keyed containers.** A Type version may say `keyed: true`. A create of
+  that version needs `key` (`CreateItemRequest.key`); a missing key, a
+  malformed one, or a key for a Type that is not keyed is
+  `INVALID_ARGUMENT` on `key`. A key is unique in the namespace, and a
+  key once used is never given to another container: `ALREADY_EXISTS` /
+  `KEY_TAKEN`, with a fixed message and no metadata. **This is a named
+  exception** to "hidden and missing look the same": uniqueness across
+  the namespace cannot hide that a key is taken. A keyed container's key
+  is its only key: it takes no number, even below another keyed
+  container.
+- **Numbers.** An Item anywhere below a keyed container takes the next
+  number of the **nearest** keyed container above it (a story in an epic
+  in PAY is `PAY-…`), in the create's transaction, whichever path creates
+  it: `Create`, a create reaction or `MirrorItem`. One counter per keyed
+  container; numbers are never reused, so a rolled-back create or an
+  archived Item leaves a gap. Items outside every keyed container have no
+  key. To find its nearest keyed container, a create locks the containers
+  above it FOR KEY SHARE, from its own up to the nearest keyed one, so no
+  move changes that chain before it commits (a move takes FOR UPDATE; a
+  test holds the two to never deadlock). A namespace without a keyed
+  container skips the walk.
+- **Names, not state.** Keys live in tables of their own, never on the
+  Item row and **never in an event** (a key is chosen by people and may
+  spell a name). Each key row records the event that gave it
+  (`given_seq`), so history can say when without holding the key. A key
+  is not a field: no patch writes it, and a renumber writes no event on
+  the renumbered Items and leaves their etag alone. **Keys must not name
+  people**: they are kept for good (erasing one is Later).
+- **Moves.** A move that changes the nearest keyed container of the moved
+  Item, or of anything below it, numbers each such Item in its new keyed
+  container, in the move's transaction, in containment order (depth,
+  then `created_at`, then ID). The walk stops at a nested keyed
+  container, whose Items keep their numbers. More than 1,000 Items to
+  renumber, and nothing moves: `FAILED_PRECONDITION` /
+  `RENUMBER_LIMIT` (+ `limit`, `count`). Former numbers stay and resolve
+  to the Item for good; an Item moved out of every keyed container keeps
+  them and has no current key. **Until step 3** the limit is 0: a move
+  that would change any Item's nearest keyed container is refused, and
+  moves inside one keyed container are unaffected.
+- **Renaming** (step 4: `UpdateItemRequest.key`, one kind of update per
+  call, like a patch, a readers change or a move): by whoever may update
+  the container. An `update` event on the container, its payload without
+  the key; it changes the etag. A number belongs to the container, not to
+  its key, so a rename rewrites no number: `PAY-123` becomes `PAYM-123`
+  and both resolve; the old key is never given to another container. The
+  same call gives a first key to a container that has none, and numbers
+  the Items already below it under the move's limit. **Migrate never
+  gives a key**: a container is keyed once it has one.
+- **Resolving.** Every request field that names an Item (`name`,
+  `container`, `parent`, link targets, …) accepts
+  `namespaces/{ns}/items/PAY-123`, a former key, or `…/items/PAY` for the
+  container itself. A key resolves to its UUID and then follows the
+  UUID's rules exactly; a key the caller cannot see, or that does not
+  exist, is `NOT_FOUND`, judged before the UUID is handed on, with the
+  same visibility check as `GetItem`. An agent resolving a key from
+  untrusted text gets no more than it could read by UUID. A key never
+  moves to another Item, so resolving it before the write's transaction
+  is safe. Answers always carry the UUID name, and `Item.key`.
+- **Who sees it.** `Item.key` (`PAY-123`, `PAY` for a keyed container,
+  empty for an Item with none) is filled on every read and every write's
+  answer, through `policy.Project`, for whoever sees the Item, customers
+  and services included ("your request SD-42"), even though it shows the
+  container's key, roughly how many Items it has held, and by its gaps
+  that some Items are hidden. **A Type whose size or contents are
+  sensitive is simply not keyed.** (Unlike `commit_seq`, which a
+  customer never sees.)
+- **Type checks.** `keyed` with `mirror`, with `readers` (nothing is
+  created inside such an Item), or on a Type a create reaction or an
+  `own` / `shared` start entry creates (nothing there can give the key)
+  is `CONFLICT`. `keyed` is in the Type format's JSON Schema and in
+  `pli fmt`'s key order.
+- **The PoC Types.** New keyed versions of `space` and `desk`, without
+  `f_key` (two keys that could disagree); the apps read `Item.key`, the
+  Jira app's stand-in key goes, and the demo data is seeded again.
+- **Cost.** Creates in one keyed container queue on its counter row: one
+  row update per create, far below the bench's write rate (the roadmap's
+  known limits).
+
+**Schema** (migration 00018; rows are never deleted):
+
+```sql
+create table keyed_containers (container_id uuid primary key references items,
+                           namespace_id text not null,
+                           last_number bigint not null default 0);   -- the counter
+create table container_keys (namespace_id text not null,
+                           key text not null check (key ~ '^[A-Z][A-Z0-9]{1,15}$'),
+                           container_id uuid not null references keyed_containers,
+                           current boolean not null, given_seq bigint not null,
+                           primary key (namespace_id, key));          -- never reused
+create unique index container_keys_current on container_keys (container_id) where current;
+create table item_numbers (container_id uuid not null references keyed_containers,
+                           number bigint not null, item_id uuid not null references items,
+                           current boolean not null, given_seq bigint not null,
+                           primary key (container_id, number));
+create unique index item_numbers_current on item_numbers (item_id) where current;
+```
+
+`PAY-123` resolves as PAY to its container (by any of its keys, current
+or former), then (container, 123) to the Item (by any of its numbers).
+A create raises the counter with `update keyed_containers … returning`:
+creates queue on that row, never on the container's Item row, so they do
+not wait for the container's own writes.
+
+**API** (`kernel.v1` grows): `Item.key = 22`, `CreateItemRequest.key =
+8`, the reason `KEY_TAKEN`; with step 3 `RENUMBER_LIMIT`; with step 4
+`UpdateItemRequest.key = 7`.
+
+**Steps.** (1) This note. (2) Keys on create and lookup by key, in three
+PRs: the kernel; the API and pli; the web apps. (3) Moves renumber.
+(4) Search by key (an exact match, and a prefix `PAY-` within the
+container), then `UpdateItem.key`.
 
 ## Out of scope for the spike
 

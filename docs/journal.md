@@ -6322,3 +6322,23 @@ files do not pass it, so nothing was reformatted.
 catch-up (`ListChanges`) on the Inbox; filters on an incident's status or reason; a kernel "retry all".
 
 **Next session starts at:** the owner's review of PR 2.
+
+## 2026-12-06 — Item keys, step 1: the design note (Phase A and PR 1)
+
+**Built.** No code. Phase A checked `docs/plans/item-keys.md` against the code; the owner said "Ok" to its
+recommendations. `docs/design.md` gains "Item keys (decided 2026-12-06)" (and a pointer under "Item"): the format,
+keyed containers, numbers from the nearest keyed container, keys in three tables of their own and never in events,
+moves (renumber up to 1,000, refused until step 3), renaming, resolving a key as a UUID, who sees keys, Type checks,
+migration 00018 and the proto additions. The plan's step 2 wording and its answered questions are updated.
+
+**Surprised by:** Items are created on three paths (`Create`, create reactions, `MirrorItem`), not one. A create
+locks only its direct container, so a move higher up could race a create's numbering: hence the FOR KEY SHARE
+walk. A key on the Item row would have broken "a move changes no descendant row" and the one-UPDATE-per-row rule.
+`namespaces/acme/items/nope` would have parsed as the key NOPE had names taken lower case. `space` and `desk`
+already carry an `f_key` field, which customers of a desk see.
+
+**Open questions:** none for step 2. For later: erasing a key that spells a name.
+
+**Later:** erasing a key; a background renumbering for subtrees over 1,000 Items.
+
+**Next session starts at:** the owner's review of PR 1; then PR 2 (step 2a, the kernel), tests first.
