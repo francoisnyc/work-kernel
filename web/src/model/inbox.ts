@@ -22,7 +22,14 @@ import {
 import { isAutomatic } from "./people";
 
 // One tab: "Waiting on me", or a role's queue.
-export type InboxTab = { key: string; label: string; waitingOn: string; role?: string };
+export type InboxTab = {
+  key: string;
+  label: string;
+  waitingOn: string;
+  role?: string;
+  // The ops list of open incidents (opsincidents.ts): not a waiting_on view.
+  incidents?: boolean;
+};
 
 export type InboxOrder = "oldest" | "newest";
 

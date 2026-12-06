@@ -3616,7 +3616,7 @@ commit): pli's `TestMain` hands its kernel to the new tests, the etag
 rule's table names the two new events, and the contract test the two new
 operations.
 
-### Ops list of open incidents, as built (PR 1, 2026-12-05)
+### Ops list of open incidents, as built (PR 1 and PR 2, 2026-12-05)
 
 The list the incidents lacked: an open incident showed only on its own
 Item, so an ERP down for an hour left 30 tickets with "Create invoice did
@@ -3662,9 +3662,30 @@ Inbox tab for `ops`.
   page. `item search` and `item count` take `--has-incident
   [--incident-hook H]`; `--incident-hook` alone is a usage error.
 
+- **The Inbox tab (PR 2, web only).** "Incidents", after the waiting
+  tabs, for a caller whose `WhoAmI` roles hold `ops` (no Type needs to name
+  the role: it is not a queue). Its number is `CountItems` with
+  `filter.incident`, any hook. Its rows are `SearchItems` with the filter,
+  oldest incident first (`incident_opened`; a switch to newest), a page of
+  50 and [More]; an "Action" select narrows them to one hook (the rows
+  only, never the number). Read when the tab opens, on Refresh, and after
+  every write (its `commit_seq` as `min_seq`); no live catch-up.
+  - A row: the Item's title, a link to its full page; its Type and state;
+    for each incident not yet closed the item page's banner
+    (`IncidentBanner`: the headline in words, Retry, and for ops Skip with
+    a reason), and "opened 3 h ago". Skip is one row at a time.
+  - Several rows: a row with an open incident has a checkbox; the bar's
+    "Retry (n)" counts the open incidents of the selected rows and sends
+    one `RetryIncident` each, its own key, one after another, a result
+    line per incident (refusals in words); the rows that failed stay
+    selected. No bulk Skip.
+  - Empty: "No action is stuck." The waiting tabs' Place box and their
+    order are not this tab's: it has its own controls.
+
 **Not built** (`docs/journal.md`, Later): filters on the incident's status
-or reason; a kernel "retry all for this hook"; the Inbox tab (PR 2); a
-live catch-up (`ListChanges`) on the Inbox.
+or reason; a kernel "retry all for this hook"; a live catch-up
+(`ListChanges`) on the Inbox; a browser test of the tab on the stack (it
+needs an ERP outage switch).
 
 **Kernel changes:** `ItemFilter.incident`, `IncidentFilter`, the
 `incident_opened` order (kernel.v1 grows; no RPC); the filter, order and
@@ -3673,6 +3694,12 @@ fill in `internal/itemservice` (`incidents.go`, `filter.go`, `reads.go`,
 lifecycle or dependency change. **Tests:** 17 new, in
 `ops_incidents_test.go` of the item service (11), the API (3) and pli
 (3). No existing test changed.
+
+**Web changes (PR 2):** `web/src/model/opsincidents.ts`,
+`web/src/pages/IncidentsTab.tsx`, the Inbox page's tabs and counts
+(`InboxTab.incidents`). No API, package or Type change. **Tests:** 18 new
+(`opsincidents.test.ts` 7, `InboxPage.incidents.test.tsx` 11); no
+existing test changed.
 
 ## Ventoux V2b and V2c, as built (2026-11-22)
 

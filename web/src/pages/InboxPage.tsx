@@ -62,10 +62,12 @@ import {
   type InboxOrder,
   type InboxTab,
 } from "../model/inbox";
+import { incidentCount, incidentsTab } from "../model/opsincidents";
 import { itemId, typeLabel } from "../model/typeinfo";
 import { dayAndTime, fromNow, fullInstant } from "../model/when";
 import { RefusalView } from "../ui/RefusalView";
 import { TransitionPanel } from "../ui/TransitionPanel";
+import { IncidentsTab } from "./IncidentsTab";
 
 // The last move made from the inbox, said by the page: a row whose Item
 // moved on leaves its list, or moves to another (a claim).
@@ -106,7 +108,8 @@ export function InboxPage(): ReactElement {
   // The newest read wins: an older, slower answer is dropped.
   const reading = useRef(0);
 
-  const tabs = inboxTabs(roles ?? [], session.types);
+  // The waiting tabs, then for ops the Incidents tab (the ops list).
+  const tabs = [...inboxTabs(roles ?? [], session.types), ...incidentsTab(roles ?? [])];
   const tab: InboxTab = tabs.find((t) => t.key === tabKey) ?? tabs[0]!;
   const view = { parent: session.parent, tab, order, place };
   const team = tab.role !== undefined;
@@ -122,7 +125,9 @@ export function InboxPage(): ReactElement {
     const got: Record<string, Count> = {};
     await Promise.all(
       tabs.map(async (t) => {
-        const c = await session.api.countItems(inboxCount({ parent: session.parent, tab: t, place }));
+        const c = await session.api.countItems(
+          t.incidents ? incidentCount(session.parent) : inboxCount({ parent: session.parent, tab: t, place }),
+        );
         got[t.key] = { count: c.count, capped: c.capped };
       }),
     );
@@ -163,8 +168,9 @@ export function InboxPage(): ReactElement {
   }
 
   // The rows: read again when the tab, the order or the place changes.
+  // The Incidents tab reads its own (IncidentsTab).
   useEffect(() => {
-    if (roles === undefined) return;
+    if (roles === undefined || tab.incidents) return;
     void readRows();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roles, tab.key, order, place, tick]);
@@ -350,96 +356,102 @@ export function InboxPage(): ReactElement {
           </button>
         ))}
       </div>
-      <form className="inbox-controls" onSubmit={applyPlace}>
-        <label htmlFor="inbox-order">Order</label>
-        <select id="inbox-order" value={order} onChange={(e) => setOrder(e.target.value as InboxOrder)}>
-          <option value="oldest">Oldest waiting first</option>
-          <option value="newest">Newest waiting first</option>
-        </select>
-        <label htmlFor="inbox-place">Place</label>
-        <input
-          id="inbox-place"
-          value={placeText}
-          placeholder="an Item's name or ID; empty for anywhere"
-          onChange={(e) => setPlaceText(e.target.value)}
-        />
-        <button type="submit" className="quiet">
-          Apply
-        </button>
-        <button type="button" className="quiet" onClick={() => setTick((t) => t + 1)}>
-          Refresh
-        </button>
-      </form>
-      {error !== undefined && <RefusalView error={error} />}
-      {last && (
-        <p role="status" className={`outcome outcome-${last.outcome.toLowerCase()}`}>
-          {last.title}: {last.move}: <strong>{last.outcome}</strong> {last.reason}
-        </p>
-      )}
-      {rows !== undefined && everything.length === 0 && error === undefined && (
-        <p className="hint">{tab.role === undefined ? "Nothing is waiting on you." : `Nothing is waiting on ${tab.label}.`}</p>
-      )}
-      {chosen.length > 0 && (
-        <section aria-label="Selected rows" className="selection-bar">
-          <span>{chosen.length} selected</span>
-          {offered.map((t) => {
-            const label = t.label || `Move to ${t.toState}`;
-            return (
-              <button key={t.toState} type="button" onClick={() => void moveAll(chosen, t.toState, label)}>
-                {label} ({chosen.length})
-              </button>
-            );
-          })}
-          <button type="button" className="quiet" onClick={() => setSelected(new Set())}>
-            Clear
-          </button>
-        </section>
-      )}
-      {results.length > 0 && (
-        <ul aria-label="Results" className="results">
-          {results.map((r, i) => (
-            <li key={i}>{r}</li>
-          ))}
-        </ul>
-      )}
-      <div className="inbox-body">
-        <section aria-label="Inbox" aria-busy={loading} className={loading ? "inbox loading" : "inbox"} onKeyDown={onKey}>
-          {team ? (
-            <>
-              {section("Nobody has these yet", shown)}
-              {next !== "" && (
-                <p>
-                  <button type="button" disabled={loading} onClick={() => void more(false)}>
-                    More
-                  </button>
-                </p>
-              )}
-              {section("Being handled", held)}
-              {nextHeld !== "" && (
-                <p>
-                  <button type="button" disabled={loading} onClick={() => void more(true)}>
-                    More being handled
-                  </button>
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              {section("Overdue", groups.overdue)}
-              {section("Waiting", groups.waiting)}
-              {next !== "" && (
-                <p>
-                  <button type="button" disabled={loading} onClick={() => void more(false)}>
-                    More
-                  </button>
-                </p>
-              )}
-            </>
+      {tab.incidents ? (
+        <IncidentsTab roles={roles ?? []} onChanged={() => void readCounts().catch(setError)} />
+      ) : (
+        <>
+          <form className="inbox-controls" onSubmit={applyPlace}>
+            <label htmlFor="inbox-order">Order</label>
+            <select id="inbox-order" value={order} onChange={(e) => setOrder(e.target.value as InboxOrder)}>
+              <option value="oldest">Oldest waiting first</option>
+              <option value="newest">Newest waiting first</option>
+            </select>
+            <label htmlFor="inbox-place">Place</label>
+            <input
+              id="inbox-place"
+              value={placeText}
+              placeholder="an Item's name or ID; empty for anywhere"
+              onChange={(e) => setPlaceText(e.target.value)}
+            />
+            <button type="submit" className="quiet">
+              Apply
+            </button>
+            <button type="button" className="quiet" onClick={() => setTick((t) => t + 1)}>
+              Refresh
+            </button>
+          </form>
+          {error !== undefined && <RefusalView error={error} />}
+          {last && (
+            <p role="status" className={`outcome outcome-${last.outcome.toLowerCase()}`}>
+              {last.title}: {last.move}: <strong>{last.outcome}</strong> {last.reason}
+            </p>
           )}
-          {everything.length > 0 && <p className="hint">Keys: J and K to move · Enter to open · X to select · P for the main move</p>}
-        </section>
-        {open && <Panel key={open.name} item={open} onMove={move} onClose={() => closePanel(open.name)} />}
-      </div>
+          {rows !== undefined && everything.length === 0 && error === undefined && (
+            <p className="hint">{tab.role === undefined ? "Nothing is waiting on you." : `Nothing is waiting on ${tab.label}.`}</p>
+          )}
+          {chosen.length > 0 && (
+            <section aria-label="Selected rows" className="selection-bar">
+              <span>{chosen.length} selected</span>
+              {offered.map((t) => {
+                const label = t.label || `Move to ${t.toState}`;
+                return (
+                  <button key={t.toState} type="button" onClick={() => void moveAll(chosen, t.toState, label)}>
+                    {label} ({chosen.length})
+                  </button>
+                );
+              })}
+              <button type="button" className="quiet" onClick={() => setSelected(new Set())}>
+                Clear
+              </button>
+            </section>
+          )}
+          {results.length > 0 && (
+            <ul aria-label="Results" className="results">
+              {results.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ul>
+          )}
+          <div className="inbox-body">
+            <section aria-label="Inbox" aria-busy={loading} className={loading ? "inbox loading" : "inbox"} onKeyDown={onKey}>
+              {team ? (
+                <>
+                  {section("Nobody has these yet", shown)}
+                  {next !== "" && (
+                    <p>
+                      <button type="button" disabled={loading} onClick={() => void more(false)}>
+                        More
+                      </button>
+                    </p>
+                  )}
+                  {section("Being handled", held)}
+                  {nextHeld !== "" && (
+                    <p>
+                      <button type="button" disabled={loading} onClick={() => void more(true)}>
+                        More being handled
+                      </button>
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  {section("Overdue", groups.overdue)}
+                  {section("Waiting", groups.waiting)}
+                  {next !== "" && (
+                    <p>
+                      <button type="button" disabled={loading} onClick={() => void more(false)}>
+                        More
+                      </button>
+                    </p>
+                  )}
+                </>
+              )}
+              {everything.length > 0 && <p className="hint">Keys: J and K to move · Enter to open · X to select · P for the main move</p>}
+            </section>
+            {open && <Panel key={open.name} item={open} onMove={move} onClose={() => closePanel(open.name)} />}
+          </div>
+        </>
+      )}
     </div>
   );
 }
