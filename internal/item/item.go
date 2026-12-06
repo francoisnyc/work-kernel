@@ -97,6 +97,10 @@ type Item struct {
 	// 3a). Filled on every read, from the event at StateEnteredAt.
 	StateActor           string
 	StateActorOnBehalfOf string
+	// Key is the Item's key (item keys): PAY-123 below a keyed container,
+	// PAY for a keyed container itself, empty for an Item with none.
+	// Filled on every read.
+	Key string
 	// Mirror is set when the Item is mirrored from a workflow (its Type
 	// declares mirror; Phase B): nil for every other Item.
 	Mirror *Mirror

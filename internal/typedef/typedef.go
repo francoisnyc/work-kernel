@@ -411,6 +411,10 @@ type Type struct {
 	// principal field holds) and role:<name>. It only narrows. Empty:
 	// everyone who reads the Item's scope.
 	Readers []string `yaml:"readers" json:"readers,omitempty"`
+	// Keyed (item keys; docs/design.md, "Item keys"): an Item of this
+	// version is a keyed container, given its key (PAY) when it is
+	// created, and the Items below it are numbered from it (PAY-123).
+	Keyed bool `yaml:"keyed" json:"keyed,omitempty"`
 	// Summary (a presentation hint) names the fields that summarise an
 	// Item under its title (a list row, a card): at most 3. Empty: none.
 	Summary []string `yaml:"summary" json:"summary,omitempty"`

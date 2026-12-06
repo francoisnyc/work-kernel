@@ -82,6 +82,10 @@ type CreateRequest struct {
 	// user may name one, only a customer the container admits. omitempty
 	// keeps the idempotency hash of a request without it as before.
 	Requester string `json:",omitempty"`
+	// Key is a keyed container's key (item keys): required when the Type
+	// version is keyed, refused otherwise; lower case is taken as upper
+	// case.
+	Key string `json:",omitempty"`
 }
 
 // Narrow names the readers of a narrowed Item, as opaque principal IDs.
