@@ -248,7 +248,7 @@ func TestItemKeys_EveryItemFieldTakesAKey(t *testing.T) {
 		t.Errorf("ListItems under %s = %v; want the epic (-1) and b (-3), by UUID, with their keys", key, keys)
 	}
 	search, err := ana.SearchItems(ctx, connect.NewRequest(&kernelv1.SearchItemsRequest{
-		Parent: "namespaces/acme", Filter: &kernelv1.ItemFilter{In: keyName(key), Types: []string{"apikstory"}},
+		Parent: "namespaces/acme", Filter: &kernelv1.ItemFilter{In: keyName(key), Types: []string{"namespaces/acme/types/apikstory"}},
 	}))
 	if err != nil {
 		t.Fatalf("SearchItems in a key: %v", err)
@@ -331,9 +331,9 @@ func TestItemKeys_AHiddenKeyIsNotFound(t *testing.T) {
 		Parent: "namespaces/acme", RequestId: newID(), Type: apikStory, Container: hidden,
 	}))
 	notFound(t, "bob creates inside a narrowed Item by key", err)
-	_, err = as("kim").GetItem(ctx, connect.NewRequest(&kernelv1.GetItemRequest{Name: keyName(key + "-2")}))
+	_, err = asCustomer("kim", "").GetItem(ctx, connect.NewRequest(&kernelv1.GetItemRequest{Name: keyName(key + "-2")}))
 	notFound(t, "a customer reads by key", err)
-	_, err = as("kim").GetItem(ctx, connect.NewRequest(&kernelv1.GetItemRequest{Name: keyName(key)}))
+	_, err = asCustomer("kim", "").GetItem(ctx, connect.NewRequest(&kernelv1.GetItemRequest{Name: keyName(key)}))
 	notFound(t, "a customer reads a container by key", err)
 	other := apikCreate(t, "ana", &kernelv1.CreateItemRequest{Type: apikEpic})
 	bot := asAgent("bot", startSession(t, "bot", "user:ana", []string{other.Name}, "read"))
