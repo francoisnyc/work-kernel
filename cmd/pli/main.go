@@ -2,7 +2,7 @@
 // Items only through the API, like any other client.
 //
 //	pli [--server URL] [--tokens FILE] --as NAME [--session ID] <command>
-//	  item create --type TYPE [--in ITEM] [--narrow P,P] [--requester CUSTOMER] [--set ID=VALUE]... [--request-id ID]
+//	  item create --type TYPE [--in ITEM] [--key KEY] [--narrow P,P] [--requester CUSTOMER] [--set ID=VALUE]... [--request-id ID]
 //	  item get ITEM
 //	  item update ITEM [--set ID=VALUE]... [--add ID=VALUE]... [--remove ID=VALUE]... [--readers P,P | --inherit]
 //	                   [--move-to ITEM | --move-to-top] [--confirm-widen] [--etag E] [--request-id ID]
@@ -83,6 +83,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -115,7 +116,7 @@ const (
 )
 
 const usage = `usage: pli [--server URL] [--tokens FILE] --as NAME [--session ID] <command>
-  item create --type TYPE [--in ITEM] [--narrow P,P] [--requester CUSTOMER] [--set ID=VALUE]... [--request-id ID]
+  item create --type TYPE [--in ITEM] [--key KEY] [--narrow P,P] [--requester CUSTOMER] [--set ID=VALUE]... [--request-id ID]
   item get ITEM
   item update ITEM [--set ID=VALUE]... [--readers P,P | --inherit]
                    [--move-to ITEM | --move-to-top] [--confirm-widen] [--etag E] [--request-id ID]
@@ -407,13 +408,21 @@ func one(pos []string, what string) (string, error) {
 	return pos[0], nil
 }
 
-// itemRef turns ITEM into a name: a bare ID is in the caller's namespace.
+// itemRef turns ITEM into a name: a bare ID or key is in the caller's
+// namespace. A bare key (item keys: PAY-123, PAY) is taken in any case and
+// sent in upper case, the only form a name takes.
 func (c *cli) itemRef(ref string) string {
 	if strings.Contains(ref, "/") {
 		return ref
 	}
+	if up := strings.ToUpper(ref); bareKey.MatchString(up) {
+		ref = up
+	}
 	return fmt.Sprintf("namespaces/%s/items/%s", c.ns, ref)
 }
+
+// bareKey is an Item key in upper case: PAY, or PAY-123.
+var bareKey = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,15}(-[1-9][0-9]{0,17})?$`)
 
 // typeRef turns TYPE (ticket@3, or a name) into a name.
 func (c *cli) typeRef(ref string) (string, error) {
@@ -532,6 +541,7 @@ func (c *cli) itemCreate(ctx context.Context, args []string) error {
 	in := fs.String("in", "", "the container ITEM")
 	narrow := fs.String("narrow", "", "readers, comma-separated (user:ana,user:bob)")
 	requester := fs.String("requester", "", "the customer the Item is for (customer:kim), when a person opens it for them")
+	key := fs.String("key", "", "a keyed container's key (PAY); lower case is taken as upper case")
 	requestID := fs.String("request-id", newRequestID(), "idempotency key")
 	var sets listFlag
 	fs.Var(&sets, "set", "ID=VALUE, repeatable")
@@ -555,6 +565,7 @@ func (c *cli) itemCreate(ctx context.Context, args []string) error {
 	}
 	req := &kernelv1.CreateItemRequest{
 		Parent: "namespaces/" + c.ns, RequestId: *requestID, Type: typeName, Fields: fields, Requester: *requester,
+		Key: *key,
 	}
 	if *in != "" {
 		req.Container = c.itemRef(*in)

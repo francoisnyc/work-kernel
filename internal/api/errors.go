@@ -60,6 +60,8 @@ var messages = map[string]string{
 	"NOT_UNIQUE":          "another Item in the same container already holds that value",
 	"NOT_MIGRATABLE":      "the Item cannot be migrated to the latest version of its Type",
 	"INCIDENT_NOT_OPEN":   "the incident is not open: a retry is running, or it is closed",
+	"KEY_TAKEN":           "the key is held, or was once held, by another container in the namespace",
+	"RENUMBER_LIMIT":      "the move would give more Items new keys than one move may",
 }
 
 // ReasonMessage returns the one fixed message of an ErrorInfo reason, and
@@ -241,6 +243,10 @@ func errorWith(err error, item, readersPath, ns string) *connect.Error {
 		return apiError(connect.CodeFailedPrecondition, "NOT_MIGRATABLE", map[string]string{"checks": strings.Join(codes, ",")})
 	case errors.As(err, &rejected) && rejected.Code != "":
 		return apiError(connect.CodeFailedPrecondition, strings.ToUpper(rejected.Code), rejected.Metadata)
+	// Item keys: a named exception to "hidden and missing look the same",
+	// with no metadata: it never says which container holds the key.
+	case errors.Is(err, itemservice.ErrKeyTaken):
+		return apiError(connect.CodeAlreadyExists, "KEY_TAKEN", nil)
 	case errors.Is(err, itemservice.ErrIdempotencyKeyReuse):
 		return apiError(connect.CodeAlreadyExists, "IDEMPOTENCY_KEY_REUSED", nil)
 	case errors.Is(err, itemservice.ErrNotCaughtUp):

@@ -76,6 +76,16 @@ func parseNamespace(name string) (string, bool) {
 	return parts[1], true
 }
 
+// parseItemKeyName reads namespaces/{ns}/items/{key}: an Item named by its
+// key (item keys), PAY-123 or PAY, in canonical upper case only.
+func parseItemKeyName(name string) (ns, key string, ok bool) {
+	parts, ok := segments(name, "namespaces", "", "items", "")
+	if !ok || !itemservice.ValidNamespace(parts[1]) || !itemservice.ValidItemKey(parts[3]) {
+		return "", "", false
+	}
+	return parts[1], parts[3], true
+}
+
 // parseItemName reads namespaces/{ns}/items/{uuid}.
 func parseItemName(name string) (ns string, id uuid.UUID, ok bool) {
 	parts, ok := segments(name, "namespaces", "", "items", "")

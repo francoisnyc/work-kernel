@@ -69,7 +69,7 @@ func (s *server) filterIn(ctx context.Context, p item.Principal, f *kernelv1.Ite
 	}
 	// A container to search below: a name in the caller's namespace; the
 	// kernel says whether the caller can see it.
-	in, cerr := optionalItem(p, f.In, "filter.in")
+	in, cerr := s.optionalItem(ctx, p, f.In, "filter.in")
 	if cerr != nil {
 		return out, cerr
 	}
@@ -127,7 +127,7 @@ func (s *server) filterIn(ctx context.Context, p item.Principal, f *kernelv1.Ite
 	}
 	for i, lf := range f.Links {
 		path := "filter.links[" + strconv.Itoa(i) + "]"
-		id, cerr := inNamespace(p, lf.Item, path+".item")
+		id, cerr := s.inNamespace(ctx, p, lf.Item, path+".item")
 		if cerr != nil {
 			return out, cerr
 		}
@@ -200,7 +200,7 @@ func (s *server) ListItems(ctx context.Context, req *connect.Request[kernelv1.Li
 		}
 		container = &itemservice.ListRequest{}
 	} else {
-		id, cerr := inNamespace(p, m.Parent, "parent")
+		id, cerr := s.inNamespace(ctx, p, m.Parent, "parent")
 		if cerr != nil {
 			return nil, badFieldOr(cerr, "parent", "want namespaces/{ns} or namespaces/{ns}/items/{item}")
 		}
@@ -263,7 +263,7 @@ var eventKinds = map[string]kernelv1.ItemEventKind{
 
 func (s *server) ListItemEvents(ctx context.Context, req *connect.Request[kernelv1.ListItemEventsRequest]) (*connect.Response[kernelv1.ListItemEventsResponse], error) {
 	p, m := caller(ctx), req.Msg
-	id, cerr := inNamespace(p, m.Parent, "parent")
+	id, cerr := s.inNamespace(ctx, p, m.Parent, "parent")
 	if cerr != nil {
 		return nil, cerr
 	}
@@ -274,7 +274,7 @@ func (s *server) ListItemEvents(ctx context.Context, req *connect.Request[kernel
 		Principal: p, ItemID: id, Limit: int(m.PageSize), PageToken: m.PageToken,
 	})
 	if err != nil {
-		return nil, errorIn(err, p.Namespace, m.Parent)
+		return nil, errorIn(err, p.Namespace, itemName(p.Namespace, id))
 	}
 	ty, err := s.k.Type(ctx, res.TypeID, res.TypeVersion)
 	if err != nil {

@@ -36,7 +36,7 @@ func (s *server) MirrorItem(ctx context.Context, req *connect.Request[kernelv1.M
 	if ns != p.Namespace {
 		return nil, notFound()
 	}
-	container, cerr := optionalItem(p, m.Container, "container")
+	container, cerr := s.optionalItem(ctx, p, m.Container, "container")
 	if cerr != nil {
 		return nil, cerr
 	}
