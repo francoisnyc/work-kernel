@@ -1,0 +1,15 @@
+# space@2 (item keys, step 2c): space@1 keyed, without f_key. A space is
+# given its key when it is created (PLAT), unique in the namespace, and its
+# issues, epics and sprints are numbered from it (PLAT-12). The key
+# replaces f_key: two keys could disagree. start.older_versions: all keeps
+# space@1 open to the tests, stories and scenario that still create it.
+id: space
+version: 2
+
+fields:
+  - id: f_name
+    type: string
+
+start:
+  older_versions: all
+keyed: true

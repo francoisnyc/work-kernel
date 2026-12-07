@@ -1,0 +1,35 @@
+# desk@5 (item keys, step 2c): desk@4 keyed, without f_key. A desk is given
+# its key when it is created (IT), unique in the namespace, and its
+# incidents are numbered from it (IT-12). The key replaces f_key: two keys
+# could disagree. Everything else is desk@4's, start.older_versions: all
+# included, so the older versions stay open to the tests, stories and apps
+# that still create them.
+id: desk
+version: 5
+
+# The name first: a page shows a portal by its first string field.
+fields:
+  - id: f_name
+    type: string
+
+links:
+  - name: calendar
+    inverse: desks
+    targets: [calendar]
+    max: one
+    writable_by: ['role:sla_admin']
+  - name: sla_policy
+    inverse: governed_desks
+    targets: [sla_policy]
+    max: one
+    writable_by: ['role:sla_admin']
+
+customer_fields: [f_name]
+
+own: [incident]
+
+placement_writable_by: ['role:sla_admin']
+
+start:
+  older_versions: all
+keyed: true
